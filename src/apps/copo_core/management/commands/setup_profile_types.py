@@ -607,6 +607,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_READ",
+            upload_folder="read",
             base_component="singlecell",
             button_label="Reads",
         )
@@ -622,6 +623,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_SINGLE_CELL",
+            upload_folder="singlecell",
             button_label="Single-cell",
         )
 
@@ -675,6 +677,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_REMBI",
+            upload_folder="images",
             base_component="singlecell",
             button_label="Images",
         )
@@ -690,6 +693,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_STX_FISH",
+            upload_folder="images",
             base_component="singlecell",
             button_label="Spatial (image)",
         )
