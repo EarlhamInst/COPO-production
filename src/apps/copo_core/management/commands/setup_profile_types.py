@@ -41,7 +41,7 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   8 | profile              | Work Profiles        |              |               |                    | copo_profiles_table |                                                    | #component_subtitle
   9 | read                 | Reads                | dna          | orange        | fa fa-dna          | read_table          | copo_read_submission:copo_reads                    | #component_subtitle
  10 | sample               | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_samples                           | 
- 11 | seqannotation        | Sequence Annotations | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
+ 11 | seqannotation        | Annotations          | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
  12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_singlecell        | #component_subtitle
  13 | taggedseq            | Barcoding Manifests  | barcode      | red           | fa fa-barcode      | tagged_seq_table    | copo_barcoding_submission:copo_taggedseq           | #component_subtitle
 """
@@ -642,7 +642,7 @@ class Command(BaseCommand):
 
         seqannotation = Component().create_component(
             name="seqannotation",
-            title="Sequence annotations",
+            title="Annotations",
             widget_icon="tag",
             widget_colour="yellow",
             widget_icon_class="fa fa-file-lines",

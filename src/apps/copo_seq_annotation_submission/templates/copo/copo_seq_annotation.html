@@ -4,7 +4,7 @@
 {% load web_tags %}
 {% load html_tags %}
 
-{% block title %}Sequence Annotations{% endblock %}
+{% block title %}Annotations{% endblock %}
 {% block stylesheet_block %}
 
     <style>
@@ -23,7 +23,7 @@
 {% endblock %}
 
 
-{% block title_block %}Sequence Annotations{% endblock %}
+{% block title_block %}Annotations{% endblock %}
 
 {% block tagline_block %}
 
@@ -93,22 +93,35 @@
                     <div class="copo-webui-popover-content">
                         <div class="webpop-content-div">
                             <p>
-                                This page relates to the <strong>Sequence annotations</strong> component 
+                                This page relates to the <strong>Annotations</strong> component 
                                 (<i id="componentIcon" class="ui icon" aria-hidden="true"></i>) of a profile.
-                                Sequence annotations involve marking specific features
-                                in a <span class="hover-text" title="Deoxyribonucleic acid">DNA</span>, 
-                                <span class="hover-text" title="Ribonucleic acid">RNA</span> or protein sequence with
-                                descriptive information about structure or function. It is usually performed after
-                                a genome is sequenced and assembled.
                             </p>
+                            <p>There are two types of annotations that can be performed:</p>
+                            <ul>
+                                <li><strong>Sequence annotations</strong> - which involve marking specific features
+                                    in a <span class="hover-text" title="Deoxyribonucleic acid">DNA</span>, 
+                                    <span class="hover-text" title="Ribonucleic acid">RNA</span> or protein sequence 
+                                    with descriptive information about structure or function. It is usually performed 
+                                    after a genome is sequenced and assembled.
+                                </li>
+                                <li><strong>Decoupled annotations</strong> - which use
+                                    <span class="hover-text" title="Generic Feature Format version 3">GFF3</span> data 
+                                    files to describe biological features such as genes, 
+                                    <span class="hover-text" title="messenger RNAs">mRNAs</span>, exons, 
+                                    <span class="hover-text" title="coding sequences">CDSs</span> and non-coding RNAs. 
+                                    Each record contains nine tab-separated columns specifying sequence, feature type, 
+                                    coordinates, strand and attributes.
+                                </li>
+                            </ul>                            
+                            <hr>
                             <br>
                             <p>
                                 <strong>Step 1</strong>: <strong class="text-underline">Upload prerequisite data</strong>: Before adding annotations,  
                                 upload the following data using the icons in the navigation pane (top right):
                                 <ul>
                                     <li><i class="material-symbols-outlined inline-nav-icon blue">folder_open</i> — for annotation <strong>data files</strong></li>
-                                    <li><i class="material-symbols-outlined inline-nav-icon olive">labs</i> — for <strong>samples</strong></li>
-                                    <li><i class="material-symbols-outlined inline-nav-icon orange">genetics</i> — for <strong>reads</strong></li></ul>
+                                    <li><i class="material-symbols-outlined inline-nav-icon olive">labs</i> — for <strong>samples</strong> (required for sequence annotations)</li>
+                                    <li><i class="material-symbols-outlined inline-nav-icon orange">genetics</i> — for <strong>reads</strong> (optional for sequence annotations)</li></ul>
                                 </ul>
                             </p>
                             <br>

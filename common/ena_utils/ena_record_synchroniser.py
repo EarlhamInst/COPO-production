@@ -772,7 +772,7 @@ class EnaRecordSynchroniser:
                                     )
 
                                     reason = (
-                                        f'Unable to uniquely map {self.repository.upper()} `bio_material` field values'
+                                        f'Unable to uniquely map {self.repository.upper()} `bio_material` field values '
                                         'because more than one value exists in ENA for the '
                                         '`bio_material` field. This field is mapped to - '
                                         f'{join_with_and(self.system_fields_mapped_to_bio_material)} '
