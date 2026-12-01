@@ -84,6 +84,9 @@ def join_with_and(lst, conjunction='and'):
         return ', '.join(lst[:-1]) + f' {conjunction} ' + str(lst[-1])
 
 def render_html_list(lst, escape_html=False, list_type='ul'):
+    # NB: This function should not have a full stop (.)
+    # after it when it is used because the full stop will
+    # end up alone on the next line in HTML.
     if not lst:
         return ''
     

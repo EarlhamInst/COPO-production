@@ -3,6 +3,7 @@ from .da import SinglecellSchemas
 from .schema_checks import check_schema_sheets
 from common.utils.logger import Logger
 from common.lookup.copo_enums import Loglvl
+from common.schemas.utils.data_utils import render_html_list
 import pandas as pd
 import os
 from django.conf import settings
@@ -831,11 +832,11 @@ class SinglecellschemasSpreadsheet:
             item for item, count in collections.Counter(filelist).items() if count > 1
         ]
         if duplicated_files:
+            duplicated_files_html = [f'<strong>{f}</strong>' for f in duplicated_files]
             msg = (
                 msg
-                + "Duplicated files: "
-                + ", ".join(duplicated_files)
-                + " in the manifest.<br/>"
+                + "Duplicated data files found in the manifest: "
+                + f"{render_html_list(duplicated_files_html)}"
             )
 
         if msg:

@@ -12,7 +12,7 @@ import json
 import threading
 from common.dal.copo_da import DataFile, DataFileChecksum
 from common.s3.checksum import md5_of_uploaded_file, normalise_checksum
-from common.schemas.utils.data_utils import join_with_and
+from common.schemas.utils.data_utils import render_html_list
 
 
 @login_required
@@ -156,12 +156,14 @@ def upload_ecs_files(request, profile_id):
         mismatched_files += find_manifest_checksum_mismatches(profile_id, {key: md5})
 
     if mismatched_files:
+        mismatched_files_html = [f'<strong>{f}</strong>' for f in mismatched_files]
         helpers.notify_frontend(
             data={'profile_id': profile_id},
             msg=(
-                'Uploaded files do not match the checksums provided in the manifest: '
-                f'{join_with_and(mismatched_files)}. Please check that the correct '
-                'data files were uploaded or that the manifest contains the correct checksums.'
+                'Uploaded data files do not match the checksums provided in the manifest: '
+                f'{render_html_list(mismatched_files_html)}'
+                'Please check that the correct data files were uploaded or that '
+                'the manifest contains the correct checksums.'
             ),
             action='error',
             html_id='file_info', group_name=channels_group_name)

@@ -38,6 +38,7 @@ from botocore.exceptions import ClientError
 from django.test import override_settings
 
 from common.ena_utils import ena_helper
+from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.helpers import get_file_header
 from common.validators.ena_validators.validation_messages import MESSAGES
@@ -460,12 +461,13 @@ def register_assembly(tmp_path):
         yield run
 
 
-def assert_assembly_rejected(run, expected_error):
+def assert_assembly_rejected(run, expected_errors):
+    expected = render_html_list(expected_errors)
     assert run.result['status'] is False
-    assert expected_error in run.result['message']
+    assert expected in run.result['message']
     run.update_component_status.assert_called_once_with(
         id='singlecell1', component='assembly', identifier='assembly_id', identifier_value='assembly1',
-        repository='ena', status_column_value={'status': 'rejected', 'error': expected_error})
+        repository='ena', status_column_value={'status': 'rejected', 'error': expected})
     run.helper.validate_assembly.assert_not_called()  # Rejected before ENA Webin-CLI is run
     assert run.manifest is None
 
@@ -487,13 +489,13 @@ def test_agp_worksheet_assembly_file_is_rejected_at_submission(register_assembly
         [('FASTA', 'genome.fasta.gz'), ('AGP', 'scaffolds.agp.gz')],
         {'genome.fasta.gz': gzip.compress(FASTA_CONTENT), 'scaffolds.agp.gz': gzip.compress(b'agp')})
 
-    assert_assembly_rejected(run, assembly_utils.get_assembly_file_error('AGP', 'scaffolds.agp.gz'))
+    assert_assembly_rejected(run, [assembly_utils.get_assembly_file_error('AGP', 'scaffolds.agp.gz')])
 
 
 def test_worksheet_assembly_file_with_invalid_extension_is_rejected_at_submission(register_assembly):
     run = register_assembly([('FASTA', 'genome.fasta')], {'genome.fasta': FASTA_CONTENT})
 
-    assert_assembly_rejected(run, assembly_utils.get_assembly_file_error('FASTA', 'genome.fasta'))
+    assert_assembly_rejected(run, [assembly_utils.get_assembly_file_error('FASTA', 'genome.fasta')])
 
 
 @pytest.mark.parametrize('file_name, content', [
@@ -505,14 +507,14 @@ def test_worksheet_assembly_file_not_really_compressed_is_rejected_at_submission
         register_assembly, file_name, content):
     run = register_assembly([('FASTA', file_name)], {file_name: content})
 
-    assert_assembly_rejected(run, MESSAGES['invalid_compressed_file'].format(
-        file_name=file_name, file_extension=Path(file_name).suffix))
+    assert_assembly_rejected(run, [MESSAGES['invalid_compressed_file'].format(
+        file_name=file_name, file_extension=Path(file_name).suffix)])
 
 
 def test_worksheet_assembly_file_not_downloaded_is_rejected_at_submission(register_assembly):
     run = register_assembly([('FASTA', 'genome.fasta.gz')], {})
 
-    assert_assembly_rejected(run, MESSAGES['missing_assembly_file'].format(file_name='genome.fasta.gz'))
+    assert_assembly_rejected(run, [MESSAGES['missing_assembly_file'].format(file_name='genome.fasta.gz')])
 
 
 def test_all_invalid_worksheet_assembly_files_are_reported_together(register_assembly):
@@ -520,10 +522,10 @@ def test_all_invalid_worksheet_assembly_files_are_reported_together(register_ass
         [('AGP', 'scaffolds.agp.gz'), ('FASTA', 'genome.fasta')],
         {'scaffolds.agp.gz': gzip.compress(b'agp'), 'genome.fasta': FASTA_CONTENT})
 
-    assert_assembly_rejected(run, '<br>'.join([
+    assert_assembly_rejected(run, [
         assembly_utils.get_assembly_file_error('AGP', 'scaffolds.agp.gz'),
         assembly_utils.get_assembly_file_error('FASTA', 'genome.fasta'),
-    ]))
+    ])
 
 
 # Waiting for the data files to be downloaded to COPO (update_assembly_submission_pending)

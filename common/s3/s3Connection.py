@@ -3,7 +3,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError, EndpointConnectionError, BotoCoreError
 from django.conf import settings as s
 from django_tools.middlewares.threadlocal import get_current_request
-from common.schemas.utils.data_utils import join_with_and
+from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import notify_read_status
 from common.utils.logger import Logger
 from boto3.s3.transfer import TransferConfig
@@ -265,9 +265,9 @@ class S3Connection:
                         missing_files.append(file)
             if not just_return_etags and len(missing_files) > 0:
                 # report missing files
-                missing_files_text = join_with_and([f"'{x}'" for x in missing_files])
+                missing_files_html = [f'<strong>{f}</strong>' for f in missing_files]
                 msg = (
-                    f"Data files missing: {missing_files_text}.<br>"
+                    f"Data files missing: {render_html_list(missing_files_html)}"
                     "To upload them, use the <strong>Data files</strong> button "
                     "for the relevant profile on the <strong>Work profiles</strong> page or "
                     "click the <i class='material-symbols-outlined icon pcomponent-material-icon blue no-click'>folder_open</i>  "
@@ -347,12 +347,13 @@ class S3Connection:
                 file_not_deleted.append(key)
 
         if status:
+            file_not_deleted_html = [f'<strong>{f}</strong>' for f in file_not_deleted]
             return dict(
                 status="success",
                 message="Files have been deleted "
                 + (
-                    "except the following that are currently in use:<br>"
-                    + "<br>".join(file_not_deleted)
+                    "except the following that are currently in use: "
+                    + f"{render_html_list(file_not_deleted_html)}"
                     if file_not_deleted
                     else ""
                 ),

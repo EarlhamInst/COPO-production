@@ -5,7 +5,7 @@ from common.dal.submission_da import Submission
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
 
-from common.schemas.utils.data_utils import join_with_and, render_html_list
+from common.schemas.utils.data_utils import render_html_list
 from .utils.copo_single_cell import generate_singlecell_record
 from .utils.upload_paths import UploadFolderNotSetError, get_local_upload_path, get_upload_folder
 from .utils.da import (
@@ -164,7 +164,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                         if mismatched:
                             mismatched_html = [f'<strong>{x}</strong>' for x in mismatched]
                             msg = (
-                                f'Checksum mismatch for files: {join_with_and(mismatched_html)}.<br>'
+                                f'Checksum mismatch for files: {render_html_list(mismatched_html)}'
                                 'Please correct the data file checksum in the manifest then, re-upload it.'
                             )
                             notify_singlecell_status(
@@ -188,7 +188,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                                 f'<strong>{x}</strong>' for x in missing_files
                             ]
                             warnings.append(
-                                f"Data files missing: {join_with_and(missing_files_html)}.<br><br>"
+                                f"Data files missing: {render_html_list(missing_files_html)}"
                                 "To upload them, use the <strong>Data files</strong> button "
                                 "for the relevant profile on the <strong>Work profiles</strong> page or "
                                 "click the <i class='material-symbols-outlined icon pcomponent-material-icon blue no-click'>folder_open</i> "
@@ -198,7 +198,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                         if pending:
                             pending_html = [f'<strong>{x}</strong>' for x in pending]
                             warnings.append(
-                                f'Data file checksums are still being calculated for: {join_with_and(pending_html)}. '
+                                f'Data file checksums are still being calculated for: {render_html_list(pending_html)}'
                             )
                             
                         if warnings:

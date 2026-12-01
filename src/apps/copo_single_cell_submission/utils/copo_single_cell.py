@@ -808,7 +808,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             return dict(
                 status='error',
                 message=(
-                    'Data file checksums are still being calculated for: <br>'
+                    'Data file checksums are still being calculated for: '
                     f'{render_html_list(pending_html)}'
                     'Please try again in a few minutes.'
                 ),
@@ -821,7 +821,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             if not result:
                 errors.append(message)
         if errors:
-            return dict(status='error', message="Failed to create transfer record for files: " + ", ".join(errors))
+            return dict(status='error', message=f"Failed to create transfer records because of the following errors: {render_html_list(errors)}")
 
     # Set submission status to "downloading" — this is the trigger for the Celery beat task
     # (update_submission_pending) to pick up and process this submission
