@@ -1,4 +1,5 @@
 from django.core.management import BaseCommand
+from django.conf import settings
 from Bio import Entrez
 from src.apps.copo_dtol_submission.utils.Dtol_Submission import build_specimen_sample_xml,\
     build_bundle_sample_xml, update_bundle_sample_xml
@@ -14,7 +15,7 @@ import common.dal.sample_da as da
 class Command(BaseCommand):
     help = "update metadata of samples - " \
         "provide comma separated biosamples:field:new_value"
-    Entrez.email = helpers.get_env('PROJECT_TEAM_EMAIL')
+    Entrez.email = settings.PROJECT_SUPPORT_EMAIL
 
     def __init__(self):
         self.TAXONOMY_FIELDS = ["TAXON_ID", "ORDER_OR_GROUP", "FAMILY", "GENUS",
