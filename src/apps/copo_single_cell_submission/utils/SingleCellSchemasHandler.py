@@ -1,6 +1,13 @@
 from lxml import etree as ET
 from .da import SinglecellSchemas
 from .schema_checks import check_schema_sheets
+from common.utils.manifest_layout import (
+    apply_field_dropdown_menu_options,
+    apply_manifest_layout, bold_mandatory_header, 
+    protect_worksheet, remove_blank_rows, 
+    set_column_width, transpose_df, 
+    DATA_RANGE, DATA_START_ROW
+)
 from common.utils.logger import Logger
 from common.lookup.copo_enums import Loglvl
 from common.schemas.utils.data_utils import render_html_list
@@ -203,21 +210,7 @@ class SingleCellSchemasHandler:
         schemas = singlecell_schema["schemas"]
         checklists = singlecell_schema["checklists"]
         # component_names = singlecell_schema["components"]
-
-        # Cell formats
-        unlocked_format = {'locked': False, 'text_wrap': True, "valign": "top"}
-
-        title_format = {'bold': True}
-
-        desc_eg_format = {'text_wrap': True, 'italic': True, 'font_color': '#808080'}
-
-        separator_format = {
-            'bold': True,
-            'align': 'left',
-            'valign': 'vcenter',
-            'bg_color': '#B5EAAA',
-        }
-
+        
         version = settings.MANIFEST_VERSION.get(schema_name, str())
         if version:
             version = "_v" + version
@@ -270,23 +263,12 @@ class SingleCellSchemasHandler:
                         component_schema_df.loc[
                             component_schema_df["mandatory"] != "M", "term_label"
                         ] = (component_schema_df["term_label"] + " (optional)")
-                        component_schema_df["empty_column"] = ""
-
-                        component_schema_df_transposed = component_schema_df.transpose()
-                        component_schema_df_transposed = (
-                            component_schema_df_transposed.loc[
-                                [
-                                    "term_label",
-                                    "term_description",
-                                    "term_example",
-                                    "empty_column",
-                                ]
-                            ]
+                        
+                        # Transpose label, description, example and an empty row for the manifest layout
+                        component_schema_df_transposed = transpose_df(
+                            component_schema_df, 
+                            ["term_label", "term_description", "term_example", "empty_column"]
                         )
-                        component_schema_df_transposed.columns = (
-                            component_schema_df_transposed.iloc[0]
-                        )
-
                         component_data_df = pd.DataFrame()
 
                         if singlecell is not None:
@@ -335,43 +317,34 @@ class SingleCellSchemasHandler:
                             name = field["term_label"]
                             description = field.get("term_description", name)
                             type = field.get("term_type", "string")
+                            
                             if name not in component_schema_df_transposed.columns:
                                 continue
+                            
                             column_index = (
                                 component_schema_df_transposed.columns.get_loc(name)
                             )
-
-                            column_length = len(description)
-                            column_length = 70 if column_length > 70 else column_length
                             column_letter = get_column_letter(column_index + 1)
 
-                            cell_format = writer.book.add_format(
-                                {'num_format': '@', 'text_wrap': True, "valign": "top"}
-                            )  # doesn't work
-                            writer.sheets[sheet_name].set_column(
-                                column_index, column_index, column_length, cell_format
-                            )
-
-                            cell_start_end = '%s5:%s1048576' % (
+                            # Set width of column based on the length of the field description
+                            set_column_width(writer, sheet_name, component_schema_df_transposed, name, description)
+                            
+                            cell_start_end = DATA_RANGE % (
                                 column_letter,
                                 column_letter,
                             )
 
                             if field["mandatory"] == "M":
-                                cell_format = writer.book.add_format(title_format)
-                                writer.sheets[sheet_name].conditional_format(
-                                    f'{column_letter}1',
-                                    {'type': 'no_errors', 'format': cell_format},
-                                )
+                                bold_mandatory_header(writer, sheet_name, column_letter)
                                 # writer.sheets[sheet_name].write(f"{column_letter}1", name, cell_format)
 
                             if field["identifier"]:
                                 prefix = field.get("identifier_prefix", "")
                                 if prefix:
                                     starting_number = (
-                                        5 + component_data_df.shape[0]
+                                        DATA_START_ROW + component_data_df.shape[0]
                                         if not component_data_df.empty
-                                        else 5
+                                        else DATA_START_ROW
                                     )
                                     cell_format = writer.book.add_format(
                                         {
@@ -449,80 +422,22 @@ class SingleCellSchemasHandler:
                                                                                                             'ignore_blank': True})
                                     """
                             elif type == "enum" and "choice" in field:
-                                choice = field["choice"]
+                                data_validation_column_letter = get_column_letter(data_validation_column_index + 1)
+                                data_validation_column_index = apply_field_dropdown_menu_options(
+                                    writer,
+                                    sheet_name,
+                                    field["term_label"],
+                                    field["choice"],
+                                    column_letter,
+                                    data_validation_column_index,
+                                    data_validation_column_letter
+                                )                            
 
-                                if len(choice) > 0:
-                                    source = ""
-                                    number_of_char_for_choice = sum(
-                                        [len(str(x)) for x in choice]
-                                    )
-                                    if number_of_char_for_choice <= 255:
-                                        source = choice
-                                    else:
-                                        s = pd.Series(choice, name=field["term_label"])
-                                        s.to_frame().to_excel(
-                                            writer,
-                                            sheet_name="data_values",
-                                            index=False,
-                                            header=True,
-                                            startrow=0,
-                                            startcol=data_validation_column_index,
-                                        )
-                                        column_letter = get_column_letter(
-                                            data_validation_column_index + 1
-                                        )
-                                        column_length = max(
-                                            s.astype(object).fillna('').astype(str).map(len).max(),
-                                            len(field["term_label"]),
-                                        )
-                                        writer.sheets["data_values"].set_column(
-                                            data_validation_column_index,
-                                            data_validation_column_index,
-                                            column_length,
-                                        )
-                                        source = "=%s!$%s$2:$%s$%s" % (
-                                            "data_values",
-                                            column_letter,
-                                            column_letter,
-                                            str(len(choice) + 1),
-                                        )
-                                        data_validation_column_index = (
-                                            data_validation_column_index + 1
-                                        )
+                        # Apply format to a spreadsheet file
+                        apply_manifest_layout(writer, sheet_name, last_column_letter)
 
-                                    writer.sheets[sheet_name].data_validation(
-                                        cell_start_end,
-                                        {'validate': 'list', 'source': source},
-                                    )
-
-                        cell_format = writer.book.add_format(separator_format)
-                        writer.sheets[sheet_name].write(
-                            "A4", "FILL OUT INFORMATION BELOW THIS LINE", cell_format
-                        )
-                        cell_format = writer.book.add_format(separator_format)
-                        writer.sheets[sheet_name].conditional_format(
-                            f'A4:{last_column_letter}4',
-                            {'type': 'no_errors', 'format': cell_format},
-                        )
-
-                        # Set the conditional format for locking rows 2 to 3
-                        cell_format = writer.book.add_format(desc_eg_format)
-                        writer.sheets[sheet_name].conditional_format(
-                            f'A2:{last_column_letter}3',
-                            {'type': 'no_errors', 'format': cell_format},
-                        )
-
-                        # Set all rows below row 4 to unlocked
-                        cell_format = writer.book.add_format(unlocked_format)
-                        for row in range(4, 1004):
-                            writer.sheets[sheet_name].set_row(row, None, cell_format)
-
-                        # Protect the worksheet
-                        writer.sheets[sheet_name].protect()
-
-                if "data_values" in writer.sheets:
-                    writer.sheets["data_values"].protect()
-                    writer.sheets["data_values"].hide()
+                    # Protect `data_values` worksheet
+                    protect_worksheet(writer, "data_values", hide=True)
 
                 """
                     for sheet in writer.sheets.values():
@@ -890,10 +805,9 @@ class SinglecellschemasSpreadsheet:
                     df = df.loc[:, ~df.columns.str.contains('^Unnamed')]
                     df = df.apply(lambda x: x.astype("string"))
                     df = df.apply(lambda x: x.str.strip())
-                    # remove the rows with all empty values or 0
-                    df = df.replace("", np.nan)
-                    df = df.dropna(how="all")
-                    df = df.astype(object).fillna("")
+            
+                    # Remove blank rows from the dataframe
+                    df = remove_blank_rows(df)
                     self.data[key] = df
 
                 singlecell = (
