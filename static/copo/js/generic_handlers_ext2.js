@@ -219,6 +219,7 @@ function place_task_buttons(componentMeta) {
       */
       actionBTN.removeClass(item);
       actionBTN.attr('data-table', componentMeta.tableID);
+      addRepositoryFilesToButton(actionBTN);
       customButtons.append(actionBTN);
     });
     is_custom_buttons_needed = true;
@@ -247,6 +248,7 @@ function place_task_buttons(componentMeta) {
           var actionBTN = $(button_str);
           //actionBTN.removeClass(item);
           actionBTN.attr('data-table', componentMeta.tableID);
+          addRepositoryFilesToButton(actionBTN);
           customButtons.append(actionBTN);
           is_custom_buttons_needed = true;
         }
@@ -1085,6 +1087,90 @@ function do_render_server_side_table(componentMeta) {
     });
 } //end of func
 
+function setRepositoryFiles(repositoryFiles) {
+  window.repositoryFiles = repositoryFiles || {};
+  renderRepositoryFilesLists();
+
+  // Update the tooltips of submit buttons
+  $('.submit-btn[data-action]').each(function () {
+    const $button = $(this);
+    addRepositoryFilesToButton($button);
+    // Semantic UI keeps a popup's content from when it was set up
+    if ($button.data('module-popup')) {
+      $button.popup('destroy').popup();
+    }
+  });
+}
+
+function addRepositoryFilesToButton($button) {
+  // Add the data files that a submit button's 
+  // repository receives to its tooltip.
+  const action = $button.attr('data-action') || '';
+  if (!action.startsWith('submit_')) return;
+
+  // Semantic UI moves the `title` into the popup so keep the original
+  if ($button.attr('data-button-title') === undefined) {
+    $button.attr('data-button-title', $button.attr('title') || '');
+  }
+  const title = $button.attr('data-button-title');
+
+  const match = Object.entries(window.repositoryFiles || {}).find(
+    ([repository]) => action.endsWith(`_${repository}`)
+  );
+  if (!match) {
+    $button.removeAttr('data-html');
+    return;
+  }
+
+  const files = match[1].files.map(escapeRepositoryFilesText).join(', ');
+  $button.attr(
+    'data-html',
+    `${escapeRepositoryFilesText(title)}<br><br><strong>Data files:</strong> ${files}`
+  );
+}
+
+function escapeRepositoryFilesText(text) {
+  return $('<div>').text(text).html();
+}
+
+function renderRepositoryFilesLists() {
+  // Fill each element that has a `data-repository-files-list` attribute
+  const items = Object.values(window.repositoryFiles || {}).map(
+    (repository) =>
+      `<li>For <strong>${escapeRepositoryFilesText(repository.label)}</strong>: ` +
+      `${repository.files.map(escapeRepositoryFilesText).join(', ')}</li>`
+  );
+
+  $('[data-repository-files-list]').each(function () {
+    $(this).html(items.join(''));
+    this.hidden = items.length === 0;
+  });
+}
+
+function renderRepositoryFilesNote(repository) {
+  // Display the data files that will be deposited to the `repository`, 
+  // followed by the data files that will be deposited separately 
+  // to the other repositories.
+  const filesByRepository = window.repositoryFiles || {};
+  if (!filesByRepository[repository]) return '';
+
+  const renderList = (files) =>
+    `<ul>${files.map((file) => `<li>${escapeRepositoryFilesText(file)}</li>`).join('')}</ul>`;
+
+  const current = filesByRepository[repository];
+  let note =
+    `<p>Data files that will be submitted to <strong>${escapeRepositoryFilesText(current.label)}</strong>:</p>` +
+    renderList(current.files);
+
+  Object.entries(filesByRepository).forEach(([otherRepository, other]) => {
+    if (otherRepository === repository) return;
+    note +=
+      `<p>Data files that will be submitted separately to <strong>${escapeRepositoryFilesText(other.label)}</strong>:</p>` +
+      renderList(other.files);
+  });
+  return note;
+}
+
 function do_render_component_table_tabs(
   data,
   componentMeta,
@@ -1092,6 +1178,9 @@ function do_render_component_table_tabs(
 ) {
   var tab_content = $('#' + componentMeta.component + '_data_tab_content');
   var tabs = $('#' + componentMeta.component + '_data_tabs');
+
+  // Data file fields that each repository will receive
+  setRepositoryFiles(data.table_data.repository_files);
 
   is_empty = true;
   for (var i = 0; i < data.table_data.components.length; ++i) {
