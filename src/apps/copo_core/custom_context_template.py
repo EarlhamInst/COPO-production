@@ -24,7 +24,7 @@ def copo_context(request):
     return {
         "banner": banner_objects[0] if banner_objects else None,
         "component_def": Component.objects.all(),
-        "copo_email": settings.MAIL_ADDRESS,
+        "copo_email": settings.PROJECT_SUPPORT_EMAIL,
         "profile_type_def": ProfileType.objects.all(),
         "title_button_def": TitleButton.objects.all(),
         "record_action_button_def": RecordActionButton.objects.all(),

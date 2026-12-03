@@ -268,15 +268,17 @@ class OntologyValidator(Validator):
         for key, field in checklist["fields"].items():
             type = field.get("type","")
             if type == "ONTOLOGY":
-                for i in range(0, len(self.data)):
-                    if self.data[key][i]:
-                        ontology =  field.get("ontology","").split(":")
+                if key not in self.data.columns:
+                    continue
+                for row, value in self.data[key].items():
+                    if value:
+                        ontology = field.get("ontology","").split(":")
                         if len(ontology) == 2:
-                            if not checkOntologyTerm(ontology_id=ontology[0], ancestor=ontology[1], term=self.data[key][i]):
+                            if not checkOntologyTerm(ontology_id=ontology[0], ancestor=ontology[1], term=value):
                                 error_msg = msg["invalid_column_value_ontology"].format(
-                                    invalid_value=self.data[key][i],
+                                    invalid_value=value,
                                     column_name=field["label"],
-                                    row=i + 1,
+                                    row=row + 2,
                                     ontology_name=field.get("ontology",""),
                                     ontology_link=field.get("ontology_link","")
                                 )

@@ -32,15 +32,12 @@ class Email:
         sub = ""
         if users:
             email_addresses.update([u.email for u in users])
-
-            demo_notification = ""
             is_new = "New "
-            if "demo" in data:
-                demo_notification = "DEMO SERVER NOTIFICATION: "
+
             if not kwargs.get("is_new", True) :            
                 is_new = "Modified "
-            msg = self.messages["new_manifest"].format(kwargs["title"], demo_notification + kwargs["description"], data, data)
-            sub = demo_notification + is_new + kwargs["project"] + " Manifest - " + kwargs["title"]
+            msg = self.messages["new_manifest"].format(kwargs["title"], kwargs["description"], data, data)
+            sub = is_new + kwargs["project"] + " Manifest - " + kwargs["title"]
             CopoEmail().send(to=list(email_addresses), sub=sub, content=msg, html=True)
         else:
             logger.log("No users found for associated_project_type_checker" if type =="ERGA" else "No users found for sample_notifiers")

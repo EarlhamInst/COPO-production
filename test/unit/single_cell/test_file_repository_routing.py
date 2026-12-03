@@ -106,6 +106,56 @@ ENA_FILE_NAMES = ['sampleA_R1.fastq.gz', 'sampleA_R2.fastq.gz']
 ZENODO_FILE_NAMES = ['sampleA_I1.fastq.gz', 'sampleA_I2.fastq.gz', 'barcodes.tsv', 'matrix.h5ad', 'analysis.json']
 
 
+def labelled(schema, labels):
+    return [{**t, 'term_label': labels.get(t['term_name'])} for t in schema]
+
+
+def test_file_labels_are_grouped_by_the_repository_each_file_is_submitted_to():
+    schemas = {
+        'analysis_derived_data': labelled(ANALYSIS_DERIVED_DATA_SCHEMA, {'file_derived_from': 'Analysis derived data file'}),
+        'file': labelled(FILE_SCHEMA, {
+            'read_1_file': 'Read 1 file', 'read_2_file': 'Read 2 file',
+            'index_1_file': 'Index 1 file', 'index_2_file': 'Index 2 file',
+            'white_list_barcode_file': 'Barcode whitelist file',
+        }),
+        'expression_data_file': labelled(EXPRESSION_DATA_FILE_SCHEMA, {'expression_data_file': 'Expression data file'}),
+    }
+
+    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {
+        'ena': {'label': 'ENA', 'files': ['Read 1 file', 'Read 2 file']},
+        'zenodo': {'label': 'Zenodo', 'files': [
+            'Analysis derived data file',
+            'Index 1 file', 'Index 2 file', 
+            'Barcode whitelist file', 'Expression data file'
+        ]},
+    }
+
+
+def test_file_name_is_used_when_a_file_field_has_no_label():
+    assert SinglecellSchemas.get_file_labels_by_repository({'file': FILE_SCHEMA})['ena']['files'] == ENA_FILES
+
+
+def test_repository_without_data_file_fields_is_left_out():
+    schemas = {'analysis_derived_data': ANALYSIS_DERIVED_DATA_SCHEMA}
+
+    assert list(SinglecellSchemas.get_file_labels_by_repository(schemas)) == ['zenodo']
+
+
+def test_file_label_shared_by_components_is_listed_once():
+    schemas = {
+        'file': [term('data_file', 'file', 'zenodo')],
+        'other_file': [term('data_file', 'file', 'zenodo')],
+    }
+
+    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {
+        'zenodo': {'label': 'Zenodo', 'files': ['data_file']}}
+
+
+@pytest.mark.parametrize('schemas', [None, {}])
+def test_no_schemas_give_no_file_labels(schemas):
+    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {}
+
+
 # SinglecellSchemas.get_file_terms
 
 def test_ena_file_terms_are_the_fields_marked_ena_in_schema_order():

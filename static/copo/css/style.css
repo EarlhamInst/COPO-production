@@ -2495,3 +2495,14 @@ div.shown span.side-help-trigger:before {
   overflow-wrap: break-word;
   color: rgba(0, 0, 0, 0.87) !important;
 }
+
+/* Data files that each repository is supposed 
+to receive will be listed under a step's bullet */
+.page-welcome-message .step-list li > [data-repository-files-list] {
+  grid-column: 2;
+  margin: 0.25rem 0 0;
+}
+
+.page-welcome-message .step-list [data-repository-files-list] li {
+  display: list-item;
+}
