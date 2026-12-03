@@ -1619,7 +1619,7 @@ a, button, .btn { transition: color .15s, background .15s, border-color .15s !im
   border-color: var(--co-accent) !important;
 }
 
-/* Submit-action buttons (Submit to ENA / Submit to ZENODO etc.) — promote
+/* Submit-action buttons (Submit to ENA / Submit to Zenodo etc.) — promote
    from Semantic UI's "basic" outline to a solid filled pill. Specificity
    has to match Semantic's `.ui.basic.<color>.button` to win the cascade. */
 .ui.basic.button.submit-btn {

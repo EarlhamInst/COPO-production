@@ -2,7 +2,7 @@ import re
 import time
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from test.playwright.e2e.utils.edp_helpers import (
     EDP_PROFILE_FIELDS,
@@ -11,6 +11,8 @@ from test.playwright.e2e.utils.edp_helpers import (
     read_sapio_project,
 )
 from test.playwright.e2e.utils.helpers import (
+    add_record_to_profile,
+    attempt_profile_deletion,
     create_biodata_profile,
     delete_profile,
     delete_profile_by_title,
@@ -64,3 +66,24 @@ def test_create_and_delete_edp_profile(page: Page, sapio_test_instance):
     while read_sapio_project(project_id)['exists']:
         assert time.time() < deadline, f'Sapio project {project_id} still exists after deleting the profile'
         time.sleep(5)
+
+
+def test_profile_with_records_shows_the_deletion_error_dialog(page: Page):
+    '''A profile that has data cannot be deleted.
+       In this test, the `DataFileCollection` database collection is
+       used as having records to test that deleting its profile 
+       results in an error.
+    '''
+    title = TITLE.format(profile_type='Undeletable Biodata')
+    create_biodata_profile(page, title, DESCRIPTION)
+    try:
+        add_record_to_profile(title, 'datafile')
+        attempt_profile_deletion(page, title)
+
+        error_dialog = page.locator('.modal.in', has_text='Profile cannot be deleted')
+        expect(error_dialog).to_be_visible(timeout=20000)
+        expect(error_dialog).to_contain_text('profile cannot be deleted')
+        expect(page.get_by_text('Profile deleted!')).to_have_count(0)
+        expect(page.locator('.panel-heading', has_text=title)).to_be_visible()
+    finally:
+        delete_profile_by_title(title)

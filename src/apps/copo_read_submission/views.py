@@ -10,7 +10,7 @@ from common.utils import helpers
 from django.http import HttpResponse, JsonResponse, HttpResponseBadRequest
 from common.s3.s3Connection import S3Connection as s3
 from common.s3.checksum import verify_s3_checksums
-from common.schemas.utils.data_utils import join_with_and
+from common.schemas.utils.data_utils import render_html_list
 from pymongo import ReturnDocument
 import common.ena_utils.FileTransferUtils as tx
 from django.conf import settings
@@ -116,7 +116,7 @@ def parse_ena_spreadsheet(request):
                 if mismatched:
                     mismatched_html = [f'<strong>{x}</strong>' for x in mismatched]
                     msg = (
-                        f'Checksum mismatch for files: {join_with_and(mismatched_html)}.<br>'
+                        f'Checksum mismatch for files: {render_html_list(mismatched_html)}'
                         'Please correct the data file checksum in the manifest then, re-upload it.'
                     )
                     ghlper.notify_read_status(
@@ -135,7 +135,7 @@ def parse_ena_spreadsheet(request):
                     ghlper.notify_read_status(
                         data={"profile_id": profile_id},
                         msg=(
-                            f'Data file checksums are still being calculated for: {join_with_and(pending_html)}. '
+                            f'Data file checksums are still being calculated for: {render_html_list(pending_html)}'
                             'Their file checksums will be verified at submission time.'
                         ),
                         action="warning",

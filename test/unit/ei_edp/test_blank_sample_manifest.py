@@ -1,8 +1,8 @@
 '''Unit tests for downloading a blank sample manifest under an EDP profile.
 
 An EDP profile requests a number of samples so, a blank sample manifest only
-lets users fill in as many rows as there are samples left to upload. The rows
-below them are greyed out and protected. Users are warned if all the requested
+lets users fill in as many rows, below the manifest's guide rows, as there are
+samples left to upload. The rows below them are greyed out and protected. Users are warned if all the requested
 samples have already been uploaded, and an uploaded manifest cannot add more
 samples than are left. No more samples can be submitted than the profile requests.
 '''
@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 
 from common.ena_utils.EnaChecklistHandler import write_manifest
+from common.utils.manifest_layout import DATA_START_ROW
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.ei_edp.utils import edp_utils, edp_validators
 from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
@@ -97,7 +98,15 @@ def manifest_worksheet(editable_row_count):
 
 
 def is_locked(worksheet, row):
-    return [worksheet.cell(row, column).protection.locked for column in range(1, 3)]
+    # Rows that can be filled in are unlocked by their row format since the
+    # manifest's cells are only written for its guide rows
+    row_dimension = worksheet.row_dimensions[row]
+    return row_dimension.protection.locked if row_dimension.s else True
+
+
+# The manifest layout has four guide rows (header, description, example and
+# the `FILL OUT INFORMATION BELOW THIS LINE` separator) so data starts on row 5
+FIRST_DATA_ROW = DATA_START_ROW
 
 
 @pytest.mark.parametrize('editable_row_count', [1, 5])
@@ -106,31 +115,34 @@ def test_only_rows_for_samples_left_to_upload_are_editable(editable_row_count):
 
     assert worksheet.protection.sheet
     assert worksheet.protection.password
-    assert is_locked(worksheet, 1) == [True, True]  # header
-    for row in range(2, editable_row_count + 2):
-        assert is_locked(worksheet, row) == [False, False]
-    assert is_locked(worksheet, editable_row_count + 2) == [True, True]
+    for row in range(1, FIRST_DATA_ROW):
+        assert is_locked(worksheet, row)  # guide rows
+    for row in range(FIRST_DATA_ROW, FIRST_DATA_ROW + editable_row_count):
+        assert not is_locked(worksheet, row)
+    assert is_locked(worksheet, FIRST_DATA_ROW + editable_row_count)
 
 
 def test_rows_below_the_editable_rows_are_greyed_out():
     worksheet = manifest_worksheet(5)
 
-    rules = worksheet.conditional_formatting
-    assert [str(rule.sqref) for rule in rules] == ['A7:B1048576']
-    assert list(rules)[0].rules[0].dxf.fill.bgColor.rgb.endswith('D3D3D3')
+    rules = {str(rule.sqref): rule for rule in worksheet.conditional_formatting}
+    greyed_out = rules[f'A{FIRST_DATA_ROW + 5}:B1048576']
+    assert greyed_out.rules[0].dxf.fill.bgColor.rgb.endswith('D3D3D3')
 
 
 def test_editable_rows_keep_the_text_format():
     worksheet = manifest_worksheet(5)
 
-    assert worksheet.cell(2, 1).number_format == '@'
+    assert worksheet.row_dimensions[FIRST_DATA_ROW].number_format == '@'
 
 
-def test_manifest_is_unprotected_without_a_row_limit():
+def test_manifest_without_a_row_limit_has_no_greyed_out_rows():
     worksheet = manifest_worksheet(None)
 
-    assert not worksheet.protection.sheet
-    assert not list(worksheet.conditional_formatting)
+    rules = [str(rule.sqref) for rule in worksheet.conditional_formatting]
+    assert not any(rule.endswith(':B1048576') for rule in rules)
+    assert not is_locked(worksheet, FIRST_DATA_ROW)
+    assert not is_locked(worksheet, FIRST_DATA_ROW + 999)
 
 
 def validate_upload(sample_names, existing_sample_names=(), samples_left_to_upload=0):

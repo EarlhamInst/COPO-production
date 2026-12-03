@@ -470,6 +470,7 @@ class Component(models.Model):
     schema_name = models.CharField(max_length=100, blank=True, null=True)
     group_name = models.CharField(max_length=100, blank=True, null=True)
     table_id = models.CharField(max_length=100)
+    upload_folder = models.CharField(max_length=100, blank=True, null=True) # Name of folder for local file uploads
     reverse_url = models.CharField(max_length=100, blank=True, null=True)
     widget_icon = models.CharField(max_length=100, blank=True, null=True)
     widget_icon_class = models.CharField(max_length=100, blank=True, null=True)
@@ -497,6 +498,7 @@ class Component(models.Model):
         group_name="",
         button_label="",
         material_icon="",
+        upload_folder="",
     ):
         self.name = name.lower()
         self.title = title
@@ -511,6 +513,7 @@ class Component(models.Model):
         self.schema_name = schema_name
         self.base_component = base_component or self.name
         self.group_name = group_name
+        self.upload_folder = upload_folder
         self.save()
         return self
 

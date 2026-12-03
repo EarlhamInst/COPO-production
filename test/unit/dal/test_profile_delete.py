@@ -35,7 +35,9 @@ def delete():
         )
 
         def run(references=0, post_delete=None):
-            handle_dict.__getitem__.return_value.count_documents.return_value = references
+            blocking = mock.MagicMock(name='datafile')
+            blocking.count_documents.return_value = references
+            handle_dict.items.return_value = [('datafile', blocking)]
             get_class.return_value.post_delete_edp_profile.return_value = post_delete
             return Profile().validate_and_delete(PROFILE_ID), collection.return_value
 
@@ -61,3 +63,10 @@ def test_profile_with_samples_or_manifests_is_not_deleted(delete):
 
     assert result['status'] == 'error'
     collection.delete_one.assert_not_called()
+
+
+def test_person_records_are_deleted_with_the_profile(delete):
+    # A `person` record is created for each profile so it goes with it
+    delete(post_delete={'status': 'success'})
+
+    profile_da.handle_dict['person'].delete_many.assert_called_once_with({'profile_id': PROFILE_ID})

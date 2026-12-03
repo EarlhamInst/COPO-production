@@ -1,31 +1,21 @@
+import re
+
 from django import forms
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout,  Row, Column
 
 from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
-    SEQUENCE_ANNOTATION_FILE_TYPE_EXTS, SEQUENCE_ANNOTATION_TYPES, SEQUENCE_ANNOTATION_TYPES_MAP,
+    PRIMARY_ID_FIELD_REGEX, SEQUENCE_ANNOTATION_FILE_TYPE_EXTS, 
+    SEQUENCE_ANNOTATION_TYPES, SEQUENCE_ANNOTATION_TYPES_MAP,
 )
 
 class AnnotationForm(forms.Form):
 
-    def __init__(self, *args, sample_accession=None, study_accession=None, run_accession=None, experiment_accession=None, seq_annotation=None,
-                 assembly_accession_choices=None, pending_assembly_names=None, **kwargs):
+    def __init__(self, *args, sample_accession=None, study_accession=None, 
+                 run_accession=None, experiment_accession=None, 
+                 seq_annotation=None,
+                **kwargs):
         super(AnnotationForm, self).__init__(initial=seq_annotation, *args, **kwargs)
-        self.fields['primary_id'].choices = [('', 'Select an assembly')] + list(assembly_accession_choices or [])
-        
-        if pending_assembly_names:
-            self.fields['primary_id'].help_text = format_html(
-                '<div class="alert alert-warning" role="alert">Waiting for ENA to assign a GCA accession: {}. '
-                'Assemblies can be annotated once they have one, which can take a few days.</div>',
-                ', '.join(pending_assembly_names),
-            )
-        elif not assembly_accession_choices:
-            self.fields['primary_id'].help_text = mark_safe(
-                '<div class="alert alert-warning" role="alert">No assemblies with a GCA accession were found. '
-                'Submit the assembly first; ENA assigns its GCA accession a few days after submission.</div>'
-            )
 
         if study_accession:
             self.fields['study'].initial = study_accession
@@ -68,8 +58,7 @@ class AnnotationForm(forms.Form):
     description = forms.CharField(label="DESCRIPTION", required=False,
                                   widget=forms.Textarea(attrs={'placeholder': 'Free text description of the annotation'}))    
         
-    # Primary ID choices are set in the `__init__` function above from the profile's assemblies
-    primary_id = forms.ChoiceField(label="PRIMARY ID", required=False)
+    primary_id = forms.CharField(label="PRIMARY ID", widget=forms.TextInput(attrs={'placeholder': 'GCA_xxxxxxxxx.1'}), required=False)
         
     sample = forms.ChoiceField(label="SAMPLE", required=False)
     run = forms.MultipleChoiceField(label="RUN", required=False)
@@ -87,12 +76,12 @@ class AnnotationForm(forms.Form):
         error = {}
 
         if annotation_type == 'sequence_annotation':
-            # Primary ID is not needed for `Sequence annotations`; 
-            # only sample is a mandatory field (a part from study)
+            # Primary ID is not needed for `Sequence annotations`
+            # Only sample is a mandatory field (a part from study)
             cleaned_data['primary_id'] = '' # Clear `primary_id` for sequence annotations
             
             if not sample_field:
-                error.update({'sample': f"Please provide 'sample' for 'Sequence annotation' annotations"})
+                error.update({'sample': f"Please provide 'sample' for Sequence annotations"})
         elif annotation_type == 'decoupled_annotation':
             # Sample, run and experiment are not needed for `Decoupled annotations`; 
             # they are needed for `Sequence annotation` types. Their fields are 
@@ -103,7 +92,13 @@ class AnnotationForm(forms.Form):
     
             for field in ['study', 'primary_id', 'description']:
                 if not cleaned_data.get(field, ''):
-                    error.update({field: f"Please provide a '{field}' for 'Decoupled annotation' annotations"})
+                    error.update({field: f"Please provide a '{field}' for Decoupled annotations"})
+                    
+            # Check that primary id field is in the GCA format
+            primary_id = cleaned_data.get('primary_id', '')
+            if primary_id and not re.match(PRIMARY_ID_FIELD_REGEX, primary_id):
+                error.update({'primary_id': "Primary ID must be an identifier of the genome assembly in GCA format (e.g. GCA_xxxxxxxxx.1)"})
+                
         if error:
             raise forms.ValidationError(error)
         

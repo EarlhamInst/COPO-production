@@ -11,7 +11,7 @@ from . import generic_helper as ghlper
 from common.dal.profile_da import Profile
 from common.utils import helpers
 from lxml import etree
-from common.schemas.utils.data_utils import simple_utc
+from common.schemas.utils.data_utils import join_with_and, render_html_list, simple_utc
 from common.utils.helpers import matches_expected_file_signature, notify_submission_status, notify_read_status, get_datetime, get_env, json_to_pytype, get_local_gff3_errors
 from common.lookup.lookup import SRA_SAMPLE_TEMPLATE,SRA_PROJECT_TEMPLATE,SRA_SETTINGS, SRA_RUN_TEMPLATE,SRA_EXPERIMENT_TEMPLATE, SRA_SUBMISSION_MODIFY_TEMPLATE, SRA_SUBMISSION_TEMPLATE, ENA_CLI
 import subprocess
@@ -182,11 +182,12 @@ class EnaSubmissionHelper:
         test = ' -test ' if 'dev' in ena_service else ''
         output_option = f'-outputDir {output_dir}' if output_dir else ''
         aspera_option = ' -ascp' if use_aspera else ''
-        webin_cmd = (f"java -Xmx6144m -jar {ENA_CLI} -username {self.user_token} -password '{self.pass_word}' "
+        webin_cmd = (f"java -Xmx6144m -jar {ENA_CLI} -username {self.user_token} {WEBIN_CLI_PASSWORD_OPTION} "
                     f"{test} -context {context} -manifest {manifest_path} {output_option} -{action}{aspera_option}")
         self.logging_debug(webin_cmd.replace(self.pass_word, 'xxxxxx'))
         try:
-            output = subprocess.check_output(webin_cmd, stderr=subprocess.STDOUT, shell=True).decode('ascii')
+            output = subprocess.check_output(webin_cmd, stderr=subprocess.STDOUT, shell=True,
+                                             env=webin_cli_env(self.pass_word)).decode('ascii')
             return_code = 0
         except subprocess.CalledProcessError as cpe:
             return_code = cpe.returncode
@@ -1033,12 +1034,12 @@ class EnaSubmissionHelper:
                                                                       'experiment_accession': experiment_dict["accession"], "error": ""})
 
         if errors:
-            message = "Datafiles not registered due to the following errors: " + ", ".join(errors)
+            message = f"Data files not registered due to the following errors: {render_html_list(errors)}"
             self.logging_error(message)
             result['status'] = False
             result['message'] = message
         else:
-            message = "Datafiles registered successfully."
+            message = "Data files registered successfully."
             self.logging_info(message)
             result['status'] = True
             result['message'] = message
@@ -1203,12 +1204,13 @@ class EnaSubmissionHelper:
             # e.g. A manifest uploaded before these checks were added on upload
             file_errors = self._get_sequence_annotation_file_errors(analysis_file_df, local_path_map)
             if file_errors:
-                error = '<br>'.join(file_errors)
-                self.logging_error(f'Sequencing annotation {seq_annotation[identifier]} has invalid files: {error}')
+                file_errors_text = join_with_and(file_errors)
+                file_errors_html = f'<strong>{seq_annotation[identifier]}</strong>: {render_html_list(file_errors)}'
+                self.logging_error(f'Sequencing annotation {seq_annotation[identifier]} has invalid data files: {file_errors_text}')
                 Singlecell().update_component_status(id=singlecell_id, component=analysis_component_name,
                     identifier=identifier, identifier_value=seq_annotation[identifier], repository='ena',
-                    status_column_value={'status': 'rejected', 'error': error})
-                errors.append(error)
+                    status_column_value={'status': 'rejected', 'error': render_html_list(file_errors)})
+                errors.append(file_errors_html)
                 continue
 
             analysis_dom = self._build_analysis_dom(seq_annotation, run_accessions, experiment_accessions, analysis_file_df)
@@ -1228,7 +1230,7 @@ class EnaSubmissionHelper:
 
         if errors:
             result['status'] = False
-            result['message'] = f'Sequencing annotation not registered due to the following errors: {", ".join(errors)}'
+            result['message'] = f'Sequencing annotation not registered due to the following errors: {render_html_list(errors)}'
         return result
 
     @staticmethod
@@ -1363,8 +1365,12 @@ class EnaSubmissionHelper:
                 errors.append(error)
 
         if errors:
-            return dict(status=False, message='Decoupled annotation not registered due to the following errors: '
-                        + ', '.join(errors))
+            return dict(status=False,
+                        message=(
+                            'Decoupled annotation not registered due to the following errors: '
+                            f'{render_html_list(errors)}'
+                        )
+            )
         return dict(status=True, message='Decoupled annotations registered successfully.')
 
     def register_assembly(self, identifier=str(), assembly_component_data_df=pd.DataFrame(),
@@ -1427,13 +1433,14 @@ class EnaSubmissionHelper:
                 manifest_content += f"{file_row['assembly_file_type'].upper()}\t{file_path_for_manifest}\n"
 
             if file_errors:
-                error = '<br>'.join(file_errors)
-                self.logging_error(f'Assembly {row[identifier]} has invalid files: {error}')
+                file_errors_text = join_with_and(file_errors)
+                file_errors_html = f'<strong>{row[identifier]}</strong>: {render_html_list(file_errors)}'
+                self.logging_error(f'Assembly {row[identifier]} has invalid data files: {file_errors_text}')
                 Singlecell().update_component_status(id=singlecell_id, component='assembly', identifier=identifier, 
                     identifier_value=row[identifier], repository='ena', 
-                    status_column_value={'status': 'rejected', 'error': error}
+                    status_column_value={'status': 'rejected', 'error': render_html_list(file_errors)}
                 )
-                errors.append(error)
+                errors.append(file_errors_html)
                 continue
 
             if not assembly_run_ref_data_df.empty:
@@ -1538,7 +1545,7 @@ class EnaSubmissionHelper:
                 errors.append(error) 
 
         if errors:
-            message = "Assembly not registered due to the following errors: " + ",".join(errors)
+            message = f"Assembly not registered due to the following errors: {render_html_list(errors)}"
             self.logging_error(message)
             result['status'] = False
             result['message'] = message

@@ -268,12 +268,14 @@ class OntologyValidator(Validator):
         for key, field in checklist["fields"].items():
             type = field.get("type","")
             if type == "ONTOLOGY":
-                for i in range(0, len(self.data)):
-                    if self.data[key][i]:
-                        ontology =  field.get("ontology","").split(":")
+                if key not in self.data.columns:
+                    continue
+                for row, value in self.data[key].items():
+                    if value:
+                        ontology = field.get("ontology","").split(":")
                         if len(ontology) == 2:
                             try:
-                                is_valid_term = checkOntologyTerm(ontology_id=ontology[0], ancestor=ontology[1], term=self.data[key][i])
+                                is_valid_term = checkOntologyTerm(ontology_id=ontology[0], ancestor=ontology[1], term=value)
                             except OntologyLookupUnavailable:
                                 # Report it once and stop as every other lookup would
                                 # also wait for OLS to time out
@@ -285,9 +287,9 @@ class OntologyValidator(Validator):
                                 return self.errors, self.warnings, self.flag, self.kwargs.get("isupdate")
                             if not is_valid_term:
                                 error_msg = msg["invalid_column_value_ontology"].format(
-                                    invalid_value=self.data[key][i],
+                                    invalid_value=value,
                                     column_name=field["label"],
-                                    row=i + 1,
+                                    row=row + 2,
                                     ontology_name=field.get("ontology",""),
                                     ontology_link=field.get("ontology_link","")
                                 )

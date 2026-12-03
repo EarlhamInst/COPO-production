@@ -61,6 +61,7 @@ services:
       - POSTGRES_PASSWORD=password
       - COPO_TEST_USER_PASSWORD=${vault_copo_test_user_password}
       - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
+      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
       - SAPIO_USE_API_USER=true
       - SAPIO_USERNAME=${vault_sapio_username}
       - SAPIO_PASSWORD=${vault_sapio_password}
