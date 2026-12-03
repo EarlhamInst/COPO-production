@@ -74,9 +74,7 @@ class News(models.Model):
     # Image will be uploaded to 'media/news_images' directory
     news_image = models.ImageField(
         upload_to=news_image_upload_path,
-        storage=OverwriteStorage(
-            location=settings.STATIC_ROOT, base_url=settings.MEDIA_URL
-        ),
+        storage=OverwriteStorage(),
         blank=True,
         null=True,
     )
