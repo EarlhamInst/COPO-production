@@ -3001,9 +3001,6 @@ function setComponentIcon(componentName) {
     } else {
       $componentIcon.addClass(`${component.semanticIcon} ${component.color}`);
     }
-
-    // Update page welcome message if a template message exists
-    addComponentMessage(componentName);
   } else {
     if (!$componentIcon.length) {
       // console.warn(`Component icon not found for ${componentName}`);

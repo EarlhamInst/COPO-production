@@ -1,7 +1,8 @@
 import os
+
 import requests
 
-ENA_REQUEST_TIMEOUT = (30, 300) # Seconds to wait for connection and response
+ENA_REQUEST_TIMEOUT = (30, 300)  # Seconds to wait for connection and response
 WEBIN_CLI_PASSWORD_ENV = 'WEBIN_CLI_PASSWORD'
 WEBIN_CLI_PASSWORD_OPTION = f'-passwordEnv={WEBIN_CLI_PASSWORD_ENV}'
 

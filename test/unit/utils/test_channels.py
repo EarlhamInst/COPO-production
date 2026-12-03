@@ -35,6 +35,7 @@ def test_sends_the_event_and_reports_success():
 
 def test_event_loop_conflict_is_swallowed():
     """The exact failure that aborted the resubmission."""
+
     def boom(_):
         raise RuntimeError(
             "You cannot use AsyncToSync in the same thread as an async event loop"
@@ -45,6 +46,7 @@ def test_event_loop_conflict_is_swallowed():
 
 def test_other_exceptions_are_swallowed_too():
     """A channel-layer outage must not abort a submission either."""
+
     def boom(_):
         raise ConnectionError("redis is unreachable")
 

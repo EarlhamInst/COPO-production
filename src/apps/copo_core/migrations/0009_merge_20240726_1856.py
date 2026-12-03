@@ -10,5 +10,4 @@ class Migration(migrations.Migration):
         ('copo_core', '0008_alter_viewlock_url'),
     ]
 
-    operations = [
-    ]
+    operations = []

@@ -1,26 +1,26 @@
-from django.core.management import BaseCommand
-
-import xml.etree.ElementTree as ET
-import subprocess
-from common.ena_utils import ena_requests
-from common.utils.helpers import resolve_env
 import os
+import subprocess
+import xml.etree.ElementTree as ET
 
+from django.core.management import BaseCommand
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
+from common.ena_utils import ena_requests
+from common.utils.helpers import get_env
 
 
 # The class must be named Command, and subclass BaseCommand
 class Command(BaseCommand):
-    help="script to update checksums"
+    help = "script to update checksums"
 
     def __init__(self):
-        self.pass_word = resolve_env.get_env('WEBIN_USER_PASSWORD')
-        self.user_token = resolve_env.get_env('WEBIN_USER').split("@")[0]
-        self.ena_service = resolve_env.get_env('ENA_SERVICE')  # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
-        self.ena_sample_retrieval = self.ena_service[:-len(
-            'submit/')] + "runs/"
+        self.pass_word = get_env('WEBIN_USER_PASSWORD')
+        self.user_token = get_env('WEBIN_USER').split("@")[0]
+        self.ena_service = get_env(
+            'ENA_SERVICE'
+        )  # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
+        self.ena_sample_retrieval = self.ena_service[: -len('submit/')] + "runs/"
 
     def add_arguments(self, parser):
         parser.add_argument('profile_title', type=str)
@@ -29,7 +29,7 @@ class Command(BaseCommand):
     # A command must define handle()
     def handle(self, *args, **options):
         update_dict = {}
-        #build dictionary of cheksums
+        # build dictionary of cheksums
         checksum_dict = {}
         with open("/home/minottoa/adammd5toupdate.chk", 'r') as checksums_file:
             for line in checksums_file.readlines():
@@ -37,11 +37,11 @@ class Command(BaseCommand):
                 checksum_dict[line[1]] = line[0]
         profile = Profile().get_by_title(options['profile_title'].strip())
         assert len(profile) == 1
-        profile_id = profile[0].get('_id',"")
+        profile_id = profile[0].get('_id', "")
         print(profile_id)
         submission = Submission().get_records_by_field("profile_id", str(profile_id))
         assert len(submission) == 1
-        runs = submission[0].get("accessions","").get("run", "")
+        runs = submission[0].get("accessions", "").get("run", "")
         bundle_meta = submission[0].get("bundle_meta", "")
         for run in runs:
             accession = run.get("accession", "")
@@ -59,37 +59,48 @@ class Command(BaseCommand):
         for run in update_dict:
             # retrieve submitted XML for run
             url = self.ena_sample_retrieval + run
-            registered_run = ena_requests.get(url, self.user_token, self.pass_word).content
+            registered_run = ena_requests.get(
+                url, self.user_token, self.pass_word
+            ).content
 
             self.update_samplexml(registered_run, update_dict[run], run)
-
 
     def modify_run(self, run):
         xml_files = {'SUBMISSION': 'modifysubmission.xml', 'RUN': run + ".xml"}
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
             print(receipt)
         except Exception as e:
-            message = 'API call error ' + "Submitting xml to ENA: " + str(e).replace(self.pass_word, "xxxxxx")
+            message = (
+                'API call error '
+                + "Submitting xml to ENA: "
+                + str(e).replace(self.pass_word, "xxxxxx")
+            )
             print(message)
             return False
         os.remove(run + ".xml")
 
     def update_samplexml(self, registered_sample, updatedict, run):
-        #only thing to update in ENA is checksums
+        # only thing to update in ENA is checksums
         doc = ET.fromstring(registered_sample)
         tree = ET.ElementTree(doc)
         name_block = tree.find('RUN').find('DATA_BLOCK')
         files_block = tree.find('RUN').find('DATA_BLOCK').find('FILES')
         for file in files_block.iter():
             if file.attrib:
-                print(file.get("checksum"), updatedict[file.get("filename").split('/')[-1]])
+                print(
+                    file.get("checksum"),
+                    updatedict[file.get("filename").split('/')[-1]],
+                )
                 file.set("checksum", updatedict[file.get("filename").split('/')[-1]])
 
         ET.dump(tree)
         tree.write(open(run + ".xml", 'w'), encoding='unicode')
 
         self.modify_run(run)
+
 
 '''<RUN_SET>
   <RUN accession="ERR7224572"

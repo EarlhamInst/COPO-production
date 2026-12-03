@@ -31,7 +31,7 @@ checked-out code:
   ```bash
   python manage.py migrate --noinput
   python manage.py relax_unmodelled_columns
-  python manage.py setup_schemas
+  python manage.py setup_form_schemas
   python manage.py setup_profile_types
   python manage.py setup_groups
   ```

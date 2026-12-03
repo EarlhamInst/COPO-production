@@ -13,6 +13,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='recordactionbutton',
             name='tour_id',
-            field=models.CharField(blank=True, help_text='Optional tour ID for quick tours', max_length=100, null=True),
+            field=models.CharField(
+                blank=True,
+                help_text='Optional tour ID for quick tours',
+                max_length=100,
+                null=True,
+            ),
         ),
     ]

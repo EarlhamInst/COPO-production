@@ -1,11 +1,12 @@
-from .utils import Dtol_Submission as dtol
+from common.dal.sample_da import Sample
+from common.utils.logger import Logger
+from src.apps.copo_core.tasks import CopoBaseClassForTask, only_one
+from src.celery import app
+
 from .utils import Dtol_Bioimage_Submission as dtol_bioimage
+from .utils import Dtol_Submission as dtol
 from .utils.copo_email import Email
 
-from common.dal.sample_da import Sample
-from src.celery import app
-from src.apps.copo_core.tasks import CopoBaseClassForTask, only_one
-from common.utils.logger import Logger
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 @only_one(key="process_dtol_sample_submission", timeout=300)
@@ -14,17 +15,20 @@ def process_dtol_sample_submission(self):
     dtol.process_pending_dtol_samples()
     return True
 
+
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_stale_dtol_sample_submission(self):
     Logger().debug("Running process_stale_dtol_sample_submission")
     dtol.process_stale_dtol_samples_submission()
     return True
 
+
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_bioimage_submission(self):
     Logger().debug("Running process_bioimage_submission")
     dtol_bioimage.process_bioimage_pending_submission()
     return True
+
 
 """
 @app.task(bind=True,   base=CopoBaseClassForTask)
@@ -34,7 +38,8 @@ def find_incorrectly_rejected_samples(self):
     return True
 """
 
-@app.task(bind=True,   base=CopoBaseClassForTask)
+
+@app.task(bind=True, base=CopoBaseClassForTask)
 def poll_missing_tolids(self):
     Logger().debug("Running poll_missing_tolids")
     dtol.query_awaiting_tolids()
@@ -46,7 +51,8 @@ def poll_asyn_ena_submission(self):
     Logger().debug("Running poll_asyn_ena_submission")
     dtol.poll_asyn_ena_submission()
     return True
-  
+
+
 """
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_bioimage_housekeeping(self):
@@ -54,6 +60,7 @@ def process_bioimage_housekeeping(self):
     dtol_bioimage.housekeeping_bioimage_archive()
     return True
 """
+
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def send_fortnightly_pending_manifest_notification(self):

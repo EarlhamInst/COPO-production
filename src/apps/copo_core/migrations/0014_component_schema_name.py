@@ -6,7 +6,10 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('copo_core', '0013_associatedprofiletype_is_approval_required_for_updated_manifest'),
+        (
+            'copo_core',
+            '0013_associatedprofiletype_is_approval_required_for_updated_manifest',
+        ),
     ]
 
     operations = [

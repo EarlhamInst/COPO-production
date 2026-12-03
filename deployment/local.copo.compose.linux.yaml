@@ -64,7 +64,7 @@
 # $ docker ps
 # $ docker exec -it <copo-web-container-id> bash
 
-# $ python manage.py setup_schemas
+# $ python manage.py setup_form_schemas
 # $ python manage.py setup_associated_profile_types
 # $ python manage.py setup_profile_types
 # $ python manage.py setup_news
@@ -76,7 +76,7 @@
 # sudo -i
 
 # Execute various celery commands...which relate to reads, single-cell etc.
-# celery -A src call src.apps.copo_single_cell_submission.tasks.update_singlecell_schema
+# celery -A src call src.apps.copo_core.tasks.update_manifest_schemas
 # celery -A src call src.apps.copo_core.tasks.update_ena_read_checklist
 # celery -A src call src.apps.copo_core.tasks.update_ena_checklist
 # celery -A src call src.apps.copo_core.tasks.update_ena_read_platform

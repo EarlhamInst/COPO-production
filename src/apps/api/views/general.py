@@ -1,15 +1,16 @@
-from common.schemas.utils.data_formats import DataFormats
+import json
+
+import jsonpickle
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.http import HttpResponse
 from django.shortcuts import redirect
-from rest_framework.authtoken.views import ObtainAuthToken
-from rest_framework.authtoken.models import Token
-from rest_framework.response import Response
 from rest_framework.authentication import SessionAuthentication
+from rest_framework.authtoken.models import Token
+from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.response import Response
 
-import json
-import jsonpickle
+from common.schemas.utils.data_formats import DataFormats
 
 
 def forward_to_swagger(request):

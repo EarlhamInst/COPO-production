@@ -20,9 +20,9 @@ def test_create_and_delete_biodata_profile(page: Page):
 
 def test_profile_with_records_shows_the_deletion_error_dialog(page: Page):
     '''A profile that has data cannot be deleted.
-       In this test, the `DataFileCollection` database collection is
-       used as having records to test that deleting its profile 
-       results in an error.
+    In this test, the `DataFileCollection` database collection is
+    used as having records to test that deleting its profile
+    results in an error.
     '''
     title = TITLE.format(profile_type='Undeletable Biodata')
     create_biodata_profile(page, title, DESCRIPTION)

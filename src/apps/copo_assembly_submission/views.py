@@ -7,11 +7,13 @@ from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
 from common.s3.s3Connection import S3Connection
 from common.utils.helpers import notify_assembly_status
+from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_core.views import web_page_access_checker
+
 from .forms import AssemblyForm
 from .utils import EnaAssembly
 from .utils.da import Assembly
-from common.validators.ena_validators.validation_messages import MESSAGES
+
 
 @login_required
 def ena_assembly(request, profile_id, assembly_id=None):
@@ -30,7 +32,9 @@ def ena_assembly(request, profile_id, assembly_id=None):
     sample_accession = []
     run_accession = []
 
-    existing_sub = Submission().get_all_records_columns(filter_by={"profile_id": profile_id, "repository": "ena"})
+    existing_sub = Submission().get_all_records_columns(
+        filter_by={"profile_id": profile_id, "repository": "ena"}
+    )
     existing_accessions = ""
     if existing_sub:
         existing_accessions = existing_sub[0].get("accessions", "")
@@ -164,4 +168,8 @@ def ena_assembly(request, profile_id, assembly_id=None):
 def copo_assembly(request, profile_id, ui_component):
     request.session["profile_id"] = profile_id
     profile = Profile().get_record(profile_id)
-    return render(request, 'copo/copo_assembly.html', {'profile_id': profile_id, 'profile': profile, "ui_component": ui_component})
+    return render(
+        request,
+        'copo/copo_assembly.html',
+        {'profile_id': profile_id, 'profile': profile, "ui_component": ui_component},
+    )

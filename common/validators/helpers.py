@@ -1,13 +1,14 @@
-import subprocess
-import json
 import datetime
-from django.conf import settings
-from common.utils.logger import Logger
-import requests
+import json
+import subprocess
 import unicodedata
-import common.schemas.utils.data_utils as d_utils
-
 from urllib.parse import quote
+
+import requests
+from django.conf import settings
+
+import common.schemas.utils.data_utils as d_utils
+from common.utils.logger import Logger
 
 l = Logger()
 
@@ -16,17 +17,18 @@ l = Logger()
 MESSAGE = {
     # Shown when a taxon has a scientific name that is not a valid binomial (genus + species).
     'validation_msg_invalid_binomial_name': "For the TAXON_ID,  <strong>%s</strong>, the scientific name, <strong>%s</strong>, is not a valid binomial name. "
-                                            "Please contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
-                                            "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
-                                            "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request assistance for this taxonomy.",
+    "Please contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
+    "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
+    "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request assistance for this taxonomy.",
     # Shown when ENA marks the taxon as not submittable (e.g. environmental samples, metagenomes).
     'validation_msg_not_submittable_taxon': "TAXON_ID <strong>%s</strong> is not 'submittable' to ENA. Please see "
-                                            "<a href='https://ena-docs.readthedocs.io/en/latest/faq/taxonomy_requests.html#creating-taxon-requests'>here</a> "
-                                            "and contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
-                                            "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
-                                            "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request an "
-                                            "informal placeholder species name. Please also refer to the ASG/DTOL/ERGA SOP.",
+    "<a href='https://ena-docs.readthedocs.io/en/latest/faq/taxonomy_requests.html#creating-taxon-requests'>here</a> "
+    "and contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
+    "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
+    "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request an "
+    "informal placeholder species name. Please also refer to the ASG/DTOL/ERGA SOP.",
 }
+
 
 def validate_date(date_text):
     """
@@ -46,6 +48,7 @@ def validate_date(date_text):
     except AssertionError:
         raise AssertionError("Incorrect date entered: date is in the future")
 
+
 def check_biocollection(voucher_id, qualifier_type):
     """
     Validate a specimen voucher against the EBI Sample Accessioning Hub (SAH) API.
@@ -56,13 +59,15 @@ def check_biocollection(voucher_id, qualifier_type):
     url = f"https://{settings.ENA_URL_HOSTNAME}/ena/sah/api/validate"
 
     try:
-        response = requests.get(url,params={"value":voucher_id, "qualifier_type":qualifier_type})
+        response = requests.get(
+            url, params={"value": voucher_id, "qualifier_type": qualifier_type}
+        )
         if response.status_code == requests.codes.ok:
             is_success = response.json().get('success')
             if is_success:
                 return True
             else:
-                l.debug( f"{voucher_id} for {qualifier_type} not registered" )
+                l.debug(f"{voucher_id} for {qualifier_type} not registered")
         else:
             l.error(str(response.status_code) + ":" + response.text)
     except Exception as e:
@@ -99,7 +104,10 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
     if by == "id":
         url = f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/tax-id/" + taxon
     elif by == "binomial":
-        url = f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/scientific-name/" + taxon.replace(" ", "%20")
+        url = (
+            f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/scientific-name/"
+            + taxon.replace(" ", "%20")
+        )
     else:
         errors.append(MESSAGE['validation_msg_not_submittable_taxon'] % (taxon))
         return errors, taxinfo
@@ -121,27 +129,45 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
             errors.append("TAXON_ID " + taxon + " is not submittable to ENA")
 
         if taxinfo["rank"] not in ["species", "subspecies"]:
-            errors.append("TAXON_ID " + taxon + " is not a 'species' or 'subspecies' level entity.")
+            errors.append(
+                "TAXON_ID "
+                + taxon
+                + " is not a 'species' or 'subspecies' level entity."
+            )
 
-        is_taxon_binomial = d_utils.convertStringToBoolean(taxinfo["binomial"])
+        is_taxon_binomial = d_utils.convert_string_to_boolean(taxinfo["binomial"])
         if is_binomial_required and not is_taxon_binomial:
-            errors.append(MESSAGE['validation_msg_invalid_binomial_name'] % (taxon, taxinfo["scientificName"]))
+            errors.append(
+                MESSAGE['validation_msg_invalid_binomial_name']
+                % (taxon, taxinfo["scientificName"])
+            )
     except requests.exceptions.Timeout:
         l.error("ENA taxonomy lookup timed out for %s (url=%s)" % (taxon, url))
         errors.append(
-            "ENA taxonomy lookup timed out for " + taxon + ". The ENA service may be slow or unreachable; please retry.")
+            "ENA taxonomy lookup timed out for "
+            + taxon
+            + ". The ENA service may be slow or unreachable; please retry."
+        )
     except Exception as e:
         l.exception(e)
         try:
             errors.append(
-                "ENA returned - " + (taxinfo.get("error", "no error returned") if taxinfo else (body or "no response")) + " - for TAXON_ID " + taxon)
+                "ENA returned - "
+                + (
+                    taxinfo.get("error", "no error returned")
+                    if taxinfo
+                    else (body or "no response")
+                )
+                + " - for TAXON_ID "
+                + taxon
+            )
         except (NameError, AttributeError):
             errors.append(MESSAGE['validation_msg_not_submittable_taxon'] % (taxon))
 
     return errors, taxinfo
 
 
-def checkOntologyTerm(ontology_id, ancestor, term):
+def check_ontology_term(ontology_id, ancestor, term):
     """
     Check that `term` exists in the given ontology and descends from `ancestor`.
 
@@ -156,24 +182,38 @@ def checkOntologyTerm(ontology_id, ancestor, term):
     Returns:
         True if a matching term that descends from ancestor is found, else False.
     """
-    encoded_term = quote(term) # URL-encode the term to handle spaces and special characters
-    ontology_id_lower = ontology_id.lower() # OLS4 API seems to require lowercase ontology IDs
+    encoded_term = quote(
+        term
+    )  # URL-encode the term to handle spaces and special characters
+    ontology_id_lower = (
+        ontology_id.lower()
+    )  # OLS4 API seems to require lowercase ontology IDs
     url = f"https://www.ebi.ac.uk/ols4/api/v2/entities?search={encoded_term}&size=10&page=0&facetFields=ontologyId+type&lang=en&exactMatch=true&ontologyId={ontology_id_lower}"
     response = requests.get(url)
-    
+
     if response.status_code == 200:
         data = response.json()
-        for elm in data.get("elements",[]):
+        for elm in data.get("elements", []):
             # Accept a match on label or any synonym (handles both plain strings and
             # dicts with a "value" key, as OLS4 returns synonyms in both formats).
-            if term in elm.get("label",[]) or any((synonym == term) if isinstance(synonym, str) else (synonym.get("value") == term) for synonym in elm.get("synonym",[])) :
-                for ancestor_uri in elm.get("hierarchicalAncestor",[]):
+            if term in elm.get("label", []) or any(
+                (
+                    (synonym == term)
+                    if isinstance(synonym, str)
+                    else (synonym.get("value") == term)
+                )
+                for synonym in elm.get("synonym", [])
+            ):
+                for ancestor_uri in elm.get("hierarchicalAncestor", []):
                     # Ancestor URIs end with "{ontology_id}_{ancestor}" (case variants exist).
-                    if ancestor_uri.endswith(f"{ontology_id}_{ancestor}") or ancestor_uri.endswith(f"{ontology_id.upper()}_{ancestor}"):
+                    if ancestor_uri.endswith(
+                        f"{ontology_id}_{ancestor}"
+                    ) or ancestor_uri.endswith(f"{ontology_id.upper()}_{ancestor}"):
                         return True
     return False
 
-def checkNCBITaxonTerm(term):
+
+def check_ncbi_taxon_term(term):
     """
     Verify that an NCBI Taxon ID exists and is not obsolete via EBI OLS4.
 
@@ -188,10 +228,11 @@ def checkNCBITaxonTerm(term):
     response = requests.get(url)
     if response.status_code == 200:
         data = response.json()
-        curie = data.get("curie","")
+        curie = data.get("curie", "")
         if curie == f"NCBITaxon:{term}":
             return True
     return False
+
 
 def clean_str(s):
     # Normalise Unicode spaces (e.g. NBSP → normal space)

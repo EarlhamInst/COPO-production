@@ -1,15 +1,18 @@
 from typing import Any
-from django.db.models import Q
-from django.core.management.base import BaseCommand
 
+from django.core.management.base import BaseCommand
+from django.db.models import Q
+
+from common.dal.copo_base_da import DataSchemas
 from src.apps.copo_core.models import (
-    ProfileType,
+    AssociatedProfileType,
     Component,
+    ProfileType,
     RecordActionButton,
     TitleButton,
-    AssociatedProfileType,
 )
-from common.dal.copo_base_da import DataSchemas
+
+from .profile_components_description import COMPONENTS_DESCRIPTION
 from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
 
 '''
@@ -133,8 +136,28 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(self.style.ERROR(f'Error: {e}'))
 
-    def handle(self, *args, **options):
+    def _set_component_descriptions(self):
+        # Assign or update the description shown on a component's page
+        # by loading it from the `profile_components_description.py`` file
+        count = 0
+        for component_name, description in COMPONENTS_DESCRIPTION.items():
+            updated = Component.objects.filter(name=component_name).update(
+                description=description
+            )
+            if updated:
+                count += 1
+            else:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Component '{component_name}' not found. Skipping description load."
+                    )
+                )
 
+        self.stdout.write(
+            self.style.SUCCESS(f'Added {count} descriptions to components\n\n')
+        )
+
+    def handle(self, *args, **options):
         self.stdout.write("Removing Record Action Button ")
         RecordActionButton().remove_all_record_action_buttons()
         self.stdout.write("Adding Record Action Button ")
@@ -804,10 +827,7 @@ class Command(BaseCommand):
         )
 
         singlecell.recordaction_buttons.set(
-            [
-                delete_singlecell_multi,
-                download_singlecell_manifest_single
-            ]
+            [delete_singlecell_multi, download_singlecell_manifest_single]
         )
         singlecell.title_buttons.set(
             [
@@ -883,9 +903,10 @@ class Command(BaseCommand):
         # profile.recordaction_buttons.set([releasestudy]) # Add 'Release study' button to all profiles
         profile.title_buttons.set([new_component_template, quick_tour_template])
 
-        # Assign tour config to components
+        # Assign tour configs and descriptions to components
         self.stdout.write('\nAdding tour configs to components ')
         self._set_component_tour_config()
+        self._set_component_descriptions()
 
         # Confirm components setup
         self.stdout.write("Components Added")
@@ -942,7 +963,8 @@ class Command(BaseCommand):
             widget_colour="#4db8a8",
             is_dtol_profile=False,
             is_permission_required=False,
-            is_deprecated=True,        )
+            is_deprecated=True,
+        )
 
         biodata = ProfileType().create_profile_type(
             type="biodata",
@@ -998,7 +1020,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f'Assigned action buttons to profile types\n\n')
         )
-        
+
         # Define associated profile types
         at_asg = AssociatedProfileType.objects.get(name="ASG")
         at_bge = AssociatedProfileType.objects.get(name="BGE")
@@ -1011,7 +1033,7 @@ class Command(BaseCommand):
         at_erga_community = AssociatedProfileType.objects.get(name="ERGA_COMMUNITY")
         at_pop_genomics = AssociatedProfileType.objects.get(name="POP_GENOMICS")
         at_sanger = AssociatedProfileType.objects.get(name="SANGER")
-        
+
         # Assign associated profile types to profile types
         erga.associated_profile_types.set(
             [

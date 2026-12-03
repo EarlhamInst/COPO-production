@@ -1,13 +1,15 @@
-from common.validators.validator import Validator
-from common.dal.sample_da import Sample
-from django.conf import settings
 import re
-import requests
-from common.utils.helpers import get_env
 import xml.etree.ElementTree as ET
+
+import requests
 from Bio import Entrez
-from common.utils.helpers import notify_frontend
-from common.validators.helpers import check_taxon_ena_submittable, checkOntologyTerm
+from django.conf import settings
+
+from common.dal.sample_da import Sample
+from common.utils.helpers import get_env, notify_frontend
+from common.validators.helpers import check_ontology_term, check_taxon_ena_submittable
+from common.validators.validator import Validator
+
 from .validation_messages import MESSAGES as msg
 
 # check mandatory fields are present in spreadsheet
@@ -17,17 +19,20 @@ ena_sample_service = get_env("ENA_V1_SAMPLE_SERVICE")
 pass_word = get_env('WEBIN_USER_PASSWORD')
 user_token = get_env('WEBIN_USER').split("@")[0]
 session = requests.Session()
-session.auth = (user_token, pass_word) 
+session.auth = (user_token, pass_word)
 
 lg = settings.LOGGER
+
 
 class MandatoryValuesValidator(Validator):
     def validate(self):
         checklist = self.kwargs.get("checklist", {})
         for key, field in checklist["fields"].items():
-            if field.get("mandatory","") == "mandatory":               
+            if field.get("mandatory", "") == "mandatory":
                 if key not in self.data.columns:
-                    self.errors.append(f"Mandatory column <strong>{field['name']}</strong> is missing")
+                    self.errors.append(
+                        f"Mandatory column <strong>{field['name']}</strong> is missing"
+                    )
                     self.flag = False
                 else:
                     # isnull()/isna() are aliases of the same check -- only use one,
@@ -36,9 +41,8 @@ class MandatoryValuesValidator(Validator):
                     null_rows.update(self.data[self.data[key].isnull()].index.tolist())
                     null_rows.update(self.data[self.data[key] == ""].index.tolist())
                     for row in sorted(null_rows):
-                        error_msg = msg["missing_value"].format( 
-                            column_name=field["label"],
-                            row=row+2
+                        error_msg = msg["missing_value"].format(
+                            column_name=field["label"], row=row + 2
                         )
                         self.errors.append(error_msg)
                         self.flag = False
@@ -49,18 +53,29 @@ class IncorrectValueValidator(Validator):
     def validate(self):
         checklist = self.kwargs.get("checklist", {})
 
-        biosampleAccessions = Sample(profile_id=self.profile_id).get_all_records_columns(filter_by= {"biosampleAccession": {"$exists":True, "$ne": ""}}, projection={"biosampleAccession":1, "SPECIMEN_ID":1, "TAXON_ID":1})
+        biosampleAccessions = Sample(
+            profile_id=self.profile_id
+        ).get_all_records_columns(
+            filter_by={"biosampleAccession": {"$exists": True, "$ne": ""}},
+            projection={"biosampleAccession": 1, "SPECIMEN_ID": 1, "TAXON_ID": 1},
+        )
         biosampleAccessionsMap = {}
         if biosampleAccessions:
-            biosampleAccessionsMap = {row["biosampleAccession"]: row for row in biosampleAccessions} 
+            biosampleAccessionsMap = {
+                row["biosampleAccession"]: row for row in biosampleAccessions
+            }
 
         # get all BIOSAMPLEACCESSION_EXT_FIELD from the checklist fields
-        biosampleAccession_ext_field_map = {key: field for key, field in checklist["fields"].items() if field.get("type") == "BIOSAMPLEACCESSION_EXT_FIELD"}
+        biosampleAccession_ext_field_map = {
+            key: field
+            for key, field in checklist["fields"].items()
+            if field.get("type") == "BIOSAMPLEACCESSION_EXT_FIELD"
+        }
 
         for column in self.data.columns:
             if column in checklist["fields"].keys():
                 field = checklist["fields"][column]
-                type = field.get("type","")
+                type = field.get("type", "")
                 i = 1
                 for row in self.data[column]:
                     i += 1
@@ -68,7 +83,7 @@ class IncorrectValueValidator(Validator):
                         if type == "TEXT_CHOICE_FIELD":
                             if row not in field.get("choice"):
                                 valid_values = field.get("choice", [])
-                                valid_values  = (
+                                valid_values = (
                                     "<ul>"
                                     + "".join(f"<li>{v}</li>" for v in valid_values)
                                     + "</ul>"
@@ -84,17 +99,26 @@ class IncorrectValueValidator(Validator):
                                 self.errors.append(error_str)
                                 self.flag = False
                         elif type == "TEXT_FIELD":
-                            regex = field.get("regex","")
+                            regex = field.get("regex", "")
                             if regex:
-                                lg.debug("Regex: " + str(regex) + "| Row: " + str(row)+ "| Column: " + column)
+                                lg.debug(
+                                    "Regex: "
+                                    + str(regex)
+                                    + "| Row: "
+                                    + str(row)
+                                    + "| Column: "
+                                    + column
+                                )
                                 if not re.match(regex, row):
-                                    error_str = msg["invalid_column_value_regex"].format(
+                                    error_str = msg[
+                                        "invalid_column_value_regex"
+                                    ].format(
                                         invalid_value=row,
                                         column_name=field["label"],
                                         row=i,
-                                        #expected_value=field.get("regex_description","") or f'<strong> {field.get("description","")} </strong>',
-                                        field_description =  field.get("description",""),
-                                        regex_pattern=regex
+                                        # expected_value=field.get("regex_description","") or f'<strong> {field.get("description","")} </strong>',
+                                        field_description=field.get("description", ""),
+                                        regex_pattern=regex,
                                     )
                                     self.errors.append(error_str)
                                     self.flag = False
@@ -102,47 +126,65 @@ class IncorrectValueValidator(Validator):
                             if row not in biosampleAccessionsMap.keys():
                                 # check biosample from ena
                                 try:
-                                    response = session.get(f"{ena_sample_service}/{row}", data={})
+                                    response = session.get(
+                                        f"{ena_sample_service}/{row}", data={}
+                                    )
                                     if response.status_code == requests.codes.ok:
                                         root = ET.fromstring(response.text)
                                         sample_name = root.find(".//SAMPLE_NAME")
                                         taxon_id = sample_name.find('TAXON_ID').text
-                                        sample_accession = root.find(".//SAMPLE").attrib['accession']
-                                        if taxon_id :
-                                            read_taxon_id = self.data.iloc[i-2].get("TAXON_ID","")
+                                        sample_accession = root.find(
+                                            ".//SAMPLE"
+                                        ).attrib['accession']
+                                        if taxon_id:
+                                            read_taxon_id = self.data.iloc[i - 2].get(
+                                                "TAXON_ID", ""
+                                            )
                                             if taxon_id != read_taxon_id:
-                                                error_msg = msg["mismatched_value"].format(
+                                                error_msg = msg[
+                                                    "mismatched_value"
+                                                ].format(
                                                     invalid_value=read_taxon_id,
                                                     column_name="TAXON_ID",
                                                     biosampleAccession=row,
-                                                    row=i
+                                                    row=i,
                                                 )
                                                 self.errors.append(error_msg)
                                                 self.flag = False
                                             else:
-                                                self.data[f"{Validator.PREFIX_4_NEW_FIELD}sraAccession"] = sample_accession
+                                                self.data[
+                                                    f"{Validator.PREFIX_4_NEW_FIELD}sraAccession"
+                                                ] = sample_accession
                                     else:
-                                        error_msg = msg["invalid_column_value_generic"].format(
+                                        error_msg = msg[
+                                            "invalid_column_value_generic"
+                                        ].format(
                                             invalid_value=row,
                                             column_name=field["label"],
                                             row=i,
-                                            expected_value="a valid BioSample Accession")
-    
+                                            expected_value="a valid BioSample Accession",
+                                        )
+
                                         self.errors.append(error_msg)
                                         self.flag = False
                                 except Exception as e:
                                     lg.exception(e)
-                                    error_msg = msg["biosampleAccession_validation_exception"].format(
+                                    error_msg = msg[
+                                        "biosampleAccession_validation_exception"
+                                    ].format(
                                         biosampleAccession=row,
                                         column_name=field["label"],
-                                        row=i
+                                        row=i,
                                     )
                                     self.errors.append(error_msg)
                                     self.flag = False
 
                             else:
-                                for key, field in biosampleAccession_ext_field_map.items():
-                                    value = self.data.iloc[i-2].get(key,"")
+                                for (
+                                    key,
+                                    field,
+                                ) in biosampleAccession_ext_field_map.items():
+                                    value = self.data.iloc[i - 2].get(key, "")
                                     # specimen_id = self.data.iloc[i-2].get("SPECIMEN_ID","")
                                     # taxon_id = self.data.iloc[i-2].get("TAXON_ID","")
                                     sample = biosampleAccessionsMap.get(row)
@@ -151,7 +193,7 @@ class IncorrectValueValidator(Validator):
                                             invalid_value=value,
                                             column_name=key,
                                             biosampleAccession=row,
-                                            row=i
+                                            row=i,
                                         )
                                         self.errors.append(error_msg)
                                         self.flag = False
@@ -168,7 +210,7 @@ class TaxonValidator(Validator):
         taxid_column_name = f"{self.PREFIX_4_NEW_FIELD}taxon_id"
         scientific_name_column_name = f"{self.PREFIX_4_NEW_FIELD}scientific_name"
         for key, field in checklist["fields"].items():
-            type = field.get("type","")
+            type = field.get("type", "")
             match type:
                 case "TAXON_ID_FIELD":
                     taxon_id_set = set([x for x in self.data[key].tolist() if x])
@@ -184,7 +226,7 @@ class TaxonValidator(Validator):
                                 matching_rows = self.data.index[
                                     self.data[key] == taxon
                                 ].tolist()
-                                
+
                                 for row in matching_rows:
                                     self.errors.append(
                                         msg['invalid_column_value_generic'].format(
@@ -262,30 +304,37 @@ class TaxonValidator(Validator):
                                 ] = taxinfo["scientificName"]
         return self.errors, self.warnings, self.flag, self.kwargs.get("isupdate")
 
-class OntologyValidator(Validator): 
+
+class OntologyValidator(Validator):
     def validate(self):
         checklist = self.kwargs.get("checklist", {})
         for key, field in checklist["fields"].items():
-            type = field.get("type","")
+            type = field.get("type", "")
             if type == "ONTOLOGY":
                 if key not in self.data.columns:
                     continue
                 for row, value in self.data[key].items():
                     if value:
-                        ontology = field.get("ontology","").split(":")
+                        ontology = field.get("ontology", "").split(":")
                         if len(ontology) == 2:
-                            if not checkOntologyTerm(ontology_id=ontology[0], ancestor=ontology[1], term=value):
+                            if not check_ontology_term(
+                                ontology_id=ontology[0],
+                                ancestor=ontology[1],
+                                term=value,
+                            ):
                                 error_msg = msg["invalid_column_value_ontology"].format(
                                     invalid_value=value,
                                     column_name=field["label"],
                                     row=row + 2,
-                                    ontology_name=field.get("ontology",""),
-                                    ontology_link=field.get("ontology_link","")
+                                    ontology_name=field.get("ontology", ""),
+                                    ontology_link=field.get("ontology_link", ""),
                                 )
-                                
+
                                 self.errors.append(error_msg)
                                 self.flag = False
                         else:
-                            self.errors.append(f"Ontology term reference is missing for column <strong>{field['label']}</strong>")
+                            self.errors.append(
+                                f"Ontology term reference is missing for column <strong>{field['label']}</strong>"
+                            )
                             self.flag = False
         return self.errors, self.warnings, self.flag, self.kwargs.get("isupdate")

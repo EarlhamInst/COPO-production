@@ -3,17 +3,18 @@ from django.db import models
 from django_json_widget.widgets import JSONEditorWidget
 
 from src.apps.copo_core.models import (
+    AssociatedProfileType,
+    Banner,
+    Component,
+    ProfileType,
+    RecordActionButton,
+    SequencingCentre,
+    TitleButton,
+    TourProgress,
     UserDetails,
     ViewLock,
-    Banner,
-    SequencingCentre,
-    AssociatedProfileType,
-    ProfileType,
-    Component,
-    TitleButton,
-    RecordActionButton,
-    TourProgress,
 )
+
 
 class ComponentAdmin(admin.ModelAdmin):
     formfield_overrides = {

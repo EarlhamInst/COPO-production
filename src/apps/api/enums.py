@@ -1,11 +1,12 @@
 from enum import Enum
+
 from django.conf import settings
 
 import common.schemas.utils.data_utils as d_utils
 from common.dal.sample_da import Sample
 from src.apps.copo_core.models import (
-    ProfileType,
     AssociatedProfileType,
+    ProfileType,
     SequencingCentre,
 )
 

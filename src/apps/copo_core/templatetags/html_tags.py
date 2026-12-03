@@ -1,5 +1,5 @@
-from django import template
 from allauth.socialaccount import providers
+from django import template
 
 register = template.Library()
 

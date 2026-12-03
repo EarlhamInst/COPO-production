@@ -16,7 +16,10 @@ To execute these tests, run: $ pytest test/unit/seq_annotation_submission/test_a
 
 import pytest
 
-from src.apps.copo_seq_annotation_submission.forms import AnnotationFilesForm, AnnotationForm
+from src.apps.copo_seq_annotation_submission.forms import (
+    AnnotationFilesForm,
+    AnnotationForm,
+)
 
 GCA_ACCESSION = 'GCA_977927465.1'
 
@@ -40,11 +43,15 @@ def make_form(**data):
 
 # ── PRIMARY ID format ───────────────────────────────────────────────────
 
-@pytest.mark.parametrize('primary_id', [
-    'GCA_000000001.1',
-    'GCA_977927465.12',
-    '  GCA_977927465.1  ',  # surrounding whitespace is stripped
-])
+
+@pytest.mark.parametrize(
+    'primary_id',
+    [
+        'GCA_000000001.1',
+        'GCA_977927465.12',
+        '  GCA_977927465.1  ',  # surrounding whitespace is stripped
+    ],
+)
 def test_primary_id_in_gca_format_is_accepted(primary_id):
     form = make_form(primary_id=primary_id)
 
@@ -52,14 +59,17 @@ def test_primary_id_in_gca_format_is_accepted(primary_id):
     assert form.cleaned_data['primary_id'] == primary_id.strip()
 
 
-@pytest.mark.parametrize('primary_id', [
-    'not an accession',
-    'GCA_977927465',      # missing version
-    'GCA_97792746.1',     # too few digits
-    'GCF_977927465.1',    # RefSeq, not GenBank
-    'gca_977927465.1',    # wrong case
-    'ERZ123456',          # analysis accession
-])
+@pytest.mark.parametrize(
+    'primary_id',
+    [
+        'not an accession',
+        'GCA_977927465',  # missing version
+        'GCA_97792746.1',  # too few digits
+        'GCF_977927465.1',  # RefSeq, not GenBank
+        'gca_977927465.1',  # wrong case
+        'ERZ123456',  # analysis accession
+    ],
+)
 def test_primary_id_not_in_gca_format_is_rejected(primary_id):
     form = make_form(primary_id=primary_id)
 
@@ -68,6 +78,7 @@ def test_primary_id_not_in_gca_format_is_rejected(primary_id):
 
 
 # ── Required and cleared fields per annotation type ─────────────────────
+
 
 def test_valid_decoupled_annotation():
     form = make_form()
@@ -110,7 +121,13 @@ def test_sequence_annotation_clears_primary_id():
 
 # ── File rows ───────────────────────────────────────────────────────────
 
-ECS_FILES = ['genes.gff3.gz', 'genes.gff3', 'genes.gff.gz', 'features.tab.gz', 'reads.fastq.gz']
+ECS_FILES = [
+    'genes.gff3.gz',
+    'genes.gff3',
+    'genes.gff.gz',
+    'features.tab.gz',
+    'reads.fastq.gz',
+]
 
 
 def file_choices(form, field):
@@ -118,7 +135,9 @@ def file_choices(form, field):
 
 
 def test_decoupled_file_rows_offer_only_compressed_gff3():
-    form = AnnotationFilesForm(ecs_files=ECS_FILES, annotation_type='decoupled_annotation')
+    form = AnnotationFilesForm(
+        ecs_files=ECS_FILES, annotation_type='decoupled_annotation'
+    )
 
     # ENA's Webin-CLI rejects uncompressed GFF3
     assert file_choices(form, 'file') == ['genes.gff3.gz']
@@ -126,7 +145,9 @@ def test_decoupled_file_rows_offer_only_compressed_gff3():
 
 
 def test_sequence_annotation_file_rows_offer_its_file_types():
-    form = AnnotationFilesForm(ecs_files=ECS_FILES, annotation_type='sequence_annotation')
+    form = AnnotationFilesForm(
+        ecs_files=ECS_FILES, annotation_type='sequence_annotation'
+    )
 
     assert file_choices(form, 'file') == ['genes.gff.gz', 'features.tab.gz']
     assert file_choices(form, 'type') == ['gff', 'tab', 'fasta', 'bed']
@@ -134,29 +155,41 @@ def test_sequence_annotation_file_rows_offer_its_file_types():
 
 def make_file_row(file_name, file_type, annotation_type='sequence_annotation'):
     return AnnotationFilesForm(
-        data={'file': file_name, 'type': file_type}, ecs_files=ECS_FILES, annotation_type=annotation_type)
+        data={'file': file_name, 'type': file_type},
+        ecs_files=ECS_FILES,
+        annotation_type=annotation_type,
+    )
 
 
-@pytest.mark.parametrize('file_name, file_type, annotation_type', [
-    ('genes.gff.gz', 'gff', 'sequence_annotation'),
-    ('features.tab.gz', 'tab', 'sequence_annotation'),
-    ('genes.gff3.gz', 'gff3', 'decoupled_annotation'),
-])
+@pytest.mark.parametrize(
+    'file_name, file_type, annotation_type',
+    [
+        ('genes.gff.gz', 'gff', 'sequence_annotation'),
+        ('features.tab.gz', 'tab', 'sequence_annotation'),
+        ('genes.gff3.gz', 'gff3', 'decoupled_annotation'),
+    ],
+)
 def test_file_row_matching_its_type_is_valid(file_name, file_type, annotation_type):
     form = make_file_row(file_name, file_type, annotation_type)
 
     assert form.is_valid(), form.errors
 
 
-@pytest.mark.parametrize('file_name, file_type, expected_extensions', [
-    ('genes.gff.gz', 'tab', '.tab, .tab.gz'),
-    ('features.tab.gz', 'bed', '.bed, .bed.gz'),
-    ('genes.gff.gz', 'fasta', '.fasta, .fasta.gz'),
-])
-def test_file_row_not_matching_its_type_is_rejected(file_name, file_type, expected_extensions):
+@pytest.mark.parametrize(
+    'file_name, file_type, expected_extensions',
+    [
+        ('genes.gff.gz', 'tab', '.tab, .tab.gz'),
+        ('features.tab.gz', 'bed', '.bed, .bed.gz'),
+        ('genes.gff.gz', 'fasta', '.fasta, .fasta.gz'),
+    ],
+)
+def test_file_row_not_matching_its_type_is_rejected(
+    file_name, file_type, expected_extensions
+):
     # The file dropdown lists files of every type, so they can be picked mismatched
     form = make_file_row(file_name, file_type)
 
     assert not form.is_valid()
     assert form.errors['file'] == [
-        f"'{file_name}' does not match its file type '{file_type}'. Expected a file ending in {expected_extensions}"]
+        f"'{file_name}' does not match its file type '{file_type}'. Expected a file ending in {expected_extensions}"
+    ]

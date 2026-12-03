@@ -1,17 +1,16 @@
 import json
-import pymongo
 import re
-import requests
-
-from bson import ObjectId
 from datetime import datetime
+
+import pymongo
+import requests
+from bson import ObjectId
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from jsonpickle import encode
 from lxml import etree
-from django.http import HttpResponse
 from rest_framework import status
 
 from common.dal.mongo_util import cursor_to_list_str2
@@ -19,14 +18,12 @@ from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
 from common.ena_utils.generic_helper import get_study_status
 from common.lookup.lookup import SRA_SUBMISSION_MODIFY_TEMPLATE, SRA_SUBMISSION_TEMPLATE
-from common.utils.helpers import get_group_membership_asString, get_datetime, get_env
+from common.utils.helpers import get_datetime, get_env, get_group_membership_as_string
 from common.utils.logger import Logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
-from src.apps.copo_core.models import Banner
-from src.apps.copo_core.models import SequencingCentre, ProfileType
+from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
-
 
 l = Logger()
 
@@ -34,7 +31,7 @@ l = Logger()
 @login_required
 def copo_profile_index(request):
     # Banner and groups
-    member_groups = get_group_membership_asString()
+    member_groups = get_group_membership_as_string()
     banner = Banner.objects.filter(active=True)
 
     if len(banner) > 0:
@@ -60,40 +57,56 @@ def copo_profile_index(request):
     excluded_shared_profileIDs = list()
 
     # Get/load 8 profiles on downwards scroll
-    existing_profiles_paginated = Profile() \
-        .get_collection_handle() \
-        .aggregate([
-            {"$match": {"_id": {"$in": list(shared_profiles_mapping.keys())}}},
-            {"$addFields": {
-                "submission_profile_id": {
-                    "$convert": {
-                        "input": "$_id",
-                        "to": "string",
-                        "onError": 0
-                    }
-                }
-            }
-            },
-            {"$lookup":
+    existing_profiles_paginated = (
+        Profile()
+        .get_collection_handle()
+        .aggregate(
+            [
+                {"$match": {"_id": {"$in": list(shared_profiles_mapping.keys())}}},
                 {
-                    "from": 'SubmissionCollection',
-                    "localField": "submission_profile_id",
-                    "foreignField": "profile_id",
-                    "pipeline": [
-                        { "$match" : 
-                         {"$expr": { "$eq": [ "ena", "$repository" ] }}
-                        } ],
-                    "as": "submission"
-                }
-             },
-            {"$unwind": {'path': '$submission', "preserveNullAndEmptyArrays": True}},
-            {"$sort":  {"date_created": pymongo.DESCENDING}},
-            {"$skip": db_skip_num},
-            {"$limit": num_of_profiles_per_page},
-            {"$project": {"study_status": "$submission.accessions.project.status", "study_release_date": "$submission.accessions.project.release_date",
-                          "sequencing_centre": 1, "title": 1, "description": 1, "associated_type": 1, "type": 1, "date_created": 1, "date_modified": 1}}
-        ])
-    
+                    "$addFields": {
+                        "submission_profile_id": {
+                            "$convert": {"input": "$_id", "to": "string", "onError": 0}
+                        }
+                    }
+                },
+                {
+                    "$lookup": {
+                        "from": 'SubmissionCollection',
+                        "localField": "submission_profile_id",
+                        "foreignField": "profile_id",
+                        "pipeline": [
+                            {"$match": {"$expr": {"$eq": ["ena", "$repository"]}}}
+                        ],
+                        "as": "submission",
+                    }
+                },
+                {
+                    "$unwind": {
+                        'path': '$submission',
+                        "preserveNullAndEmptyArrays": True,
+                    }
+                },
+                {"$sort": {"date_created": pymongo.DESCENDING}},
+                {"$skip": db_skip_num},
+                {"$limit": num_of_profiles_per_page},
+                {
+                    "$project": {
+                        "study_status": "$submission.accessions.project.status",
+                        "study_release_date": "$submission.accessions.project.release_date",
+                        "sequencing_centre": 1,
+                        "title": 1,
+                        "description": 1,
+                        "associated_type": 1,
+                        "type": 1,
+                        "date_created": 1,
+                        "date_modified": 1,
+                    }
+                },
+            ]
+        )
+    )
+
     profile_page = cursor_to_list_str2(
         existing_profiles_paginated, use_underscore_in_id=False
     )

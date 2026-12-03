@@ -1,7 +1,8 @@
 # This module contains lookups and mappings pertaining to things like
 # validation, enumerations and mappings between different field names
-from common.utils import helpers
 from titlecase import titlecase
+
+from common.utils import helpers
 
 
 def get_collection_location_1(text=""):
@@ -18,17 +19,15 @@ def get_default_data_function(text=""):
 
 def get_titled_data_function(text=""):
     return (
-        (
-            titlecase((text or "").replace("_", " "))
-            .strip()
-            .replace(" De ", " de ")
-            .replace("Dna ", "DNA ")
-            .replace("Scilifelab", "SciLifeLab")
-            .replace("Industry Partner", "industry partner")
-            .replace("Other ", "other ")
-            .replace(" Vib ", " VIB ")
-            .replace("Usa", "USA")
-        )
+        titlecase((text or "").replace("_", " "))
+        .strip()
+        .replace(" De ", " de ")
+        .replace("Dna ", "DNA ")
+        .replace("Scilifelab", "SciLifeLab")
+        .replace("Industry Partner", "industry partner")
+        .replace("Other ", "other ")
+        .replace(" Vib ", " VIB ")
+        .replace("Usa", "USA")
     )
 
 
@@ -710,14 +709,7 @@ DTOL_ENUMS = {
             'SINGLE_CELL',
             'DNA',
         ],
-        'DTOL': [
-            'VS',
-            'S',
-            'M',
-            'L',
-            'SINGLE_CELL',
-            'NOT_APPLICABLE'
-        ],
+        'DTOL': ['VS', 'S', 'M', 'L', 'SINGLE_CELL', 'NOT_APPLICABLE'],
         'ERGA': [
             'VS',
             'S',

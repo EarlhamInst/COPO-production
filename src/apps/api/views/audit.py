@@ -1,6 +1,7 @@
-from bson import ObjectId
 from collections import OrderedDict
 from datetime import datetime
+
+from bson import ObjectId
 from django.http import HttpResponse
 from rest_framework import status
 
@@ -8,9 +9,10 @@ import common.schemas.utils.data_utils as d_utils
 from common.dal.copo_da import Audit
 from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES
 from src.apps.api.utils import finish_request
-from .sample import format_date
-from ..enums import UpdateTypeEnum, UpdateAuditFieldEnum
+
+from ..enums import UpdateAuditFieldEnum, UpdateTypeEnum
 from ..utils import validate_date_from_api, validate_project
+from .sample import format_date
 
 
 def sort_audit_output(audit_entry, default_fields):
@@ -25,7 +27,7 @@ def sort_audit_output(audit_entry, default_fields):
     return sorted_audit_log_data
 
 
-def filter_audits_for_API(audits=[]):
+def filter_audits_for_api(audits=[]):
     default_fields = [
         'field',
         'outdated_value',
@@ -110,13 +112,13 @@ def get_sample_updates_by_sample_field_and_value(request, field, field_value):
         field, field_value
     )
 
-    out = filter_audits_for_API(sample_updates)
+    out = filter_audits_for_api(sample_updates)
 
     return finish_request(out)
 
 
 def get_sample_updates_by_manifest_id(request, manifest_id):
-    manifest_id_list = d_utils.convertStringToList(manifest_id)
+    manifest_id_list = d_utils.convert_string_to_list(manifest_id)
 
     # Remove duplicates
     manifest_id_list = list(set(manifest_id_list))
@@ -132,7 +134,7 @@ def get_sample_updates_by_manifest_id(request, manifest_id):
         manifest_id_list, key='manifest_id'
     )
 
-    out = filter_audits_for_API(sample_updates)
+    out = filter_audits_for_api(sample_updates)
 
     return finish_request(out)
 
@@ -150,11 +152,11 @@ def get_sample_updates(request):
         return issues
 
     if sample_id:
-        sample_id_list = d_utils.convertStringToList(sample_id)
+        sample_id_list = d_utils.convert_string_to_list(sample_id)
 
         # Check if the 'sample_id' provided is valid
         if sample_id_list and not all(
-            d_utils.is_valid_ObjectId(x) for x in sample_id_list
+            d_utils.is_valid_object_id(x) for x in sample_id_list
         ):
             return HttpResponse(
                 status=status.HTTP_400_BAD_REQUEST,
@@ -168,7 +170,7 @@ def get_sample_updates(request):
         sample_id_list, updatable_field, project
     )
 
-    out = filter_audits_for_API(sample_updates)
+    out = filter_audits_for_api(sample_updates)
 
     return finish_request(out)
 
@@ -197,7 +199,7 @@ def get_sample_updates_by_update_type(request, update_type):
     sample_updates = Audit().get_sample_update_audits_by_update_type(
         sample_type_list, update_type
     )
-    out = filter_audits_for_API(sample_updates)
+    out = filter_audits_for_api(sample_updates)
 
     return finish_request(out)
 
@@ -209,13 +211,13 @@ def get_sample_updates_between_dates(request, d_from, d_to):
     # Return response if result is an error
     if isinstance(result, HttpResponse):
         return result
-   
+
     # Unpack parsed date values from the result
     d_from_parsed, d_to_parsed = result
 
     sample_updates = Audit().get_sample_update_audits_by_date(
         d_from_parsed, d_to_parsed
     )
-    out = filter_audits_for_API(sample_updates)
+    out = filter_audits_for_api(sample_updates)
 
     return finish_request(out)
