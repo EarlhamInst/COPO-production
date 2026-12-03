@@ -132,7 +132,7 @@ def test_asks_the_lims_once_per_save(lims):
 # --- Uploading: update existing samples ---
 
 def manifest(tmp_path, sample_ids, references=None, study_id=PROJECT_ID):
-    # The parts of the EDP manifest that loadManifest reads: the project
+    # The parts of the EDP manifest that load_manifest reads: the project
     # header on the sample sheet, its table from row 28, and the index sheet.
     # `references` sets a sample's Submitter Sample Reference (default: ref<ID>)
     references = references or {}
@@ -184,7 +184,7 @@ def load(path):
                 {'batch_id': 'b2', 'no_of_samples': 1, 'lims_sample_record_ids': []},
             ],
         }
-        return spreadsheet.loadManifest('xls'), notify
+        return spreadsheet.load_manifest('xls'), notify
 
 
 def test_accepts_samples_not_yet_submitted(lims, tmp_path):

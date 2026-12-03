@@ -86,7 +86,6 @@ Incremental==24.11.0
 #isatools==0.14.2
 #iso8601==0.1.12
 #isodate==0.7.2
-#isort==5.13.2
 jdcal==1.4.1
 #jedi==0.15.1
 Jinja2==3.1.6

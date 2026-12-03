@@ -1,7 +1,7 @@
 '''Quality checks for a single-cell schema spreadsheet.
 
 These catch problems that the hard validation in
-SingleCellSchemasHandler._parseSchemas (empty required cells, duplicate terms,
+SingleCellSchemasHandler._parse_schemas (empty required cells, duplicate terms,
 broken foreign keys, invalid regexes) lets through, but that still cause wrong
 behaviour or a confusing manifest:
 
@@ -55,6 +55,7 @@ def words(text):
     '''The plain words in text, leaving out URLs, email addresses and identifiers.'''
     text = URL_OR_EMAIL.sub(' ', text)
     return [token for token in TOKEN.findall(text) if PLAIN_WORD.fullmatch(token)]
+
 
 # Used when codespell is not installed. Includes misspellings found in earlier
 # versions of the single-cell schema.
@@ -119,11 +120,35 @@ BUILTIN_US_TO_UK = {
 # the UK verb, practice the UK noun, story a tale; focused and biased are the
 # usual UK forms), or ENA requires them (unit names such as square centimeter)
 US_SPELLINGS_ALLOWED = {
-    'biased', 'focused', 'focuses', 'focusing', 'refocused', 'refocuses', 'refocusing',
-    'judgment', 'judgments', 'lambaste', 'lambastes', 'writable',
-    'license', 'licensed', 'licenses', 'licensing', 'practice', 'story', 'stories',
-    'liter', 'liters', 'meter', 'meters', 'centimeter', 'centimeters',
-    'millimeter', 'millimeters', 'kilometer', 'kilometers',
+    'biased',
+    'focused',
+    'focuses',
+    'focusing',
+    'refocused',
+    'refocuses',
+    'refocusing',
+    'judgment',
+    'judgments',
+    'lambaste',
+    'lambastes',
+    'writable',
+    'license',
+    'licensed',
+    'licenses',
+    'licensing',
+    'practice',
+    'story',
+    'stories',
+    'liter',
+    'liters',
+    'meter',
+    'meters',
+    'centimeter',
+    'centimeters',
+    'millimeter',
+    'millimeters',
+    'kilometer',
+    'kilometers',
 }
 
 
@@ -143,7 +168,13 @@ def codespell_dictionary(name):
     '''Lines of one of codespell's dictionaries, or [] if codespell is not installed.'''
     try:
         from importlib.resources import files
-        return files('codespell_lib').joinpath('data', name).read_text(encoding='utf-8').splitlines()
+
+        return (
+            files('codespell_lib')
+            .joinpath('data', name)
+            .read_text(encoding='utf-8')
+            .splitlines()
+        )
     except (ImportError, ModuleNotFoundError, FileNotFoundError, OSError):
         return []
 
@@ -187,7 +218,9 @@ def cell_ref(sheet, df, row_index, column):
 
 
 def is_blank(value):
-    return value is None or (isinstance(value, float) and pd.isna(value)) or value is pd.NA
+    return (
+        value is None or (isinstance(value, float) and pd.isna(value)) or value is pd.NA
+    )
 
 
 def check_whitespace(sheets):
@@ -240,10 +273,12 @@ def prose_cells(sheets):
 
 def check_spelling(sheets):
     known = misspellings()
-    return [f'{ref}: possible misspelling {word!r} (did you mean {known[word.lower()]!r}?)'
-            for ref, text in prose_cells(sheets)
-            for word in words(text)
-            if word.lower() in known]
+    return [
+        f'{ref}: possible misspelling {word!r} (did you mean {known[word.lower()]!r}?)'
+        for ref, text in prose_cells(sheets)
+        for word in words(text)
+        if word.lower() in known
+    ]
 
 
 def check_uk_spelling(sheets):
@@ -253,13 +288,18 @@ def check_uk_spelling(sheets):
     ENA's instrument model "Illumina Genome Analyzer".
     '''
     us_to_uk = us_to_uk_spellings()
-    exempt_refs = {ref for column in EXTERNAL_VOCABULARY_COLUMNS
-                   for ref in column_refs(sheets, 'allowed_values', column)}
-    return [f'{ref}: US spelling {word!r}; the UK spelling is {us_to_uk[word.lower()]!r}'
-            for ref, text in prose_cells(sheets)
-            if ref not in exempt_refs
-            for word in words(text)
-            if word.lower() in us_to_uk]
+    exempt_refs = {
+        ref
+        for column in EXTERNAL_VOCABULARY_COLUMNS
+        for ref in column_refs(sheets, 'allowed_values', column)
+    }
+    return [
+        f'{ref}: US spelling {word!r}; the UK spelling is {us_to_uk[word.lower()]!r}'
+        for ref, text in prose_cells(sheets)
+        if ref not in exempt_refs
+        for word in words(text)
+        if word.lower() in us_to_uk
+    ]
 
 
 def column_refs(sheets, sheet, column):
@@ -278,7 +318,9 @@ def check_term_repositories(sheets):
     repositories = sheets.get('repositories')
     known = set()
     if repositories is not None and 'key' in repositories.columns:
-        known = {str(key).strip().lower() for key in repositories['key'] if not is_blank(key)}
+        known = {
+            str(key).strip().lower() for key in repositories['key'] if not is_blank(key)
+        }
 
     warnings = []
     for row_index, value in data['term_repository'].items():
@@ -290,7 +332,8 @@ def check_term_repositories(sheets):
                 warnings.append(
                     f'{cell_ref("data", data, row_index, "term_repository")}: term_repository '
                     f'{repository!r} for {data.at[row_index, "term_name"]!r} is not a key on the '
-                    f'repositories worksheet, so the file would not be sent to any repository')
+                    f'repositories worksheet, so the file would not be sent to any repository'
+                )
     return warnings
 
 
@@ -315,14 +358,20 @@ def check_examples(sheets):
         if not is_blank(regex):
             try:
                 if not re.fullmatch(str(regex).strip(), example):
-                    warnings.append(f'{ref}: example {example!r} for {term_name!r} does not match its term_regex')
+                    warnings.append(
+                        f'{ref}: example {example!r} for {term_name!r} does not match its term_regex'
+                    )
             except re.error:
-                pass  # invalid regexes are rejected by _parseSchemas
+                pass  # invalid regexes are rejected by _parse_schemas
 
         if row.get('term_type') == 'enum' and term_name in allowed_values.columns:
-            values = {str(v).strip() for v in allowed_values[term_name] if not is_blank(v)}
+            values = {
+                str(v).strip() for v in allowed_values[term_name] if not is_blank(v)
+            }
             if example.strip() not in values:
-                warnings.append(f'{ref}: example {example!r} for {term_name!r} is not one of its allowed values')
+                warnings.append(
+                    f'{ref}: example {example!r} for {term_name!r} is not one of its allowed values'
+                )
     return warnings
 
 
@@ -331,10 +380,12 @@ def check_term_names(sheets):
     if data is None or 'term_name' not in data.columns:
         return []
 
-    return [f'{cell_ref("data", data, row_index, "term_name")}: term_name {value!r} should be a single word '
-            f'of letters, digits and underscores'
-            for row_index, value in data['term_name'].items()
-            if not is_blank(value) and not TERM_NAME.match(str(value))]
+    return [
+        f'{cell_ref("data", data, row_index, "term_name")}: term_name {value!r} should be a single word '
+        f'of letters, digits and underscores'
+        for row_index, value in data['term_name'].items()
+        if not is_blank(value) and not TERM_NAME.match(str(value))
+    ]
 
 
 CHECKS = [

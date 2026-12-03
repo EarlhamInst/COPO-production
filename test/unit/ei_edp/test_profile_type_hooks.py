@@ -10,14 +10,11 @@ from unittest import mock
 
 import pytest
 
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from src.apps.copo_core.profile_type_hooks import (
     ProfileTypeHooks,
     get_all_profile_card_fields,
     get_profile_type_hooks,
-)
-from src.apps.copo_single_cell_submission.utils.single_cell_utils import (
-    SchemaClassType,
-    get_schema_class,
 )
 from src.apps.ei_edp.utils import edp_utils
 from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES

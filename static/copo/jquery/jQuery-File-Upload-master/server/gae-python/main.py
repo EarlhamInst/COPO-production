@@ -10,14 +10,15 @@
 # http://www.opensource.org/licenses/MIT
 #
 
-from google.appengine.api import memcache, images
 import json
 import os
 import re
 import urllib
-import webapp2
 
-DEBUG=os.environ.get('SERVER_SOFTWARE', '').startswith('Dev')
+import webapp2
+from google.appengine.api import images, memcache
+
+DEBUG = os.environ.get('SERVER_SOFTWARE', '').startswith('Dev')
 WEBSITE = 'https://blueimp.github.io/jQuery-File-Upload/'
 MIN_FILE_SIZE = 1  # bytes
 # Max file size is memcache limit (1MB) minus key size minus overhead:
@@ -26,20 +27,21 @@ IMAGE_TYPES = re.compile('image/(gif|p?jpeg|(x-)?png)')
 ACCEPT_FILE_TYPES = IMAGE_TYPES
 THUMB_MAX_WIDTH = 80
 THUMB_MAX_HEIGHT = 80
-THUMB_SUFFIX = '.'+str(THUMB_MAX_WIDTH)+'x'+str(THUMB_MAX_HEIGHT)+'.png'
+THUMB_SUFFIX = '.' + str(THUMB_MAX_WIDTH) + 'x' + str(THUMB_MAX_HEIGHT) + '.png'
 EXPIRATION_TIME = 300  # seconds
 # If set to None, only allow redirects to the referer protocol+host.
 # Set to a regexp for custom pattern matching against the redirect value:
 REDIRECT_ALLOW_TARGET = None
 
+
 class CORSHandler(webapp2.RequestHandler):
     def cors(self):
         headers = self.response.headers
         headers['Access-Control-Allow-Origin'] = '*'
-        headers['Access-Control-Allow-Methods'] =\
-            'OPTIONS, HEAD, GET, POST, DELETE'
-        headers['Access-Control-Allow-Headers'] =\
+        headers['Access-Control-Allow-Methods'] = 'OPTIONS, HEAD, GET, POST, DELETE'
+        headers['Access-Control-Allow-Headers'] = (
             'Content-Type, Content-Range, Content-Disposition'
+        )
 
     def initialize(self, request, response):
         super(CORSHandler, self).initialize(request, response)
@@ -50,6 +52,7 @@ class CORSHandler(webapp2.RequestHandler):
 
     def options(self, *args, **kwargs):
         pass
+
 
 class UploadHandler(CORSHandler):
     def validate(self, file):
@@ -70,6 +73,7 @@ class UploadHandler(CORSHandler):
             referer = self.request.headers['referer']
             if referer:
                 from urlparse import urlparse
+
                 parts = urlparse(referer)
                 redirect_allow_target = '^' + re.escape(
                     parts.scheme + '://' + parts.netloc + '/'
@@ -84,29 +88,26 @@ class UploadHandler(CORSHandler):
         return size
 
     def write_blob(self, data, info):
-        key = urllib.quote(info['type'].encode('utf-8'), '') +\
-            '/' + str(hash(data)) +\
-            '/' + urllib.quote(info['name'].encode('utf-8'), '')
+        key = (
+            urllib.quote(info['type'].encode('utf-8'), '')
+            + '/'
+            + str(hash(data))
+            + '/'
+            + urllib.quote(info['name'].encode('utf-8'), '')
+        )
         try:
             memcache.set(key, data, time=EXPIRATION_TIME)
-        except: #Failed to add to memcache
+        except:  # Failed to add to memcache
             return (None, None)
         thumbnail_key = None
         if IMAGE_TYPES.match(info['type']):
             try:
                 img = images.Image(image_data=data)
-                img.resize(
-                    width=THUMB_MAX_WIDTH,
-                    height=THUMB_MAX_HEIGHT
-                )
+                img.resize(width=THUMB_MAX_WIDTH, height=THUMB_MAX_HEIGHT)
                 thumbnail_data = img.execute_transforms()
                 thumbnail_key = key + THUMB_SUFFIX
-                memcache.set(
-                    thumbnail_key,
-                    thumbnail_data,
-                    time=EXPIRATION_TIME
-                )
-            except: #Failed to resize Image or add to memcache
+                memcache.set(thumbnail_key, thumbnail_data, time=EXPIRATION_TIME)
+            except:  # Failed to resize Image or add to memcache
                 thumbnail_key = None
         return (key, thumbnail_key)
 
@@ -120,17 +121,15 @@ class UploadHandler(CORSHandler):
             result['type'] = fieldStorage.type
             result['size'] = self.get_file_size(fieldStorage.file)
             if self.validate(result):
-                key, thumbnail_key = self.write_blob(
-                    fieldStorage.value,
-                    result
-                )
+                key, thumbnail_key = self.write_blob(fieldStorage.value, result)
                 if key is not None:
                     result['url'] = self.request.host_url + '/' + key
                     result['deleteUrl'] = result['url']
                     result['deleteType'] = 'DELETE'
                     if thumbnail_key is not None:
-                        result['thumbnailUrl'] = self.request.host_url +\
-                             '/' + thumbnail_key
+                        result['thumbnailUrl'] = (
+                            self.request.host_url + '/' + thumbnail_key
+                        )
                 else:
                     result['error'] = 'Failed to store uploaded file.'
             results.append(result)
@@ -143,18 +142,17 @@ class UploadHandler(CORSHandler):
         self.redirect(WEBSITE)
 
     def post(self):
-        if (self.request.get('_method') == 'DELETE'):
+        if self.request.get('_method') == 'DELETE':
             return self.delete()
         result = {'files': self.handle_upload()}
         s = self.json_stringify(result)
         redirect = self.request.get('redirect')
         if self.validate_redirect(redirect):
-            return self.redirect(str(
-                redirect.replace('%s', urllib.quote(s, ''), 1)
-            ))
+            return self.redirect(str(redirect.replace('%s', urllib.quote(s, ''), 1)))
         if 'application/json' in self.request.headers.get('Accept'):
             self.response.headers['Content-Type'] = 'application/json'
         self.response.write(s)
+
 
 class FileHandler(CORSHandler):
     def normalize(self, str):
@@ -177,8 +175,7 @@ class FileHandler(CORSHandler):
             content_type = 'image/png'
         self.response.headers['Content-Type'] = content_type
         # Cache for the expiration time:
-        self.response.headers['Cache-Control'] = 'public,max-age=%d' \
-            % EXPIRATION_TIME
+        self.response.headers['Cache-Control'] = 'public,max-age=%d' % EXPIRATION_TIME
         self.response.write(data)
 
     def delete(self, content_type, data_hash, file_name):
@@ -195,10 +192,7 @@ class FileHandler(CORSHandler):
         s = self.json_stringify(result)
         self.response.write(s)
 
+
 app = webapp2.WSGIApplication(
-    [
-        ('/', UploadHandler),
-        ('/(.+)/([^/]+)/([^/]+)', FileHandler)
-    ],
-    debug=DEBUG
+    [('/', UploadHandler), ('/(.+)/([^/]+)/([^/]+)', FileHandler)], debug=DEBUG
 )

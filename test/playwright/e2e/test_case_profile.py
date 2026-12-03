@@ -42,9 +42,15 @@ def test_create_and_delete_edp_profile(page: Page, sapio_test_instance):
 
     related_enq = edp_related_enq()
     _, _, project_id = create_edp_profile(
-        page, edp_profile_title, DESCRIPTION, related_enq=related_enq, **EDP_PROFILE_FIELDS
+        page,
+        edp_profile_title,
+        DESCRIPTION,
+        related_enq=related_enq,
+        **EDP_PROFILE_FIELDS,
     )
-    assert re.fullmatch(r'PR\d+', project_id), f'Unexpected Sapio project id {project_id!r}'
+    assert re.fullmatch(
+        r'PR\d+', project_id
+    ), f'Unexpected Sapio project id {project_id!r}'
 
     sapio = read_sapio_project(
         project_id,
@@ -64,15 +70,17 @@ def test_create_and_delete_edp_profile(page: Page, sapio_test_instance):
     # the profile disappearing from COPO doesn't prove the project went too.
     deadline = time.time() + 60
     while read_sapio_project(project_id)['exists']:
-        assert time.time() < deadline, f'Sapio project {project_id} still exists after deleting the profile'
+        assert (
+            time.time() < deadline
+        ), f'Sapio project {project_id} still exists after deleting the profile'
         time.sleep(5)
 
 
 def test_profile_with_records_shows_the_deletion_error_dialog(page: Page):
     '''A profile that has data cannot be deleted.
-       In this test, the `DataFileCollection` database collection is
-       used as having records to test that deleting its profile 
-       results in an error.
+    In this test, the `DataFileCollection` database collection is
+    used as having records to test that deleting its profile
+    results in an error.
     '''
     title = TITLE.format(profile_type='Undeletable Biodata')
     create_biodata_profile(page, title, DESCRIPTION)

@@ -1,44 +1,46 @@
-from pathlib import Path
+import json
 import re
 import shutil
+import xml.etree.ElementTree as ET
+from html import escape
+from os.path import join
+from pathlib import Path
 
+import pandas as pd
+import requests
+from bson import ObjectId
 from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
-from common.ena_utils.ena_helper import EnaSubmissionHelper, submit_decoupled_annotation_with_webin_cli
+from pymongo import ReturnDocument
+
+import common.ena_utils.FileTransferUtils as tx
+from common.dal.copo_da import DataFile, EnaFileTransfer
+from common.dal.submission_da import Submission
+from common.ena_utils.ena_helper import (
+    EnaSubmissionHelper,
+    submit_decoupled_annotation_with_webin_cli,
+)
+from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
+from common.s3.s3Connection import S3Connection as s3
+from common.schemas.utils.data_utils import render_html_list
+from common.utils import html_tags_utils as htags
 from common.utils.helpers import (
-    get_env,
     get_datetime,
     get_deleted_flag,
+    get_env,
     get_file_header,
     get_gff3_errors,
     get_not_deleted_flag,
-    matches_expected_file_signature
+    matches_expected_file_signature,
+    notify_annotation_status,
 )
-from common.dal.copo_da import EnaFileTransfer, DataFile
-from common.dal.submission_da import Submission
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import SEQUENCE_ANNOTATION_TYPES_MAP
-from .da import SequenceAnnotation
 from common.utils.logger import Logger
-from common.s3.s3Connection import S3Connection as s3
-from bson import ObjectId
-from os.path import join
-from pymongo import ReturnDocument
-import common.ena_utils.FileTransferUtils as tx
-from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
-from common.schemas.utils.data_utils import render_html_list
-from html import escape
-from common.utils import html_tags_utils as htags
-
-from django.conf import settings
-from django_tools.middlewares import threadlocal as ThreadLocal
-
-import xml.etree.ElementTree as ET
-import requests
-import json
-from bson import ObjectId
-from common.utils.helpers import notify_annotation_status
-import pandas as pd
 from common.validators.ena_validators.validation_messages import MESSAGES
+from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+    SEQUENCE_ANNOTATION_TYPES_MAP,
+)
+
+from .da import SequenceAnnotation
 
 l = Logger()
 pass_word = get_env('WEBIN_USER_PASSWORD')
@@ -51,24 +53,27 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
     bucket_name = profile_id
 
     form_data["profile_id"] = profile_id
-    form_data['annotation_type'] = form_data.get('annotation_type') or 'sequence_annotation'
+    form_data['annotation_type'] = (
+        form_data.get('annotation_type') or 'sequence_annotation'
+    )
     annotation_type = form_data['annotation_type']
-    
+
     s3obj = s3()
     dt = get_datetime()
     files = []
     file_ids = []
     file_types = {}
     files_type_list = []
-    
+
     # Prevent users from editing submitted sequence annotations because ENA rejects
     # submission with the same annotation name
     if seq_annotation_id and annotation_type == 'decoupled_annotation':
         existing = SequenceAnnotation().get_record(seq_annotation_id)
         if existing and existing.get('accession'):
-          return {'error': 'This annotation has already been submitted to ENA and cannot be changed'}
+            return {
+                'error': 'This annotation has already been submitted to ENA and cannot be changed'
+            }
 
-    
     for f in formset:
         formset_data = f.cleaned_data
         f_name = formset_data.get("file", "").strip()
@@ -89,7 +94,7 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
 
     if len(files) == 0:
         return {"error": 'At least one annotation file is required'}
-    
+
     # Decoupled annotation types accept only one GFF3 data file
     if annotation_type == 'decoupled_annotation' and len(files) != 1:
         return {'error': 'A decoupled annotation must have exactly one GFF3 file'}
@@ -106,20 +111,25 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
             return {
                 "error": 'Files not found. Please upload the data files to COPO and try again'
             }
-            
+
         # Check if the data file is a gzip file for Decoupled annotation types
         if annotation_type == 'decoupled_annotation':
             f_name = files[0]
             header = get_file_header(s3obj, bucket_name, f_name)
             if not matches_expected_file_signature(f_name, header):
-                return {'error': MESSAGES['invalid_compressed_file'].format(
-                    file_name=f_name, file_extension=Path(f_name).suffix)}
+                return {
+                    'error': MESSAGES['invalid_compressed_file'].format(
+                        file_name=f_name, file_extension=Path(f_name).suffix
+                    )
+                }
 
             # Catch the most common GFF3 problems before Webin-CLI does (start of the file only)
             gff3_errors = get_gff3_errors(s3obj, bucket_name, f_name)
             if gff3_errors:
-                return {'error': f'<strong>{f_name}</strong> is not a valid GFF3 file:<br>'
-                    + '<br>'.join(gff3_errors)}
+                return {
+                    'error': f'<strong>{f_name}</strong> is not a valid GFF3 file:<br>'
+                    + '<br>'.join(gff3_errors)
+                }
     else:
         # bucket is missing, therefore create bucket and notify user to upload files
         # msg = "s3 bucket not found, creating it"
@@ -145,7 +155,7 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
             html_id="annotation_info",
         )
         return {"error": msg}
-    
+
     sub = (
         Submission()
         .get_collection_handle()
@@ -206,7 +216,8 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
                     or not seq_annotation_id
                 ):
                     f_name_html = [f'<strong>{escape(f_name)}</strong>']
-                    return {'error': (
+                    return {
+                        'error': (
                             f'The following data files have already been used in another sequence annotation submission: '
                             f'{render_html_list(f_name_html)}'
                             + 'Please use different file names.'
@@ -218,7 +229,8 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
                     continue
             else:
                 f_name_html = [f'<strong>{escape(f_name)}</strong>']
-                return {'error': (
+                return {
+                    'error': (
                         f'The following data files have already been used in another read, assembly or sequence annotation submission: '
                         f'{render_html_list(f_name_html)}'
                         + 'Please use different file names.'
@@ -257,7 +269,7 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
         tx.make_transfer_record(
             file_id=str(inserted["_id"]),
             submission_id=str(sub_id),
-            no_remote_location=(annotation_type == 'decoupled_annotation')
+            no_remote_location=(annotation_type == 'decoupled_annotation'),
         )
         file_ids.append(str(inserted["_id"]))
     form_data["files"] = file_ids
@@ -445,8 +457,9 @@ def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
             reset_seq_annotation_submission_status(sub["_id"])
             return False
 
+
 def submit_decoupled_annotation(seq_annotation, sub):
-    # Validate and submit a GFF3 annotation with Webin-CLI (-context annotation). 
+    # Validate and submit a GFF3 annotation with Webin-CLI (-context annotation).
     # NB: Both annotations from Sequence annotation forms and from reads manifests
     # under Biodata profiles use the same function.
     profile_id = sub['profile_id']
@@ -454,8 +467,12 @@ def submit_decoupled_annotation(seq_annotation, sub):
     gff3_file = DataFile().get_record(seq_annotation['files'][0])
 
     helper = EnaSubmissionHelper(profile_id=profile_id, submission_id=str(sub['_id']))
-    notify_annotation_status(data={'profile_id': profile_id}, msg='Validating GFF3 annotation',
-                             action='info', html_id='annotation_info')
+    notify_annotation_status(
+        data={'profile_id': profile_id},
+        msg='Validating GFF3 annotation',
+        action='info',
+        html_id='annotation_info',
+    )
     accession, error = submit_decoupled_annotation_with_webin_cli(
         helper,
         name=f"{seq_annotation['title']}_{annotation_id}",
@@ -463,23 +480,38 @@ def submit_decoupled_annotation(seq_annotation, sub):
         primary_id=seq_annotation['primary_id'],
         gff3_path=gff3_file['file_location'],
         description=seq_annotation['description'],
-        work_dir=Path(settings.MEDIA_ROOT) / 'ena_annotation_files' / profile_id / annotation_id,
+        work_dir=Path(settings.MEDIA_ROOT)
+        / 'ena_annotation_files'
+        / profile_id
+        / annotation_id,
     )
 
     # Remove it from the pending list either way, like assemblies
-    Submission().update_seq_annotation_submission(sub_id=str(sub['_id']), seq_annotation_id=annotation_id)
+    Submission().update_seq_annotation_submission(
+        sub_id=str(sub['_id']), seq_annotation_id=annotation_id
+    )
 
     if accession:
         SequenceAnnotation().add_accession(annotation_id, accession)
         # Add each item of a list ($each)
-        Submission().add_annotation_accessions(sub['_id'], [{'alias': annotation_id, 'accession': accession}])
-        notify_annotation_status(data={'profile_id': profile_id}, msg='GFF3 annotation has been submitted',
-                                 action='info', html_id='annotation_info')
+        Submission().add_annotation_accessions(
+            sub['_id'], [{'alias': annotation_id, 'accession': accession}]
+        )
+        notify_annotation_status(
+            data={'profile_id': profile_id},
+            msg='GFF3 annotation has been submitted',
+            action='info',
+            html_id='annotation_info',
+        )
         return
 
     SequenceAnnotation().update_seq_annotation_error([annotation_id], None, error)
-    notify_annotation_status(data={'profile_id': profile_id}, msg=error,
-                             action='error', html_id='annotation_info')
+    notify_annotation_status(
+        data={'profile_id': profile_id},
+        msg=error,
+        action='error',
+        html_id='annotation_info',
+    )
 
 
 def handle_async_receipt(receipt, sub, seq_annotation_ids):
@@ -510,7 +542,7 @@ def process_seq_annotation_pending_submission():
         analysis_set_dom_edit = ET.Element("ANALYSIS_SET")
         seq_annotation_id_new = []
         seq_annotation_id_edit = []
-        
+
         for seq_annotation_id in sub["seq_annotations"]:
             seq_annotation = SequenceAnnotation().get_record(seq_annotation_id)
             if not seq_annotation:
@@ -526,13 +558,15 @@ def process_seq_annotation_pending_submission():
                     sub_id=str(sub["_id"]), seq_annotation_id=seq_annotation_id
                 )
                 continue
-            
-            # Skip decoupled annotation types because they are submitted 
+
+            # Skip decoupled annotation types because they are submitted
             # separately via the `submit_decoupled_annotation` function
-            if (seq_annotation.get('annotation_type') or 'sequence_annotation') == 'decoupled_annotation':
+            if (
+                seq_annotation.get('annotation_type') or 'sequence_annotation'
+            ) == 'decoupled_annotation':
                 submit_decoupled_annotation(seq_annotation, sub)
                 continue
-            
+
             # Build the analysis DOM for sequence annotation types
             analysis_dom = build_analysis_dom(seq_annotation, sub)
             if seq_annotation.get("accession", ""):
@@ -733,14 +767,16 @@ def update_seq_annotation_submission_pending():
         all_file_uploaded = True
         for seq_annotation_id in sub["seq_annotations"]:
             seq_annotation = SequenceAnnotation().get_record(seq_annotation_id)
-            
+
             if not seq_annotation:
                 Submission().update_seq_annotation_submission(
                     sub_id=str(sub["_id"]), seq_annotation_id=seq_annotation_id
                 )
                 continue
-            
-            annotation_type = seq_annotation.get('annotation_type') or 'sequence_annotation'
+
+            annotation_type = (
+                seq_annotation.get('annotation_type') or 'sequence_annotation'
+            )
 
             for f in seq_annotation["files"]:
                 ena_file = (
@@ -755,15 +791,17 @@ def update_seq_annotation_submission_pending():
 
                 if annotation_type == 'decoupled_annotation':
                     transfer_status = tx.get_transfer_status(ena_file)
-                    done = (transfer_status != tx.TransferStatus.FAILED
-                            and transfer_status >= tx.TransferStatus.DOWNLOADED_TO_LOCAL)
+                    done = (
+                        transfer_status != tx.TransferStatus.FAILED
+                        and transfer_status >= tx.TransferStatus.DOWNLOADED_TO_LOCAL
+                    )
                 else:
                     done = ena_file['status'] == 'complete'
-                    
+
                 if not done:
                     all_file_uploaded = False
                     break
-                
+
         if all_file_uploaded:
             all_uploaded_sub_ids.append(sub["_id"])
 

@@ -1,36 +1,46 @@
-import os
-from pathlib import Path
-import subprocess
-import re
-import requests
-from django.conf import settings
-from django_tools.middlewares import threadlocal as ThreadLocal
-from common.utils.helpers import FILE_COMPRESSION_SIGNATURES, get_env, get_datetime, get_deleted_flag, get_file_header, get_not_deleted_flag
-from common.lookup.lookup import ENA_CLI
-from common.dal.copo_da import EnaFileTransfer, DataFile
-from common.dal.submission_da import Submission
-from .da import Assembly
-from common.utils.logger import Logger
 import glob
-from common.ena_utils import generic_helper as ghlper
-from common.s3.s3Connection import S3Connection as s3
-from bson import ObjectId
+import os
+import re
+import subprocess
 from html import escape
 from os.path import join
-from pymongo import ReturnDocument
-import common.ena_utils.FileTransferUtils as tx
-from common.utils import html_tags_utils as htags
-from .da import Assembly
+from pathlib import Path
+
 import pandas as pd
-from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
+import requests
+from bson import ObjectId
+from django.conf import settings
+from django_tools.middlewares import threadlocal as ThreadLocal
+from pymongo import ReturnDocument
+
+import common.ena_utils.FileTransferUtils as tx
+from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
+from common.dal.submission_da import Submission
+from common.ena_utils import generic_helper as ghlper
 from common.ena_utils.ena_helper import EnaSubmissionHelper
 from common.ena_utils.ena_requests import WEBIN_CLI_PASSWORD_OPTION, webin_cli_env
+from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
+from common.lookup.lookup import ENA_CLI
+from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
-from common.validators.ena_validators.validation_messages import MESSAGES
-from .assembly_utils import (
-    ASSEMBLY_FIELD_EXT_MAP, ASSEMBLY_FILE_FIELDS,
+from common.utils import html_tags_utils as htags
+from common.utils.helpers import (
+    FILE_COMPRESSION_SIGNATURES,
+    get_datetime,
+    get_deleted_flag,
+    get_env,
+    get_file_header,
+    get_not_deleted_flag,
 )
+from common.utils.logger import Logger
+from common.validators.ena_validators.validation_messages import MESSAGES
+
+from .assembly_utils import (
+    ASSEMBLY_FIELD_EXT_MAP,
+    ASSEMBLY_FILE_FIELDS,
+)
+from .da import Assembly
 
 l = Logger()
 # other types of assemblies (not individualss or cultured isolates):
@@ -81,33 +91,40 @@ def upload_assembly_files(files):
 """
 
 
-    
-
 def validate_assembly(form, profile_id, assembly_id):
-    #check assemblyname unique
+    # check assemblyname unique
     form["assemblyname"] = '_'.join(form["assemblyname"].split())
-    conditions = {"assemblyname" : form["assemblyname"]}
+    conditions = {"assemblyname": form["assemblyname"]}
     if assembly_id:
-        conditions["_id"] = {"$ne" : ObjectId(assembly_id)}
-    ass = Assembly(profile_id = profile_id).execute_query(conditions)
+        conditions["_id"] = {"$ne": ObjectId(assembly_id)}
+    ass = Assembly(profile_id=profile_id).execute_query(conditions)
 
     if len(ass) > 0:
         msg = "AssemblyName " + form["assemblyname"] + " already exists "
         return {"error": msg}
-    
+
     s3obj = s3()
     dt = get_datetime()
-    #request = ThreadLocal.get_current_request()
+    # request = ThreadLocal.get_current_request()
     bucket_name = profile_id
     these_assemblies = join(settings.MEDIA_ROOT, "ena_assembly_files", profile_id)
-    Path(these_assemblies).mkdir(parents=True,exist_ok=True)
-    #these_assemblies_url_path = f"{settings.MEDIA_URL}ena_assembly_files/{profile_id}"
-    #manifest_content =""
+    Path(these_assemblies).mkdir(parents=True, exist_ok=True)
+    # these_assemblies_url_path = f"{settings.MEDIA_URL}ena_assembly_files/{profile_id}"
+    # manifest_content =""
     file_ids = []
 
+    sub = (
+        Submission()
+        .get_collection_handle()
+        .find_one(
+            {
+                "profile_id": profile_id,
+                "repository": "ena",
+                "deleted": get_not_deleted_flag(),
+            }
+        )
+    )
 
-    sub = Submission().get_collection_handle().find_one({"profile_id": profile_id, "repository":"ena", "deleted":  get_not_deleted_flag()})
- 
     if not sub:
         sub = dict()
         sub["date_created"] = dt
@@ -117,60 +134,84 @@ def validate_assembly(form, profile_id, assembly_id):
         sub["profile_id"] = profile_id
         sub["deleted"] = get_not_deleted_flag()
         sub_id = Submission().get_collection_handle().insert_one(sub).inserted_id
-    else :
-        sub_id = sub["_id"]   
+    else:
+        sub_id = sub["_id"]
 
     files = []
     for field in ASSEMBLY_FILE_FIELDS:
         if not form[field]:
             continue
-        
+
         # Check if the file has a valid extension for the given field
         valid_exts = ASSEMBLY_FIELD_EXT_MAP.get(field, [])
-        valid_values  = (
-            '<ul>'
-            + ''.join(f'<li>{v}</li>' for v in valid_exts)
-            + '</ul>'
-        )
+        valid_values = '<ul>' + ''.join(f'<li>{v}</li>' for v in valid_exts) + '</ul>'
         if not any(form[field].endswith(ext) for ext in valid_exts):
-            error_message = MESSAGES['invalid_file_extension'].format(file_name=form[field], valid_exts=valid_values)
+            error_message = MESSAGES['invalid_file_extension'].format(
+                file_name=form[field], valid_exts=valid_values
+            )
             return {"error": error_message}
-        
+
         # Check for duplicate files
         if form[field] in files:
-            error_message = MESSAGES['duplicate_file_error'].format(file_name=form[field])
+            error_message = MESSAGES['duplicate_file_error'].format(
+                file_name=form[field]
+            )
             return {"error": error_message}
         files.append(form[field])
 
-    if not files:   
+    if not files:
         return {"error": "At least one assembly file is required"}
-
 
     # Data files cannot be fetched for a submission if no S3 bucket exists
     if not s3obj.check_for_s3_bucket(bucket_name):
-        return {'error': 'Files not found. Please upload the data files to COPO and try again'}
+        return {
+            'error': 'Files not found. Please upload the data files to COPO and try again'
+        }
 
-    s3_file_etags,_ = s3obj.check_s3_bucket_for_files(bucket_name=bucket_name, file_list=files)
-    
+    s3_file_etags, _ = s3obj.check_s3_bucket_for_files(
+        bucket_name=bucket_name, file_list=files
+    )
+
     # Check for data files
     if not s3_file_etags:
-        return {'error': 'Files not found. Please upload the data files to COPO and try again'}
+        return {
+            'error': 'Files not found. Please upload the data files to COPO and try again'
+        }
 
     # Check if the contents of the data file match the file compression it claims to be
     for f_name in files:
-        expected = next((m for ext, m in FILE_COMPRESSION_SIGNATURES.items() if f_name.endswith(ext)), None)
-        
-        if expected and not get_file_header(s3obj, bucket_name, f_name).startswith(expected):
+        expected = next(
+            (
+                m
+                for ext, m in FILE_COMPRESSION_SIGNATURES.items()
+                if f_name.endswith(ext)
+            ),
+            None,
+        )
+
+        if expected and not get_file_header(s3obj, bucket_name, f_name).startswith(
+            expected
+        ):
             file_ext = Path(f_name).suffix
             return {
-                'error': MESSAGES['invalid_compressed_file'].format(file_name=f_name, file_extension=file_ext)
+                'error': MESSAGES['invalid_compressed_file'].format(
+                    file_name=f_name, file_extension=file_ext
+                )
             }
 
     # Check if any of the files is already being used in another submission
-    files = [form[field] for field in ASSEMBLY_FILE_FIELDS if form[field]]   
-    datafiles = DataFile().get_all_records_columns(filter_by={"profile_id": profile_id, "file_name":{"$in": files}, "deleted": {"$ne": get_deleted_flag()}})
+    files = [form[field] for field in ASSEMBLY_FILE_FIELDS if form[field]]
+    datafiles = DataFile().get_all_records_columns(
+        filter_by={
+            "profile_id": profile_id,
+            "file_name": {"$in": files},
+            "deleted": {"$ne": get_deleted_flag()},
+        }
+    )
     existing_datafile_map = {f["file_name"]: f for f in datafiles}
-    existing_assemblies = Assembly().get_all_records_columns(filter_by={"profile_id": profile_id, "deleted": {"$ne": get_deleted_flag()}})
+    existing_assemblies = Assembly().get_all_records_columns(
+        filter_by={"profile_id": profile_id, "deleted": {"$ne": get_deleted_flag()}}
+    )
     existing_assemblies_map = {}
     for existing_assembly in existing_assemblies:
         for file_id in existing_assembly["files"]:
@@ -185,10 +226,17 @@ def validate_assembly(form, profile_id, assembly_id):
         existing_file = existing_datafile_map.get(f_name, None)
         if existing_file:
             if existing_file["file_location"] == file_location:
-                existing_assembly = existing_assemblies_map.get(str(existing_file["_id"]), None)
-                if existing_assembly and (assembly_id and str(existing_assembly["_id"]) != assembly_id or not assembly_id) :
+                existing_assembly = existing_assemblies_map.get(
+                    str(existing_file["_id"]), None
+                )
+                if existing_assembly and (
+                    assembly_id
+                    and str(existing_assembly["_id"]) != assembly_id
+                    or not assembly_id
+                ):
                     f_name_html = [f'<strong>{escape(f_name)}</strong>']
-                    return {"error": (
+                    return {
+                        "error": (
                             f'The following data files have already been used in another assembly submission: '
                             f'{render_html_list(f_name_html)}'
                             + 'Please use different file names.'
@@ -196,14 +244,19 @@ def validate_assembly(form, profile_id, assembly_id):
                     }
                 if existing_file["s3_etag"] == s3_file_etags[f_name]:
                     # Reuse the record and make sure that a local copy of the data file is
-                    # (re)downloaded if the Celery housekeeping task has  
+                    # (re)downloaded if the Celery housekeeping task has
                     # already archived or deleted the file.
-                    tx.make_transfer_record(file_id=str(existing_file['_id']), submission_id=str(sub_id), no_remote_location=True)
+                    tx.make_transfer_record(
+                        file_id=str(existing_file['_id']),
+                        submission_id=str(sub_id),
+                        no_remote_location=True,
+                    )
                     file_ids.append(str(existing_file["_id"]))
                     continue
-            else: 
+            else:
                 f_name_html = [f'<strong>{escape(f_name)}</strong>']
-                return {"error": (
+                return {
+                    "error": (
                         f'The following data files have already been used in another read, assembly or sequence annotation submission: '
                         f'{render_html_list(f_name_html)}'
                         + 'Please use different file names.'
@@ -212,7 +265,7 @@ def validate_assembly(form, profile_id, assembly_id):
 
         df = dict()
         df["file_name"] = f_name
-        df["ecs_location"] =  bucket_name + "/" + f_name
+        df["ecs_location"] = bucket_name + "/" + f_name
         df["bucket_name"] = bucket_name
         df["file_location"] = file_location
         df["name"] = f_name
@@ -223,27 +276,60 @@ def validate_assembly(form, profile_id, assembly_id):
         df["date_created"] = dt
         df["type"] = field
         df["profile_id"] = profile_id
-        inserted = DataFile().get_collection_handle().find_one_and_update({"file_location": file_location},
-                                                                            {"$set": df}, upsert=True,
-                                                                            return_document=ReturnDocument.AFTER)        
-        tx.make_transfer_record(file_id=str(inserted["_id"]), submission_id=str(sub_id), no_remote_location=True)
+        inserted = (
+            DataFile()
+            .get_collection_handle()
+            .find_one_and_update(
+                {"file_location": file_location},
+                {"$set": df},
+                upsert=True,
+                return_document=ReturnDocument.AFTER,
+            )
+        )
+        tx.make_transfer_record(
+            file_id=str(inserted["_id"]),
+            submission_id=str(sub_id),
+            no_remote_location=True,
+        )
         file_ids.append(str(inserted["_id"]))
 
     form["files"] = file_ids
     form["profile_id"] = profile_id
     # Convert list to comma separated string if "run_ref" is a list
-    form["run_ref"] = ",".join(form.get("run_ref", [])) if isinstance(form.get("run_ref", None), list) else ""
-    assembly_rec = Assembly().save_record(auto_fields={},**form, target_id=assembly_id)
-    table_data = htags.generate_table_records(profile_id=profile_id, da_object=Assembly(profile_id=profile_id), additional_columns=generate_additional_columns(profile_id))
+    form["run_ref"] = (
+        ",".join(form.get("run_ref", []))
+        if isinstance(form.get("run_ref", None), list)
+        else ""
+    )
+    assembly_rec = Assembly().save_record(auto_fields={}, **form, target_id=assembly_id)
+    table_data = htags.generate_table_records(
+        profile_id=profile_id,
+        da_object=Assembly(profile_id=profile_id),
+        additional_columns=generate_additional_columns(profile_id),
+    )
 
     if not assembly_id or not assembly_rec["accession"]:
-        result = Submission().make_assembly_submission_uploading(sub_id, [str(assembly_rec["_id"])])
+        result = Submission().make_assembly_submission_uploading(
+            sub_id, [str(assembly_rec["_id"])]
+        )
         if result["status"] == "error":
-            return {"success": "Assembly has been saved but not scheduled to submit as the submission is already in progress. <b>Please submit it later</b>", "table_data": table_data, "component": "assembly"}                 
+            return {
+                "success": "Assembly has been saved but not scheduled to submit as the submission is already in progress. <b>Please submit it later</b>",
+                "table_data": table_data,
+                "component": "assembly",
+            }
         else:
-            return {"success": "Assembly submission has been scheduled!", "table_data": table_data, "component": "assembly"}
+            return {
+                "success": "Assembly submission has been scheduled!",
+                "table_data": table_data,
+                "component": "assembly",
+            }
     else:
-        return {"success": "Assembly has been updated but no submission", "table_data": table_data, "component": "assembly"}                 
+        return {
+            "success": "Assembly has been updated but no submission",
+            "table_data": table_data,
+            "component": "assembly",
+        }
 
 
 def _submit_assembly(file_path, profile_id, submission_type):
@@ -256,11 +342,18 @@ def _submit_assembly(file_path, profile_id, submission_type):
     # try/except as it turns out this can fail even if validate is successfull
     try:
         Logger().log(msg="submitting assembly")
-        ghlper.notify_assembly_status(data={"profile_id": profile_id},
-                        msg="Submitting Assembly",
-                        action="info",
-                        html_id="assembly_info")
-        output = subprocess.check_output(webin_cmd, stderr=subprocess.STDOUT, shell=True, env=webin_cli_env(pass_word))
+        ghlper.notify_assembly_status(
+            data={"profile_id": profile_id},
+            msg="Submitting Assembly",
+            action="info",
+            html_id="assembly_info",
+        )
+        output = subprocess.check_output(
+            webin_cmd,
+            stderr=subprocess.STDOUT,
+            shell=True,
+            env=webin_cli_env(pass_word),
+        )
         output = output.decode("ascii")
         return_code = 0
     except subprocess.CalledProcessError as cpe:
@@ -269,9 +362,10 @@ def _submit_assembly(file_path, profile_id, submission_type):
         output = output.decode("ascii") + " ERROR return code " + str(cpe.returncode)
     Logger().debug(msg=output)
 
-    #todo delete files after successfull submission
-    #todo decide if keeping manifest.txt and store accession in assembly objec too
+    # todo delete files after successfull submission
+    # todo decide if keeping manifest.txt and store accession in assembly objec too
     return return_code, output
+
 
 def update_assembly_submission_pending():
     subs = Submission().get_assembly_file_uploading()
@@ -279,37 +373,69 @@ def update_assembly_submission_pending():
     for sub in subs:
         all_file_uploaded = True
         remaining_assemblies = 0
-        
+
         for assembly_id in sub["assemblies"]:
             assembly = Assembly().get_record(assembly_id)
             if not assembly:
-                Submission().update_assembly_submission(sub_id=str(sub["_id"]), assembly_id= assembly_id)
+                Submission().update_assembly_submission(
+                    sub_id=str(sub["_id"]), assembly_id=assembly_id
+                )
                 continue
 
-            ena_files = cursor_to_list(EnaFileTransfer().get_collection_handle().find({"profile_id": sub["profile_id"], "file_id": {"$in": assembly["files"]}}))
+            ena_files = cursor_to_list(
+                EnaFileTransfer()
+                .get_collection_handle()
+                .find(
+                    {
+                        "profile_id": sub["profile_id"],
+                        "file_id": {"$in": assembly["files"]},
+                    }
+                )
+            )
 
             # A failed transfer will never become available locally so terminate the submission of
             # the assembly instead of allowing the webin-cli to be executed without the file.
-            failed_files = [ena_file for ena_file in ena_files if tx.get_transfer_status(ena_file) == tx.TransferStatus.FAILED]
-            
+            failed_files = [
+                ena_file
+                for ena_file in ena_files
+                if tx.get_transfer_status(ena_file) == tx.TransferStatus.FAILED
+            ]
+
             if failed_files:
-                file_names_html = [f"<strong>{escape(os.path.basename(f['local_path']))}</strong>" for f in failed_files]
+                file_names_html = [
+                    f"<strong>{escape(os.path.basename(f['local_path']))}</strong>"
+                    for f in failed_files
+                ]
                 error = (
                     "The following data files could not be retrieved from COPO's file storage area: "
                     f'{render_html_list(file_names_html)}'
                     'Please upload them to COPO again and resubmit the assembly.'
                 )
-                
-                Logger().error(f'Assembly {assembly_id} not submitted, file transfer failed: '
-                               + ', '.join(f"{f['local_path']} ({f.get('failure_reason', '')})" for f in failed_files))
+
+                Logger().error(
+                    f'Assembly {assembly_id} not submitted, file transfer failed: '
+                    + ', '.join(
+                        f"{f['local_path']} ({f.get('failure_reason', '')})"
+                        for f in failed_files
+                    )
+                )
                 Assembly().update_assembly_error(assembly_ids=[assembly_id], msg=error)
-                ghlper.notify_assembly_status(data={'profile_id': sub['profile_id']}, msg=error, action='error',
-                                              html_id='assembly_info')
-                Submission().update_assembly_submission(sub_id=str(sub['_id']), assembly_id=assembly_id)
+                ghlper.notify_assembly_status(
+                    data={'profile_id': sub['profile_id']},
+                    msg=error,
+                    action='error',
+                    html_id='assembly_info',
+                )
+                Submission().update_assembly_submission(
+                    sub_id=str(sub['_id']), assembly_id=assembly_id
+                )
                 continue
 
             remaining_assemblies += 1
-            if any(tx.get_transfer_status(ena_file) < tx.TransferStatus.DOWNLOADED_TO_LOCAL for ena_file in ena_files):
+            if any(
+                tx.get_transfer_status(ena_file) < tx.TransferStatus.DOWNLOADED_TO_LOCAL
+                for ena_file in ena_files
+            ):
                 all_file_uploaded = False
 
         # If every assembly was removed, update_assembly_submission has already marked
@@ -320,10 +446,11 @@ def update_assembly_submission_pending():
     if all_uploaded_sub_ids:
         Submission().update_assembly_submission_pending(all_uploaded_sub_ids)
 
+
 def process_assembly_pending_submission():
     # submit images
     submissions = Submission().get_assembly_pending_submission()
-   #sub_ids = []
+    # sub_ids = []
     if not submissions:
         return
     ena_fields = []
@@ -332,52 +459,69 @@ def process_assembly_pending_submission():
             ena_fields.append(x["id"].split(".")[-1])
 
     for sub in submissions:
-        ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"]},
-                msg="Assembly submitting...",
-                action="info",
-                html_id="assembly_info")
-        these_assemblies = join(settings.MEDIA_ROOT, "ena_assembly_files", sub["profile_id"])
-        these_assemblies_url_path = f"{settings.MEDIA_URL}ena_assembly_files/{sub['profile_id']}"
+        ghlper.notify_assembly_status(
+            data={"profile_id": sub["profile_id"]},
+            msg="Assembly submitting...",
+            action="info",
+            html_id="assembly_info",
+        )
+        these_assemblies = join(
+            settings.MEDIA_ROOT, "ena_assembly_files", sub["profile_id"]
+        )
+        these_assemblies_url_path = (
+            f"{settings.MEDIA_URL}ena_assembly_files/{sub['profile_id']}"
+        )
 
-        enaSubmissionHelper = EnaSubmissionHelper(profile_id=sub["profile_id"], submission_id=str(sub["_id"]))
-
+        enaSubmissionHelper = EnaSubmissionHelper(
+            profile_id=sub["profile_id"], submission_id=str(sub["_id"])
+        )
 
         for assembly_id in sub["assemblies"]:
             assembly = Assembly().get_record(assembly_id)
             if not assembly:
                 l.log("Assembly not found " + assembly_id)
                 message = " Assembly not found " + assembly_id
-                ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"]}, msg=message, action="error",
-                                html_id="assembly_info")   
-                Submission().update_assembly_submission(sub_id=str(sub["_id"]),  assembly_id=assembly_id)             
+                ghlper.notify_assembly_status(
+                    data={"profile_id": sub["profile_id"]},
+                    msg=message,
+                    action="error",
+                    html_id="assembly_info",
+                )
+                Submission().update_assembly_submission(
+                    sub_id=str(sub["_id"]), assembly_id=assembly_id
+                )
                 continue
-            
-            manifest_content = ""
 
+            manifest_content = ""
 
             for field in ena_fields:
                 value = assembly.get(field, None)
                 if value:
                     if field in ASSEMBLY_FILE_FIELDS:
-                        manifest_content += field.upper() + "\t" + join(these_assemblies, value) + "\n"
+                        manifest_content += (
+                            field.upper() + "\t" + join(these_assemblies, value) + "\n"
+                        )
                     else:
                         manifest_content += field.upper() + "\t" + str(value) + "\n"
-                    
+
             manifest_path = join(these_assemblies, "manifest.txt")
             with open(manifest_path, "w") as destination:
                 destination.write(manifest_content)
 
-            #verify submission
+            # verify submission
             Logger().log(msg='validating assembly submission')
-            ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"]},
-                        msg="Validating Assembly Submission",
-                        action="info",
-                        html_id="assembly_info")
+            ghlper.notify_assembly_status(
+                data={"profile_id": sub["profile_id"]},
+                msg="Validating Assembly Submission",
+                action="info",
+                html_id="assembly_info",
+            )
 
             submission_type = assembly.get("submission_type", "genome")
-            return_code, output = enaSubmissionHelper.validate_assembly(file_path=manifest_path, submission_type= submission_type)
+            return_code, output = enaSubmissionHelper.validate_assembly(
+                file_path=manifest_path, submission_type=submission_type
+            )
 
-      
             """
             test = ""
             if "dev" in ena_service:
@@ -397,51 +541,97 @@ def process_assembly_pending_submission():
                 output = cpe.stdout
                 output = output.decode("ascii") + " ERROR return code " + str(return_code)
             """
-            Submission().update_assembly_submission(sub_id=str(sub["_id"]), assembly_id=assembly_id)
+            Submission().update_assembly_submission(
+                sub_id=str(sub["_id"]), assembly_id=assembly_id
+            )
             Logger().debug(msg=output)
-            #print(output)
-            #todo decide if keeping or deleting these files
-            #report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
+            # print(output)
+            # todo decide if keeping or deleting these files
+            # report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
             if return_code == 0:
                 Logger().log(msg="submitting assembly")
-                ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"]},
-                                msg="Submitting Assembly",
-                                action="info",
-                                html_id="assembly_info")
-                return_code, output = enaSubmissionHelper.submit_assembly(file_path=str(manifest_path), submission_type=submission_type)
-                if return_code != 0 :
-                    #handle possibility submission is not successfull
-                    #this may happen for instance if the same assembly has already been submitted, which would not get caught
-                    #by the validation step
+                ghlper.notify_assembly_status(
+                    data={"profile_id": sub["profile_id"]},
+                    msg="Submitting Assembly",
+                    action="info",
+                    html_id="assembly_info",
+                )
+                return_code, output = enaSubmissionHelper.submit_assembly(
+                    file_path=str(manifest_path), submission_type=submission_type
+                )
+                if return_code != 0:
+                    # handle possibility submission is not successfull
+                    # this may happen for instance if the same assembly has already been submitted, which would not get caught
+                    # by the validation step
                     return {"error": output}
-                accession = re.search(r"ERZ\d*\w" , output).group(0).strip()
+                accession = re.search(r"ERZ\d*\w", output).group(0).strip()
                 Assembly().add_accession(id=assembly_id, accession=accession)
-                Submission().add_assembly_accession(sub["_id"], accession, "webin-genome-" + assembly["assemblyname"], assembly_id)
+                Submission().add_assembly_accession(
+                    sub["_id"],
+                    accession,
+                    "webin-genome-" + assembly["assemblyname"],
+                    assembly_id,
+                )
 
-                table_data = htags.generate_table_records(profile_id=sub["profile_id"], da_object=Assembly(profile_id=sub["profile_id"]), additional_columns=generate_additional_columns(sub["profile_id"]))
-                ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"],"table_data": table_data, "component": "assembly"}, msg="Assembly has been submitted", action="info",
-                html_id="assembly_info")
+                table_data = htags.generate_table_records(
+                    profile_id=sub["profile_id"],
+                    da_object=Assembly(profile_id=sub["profile_id"]),
+                    additional_columns=generate_additional_columns(sub["profile_id"]),
+                )
+                ghlper.notify_assembly_status(
+                    data={
+                        "profile_id": sub["profile_id"],
+                        "table_data": table_data,
+                        "component": "assembly",
+                    },
+                    msg="Assembly has been submitted",
+                    action="info",
+                    html_id="assembly_info",
+                )
             else:
                 error = output
                 if return_code == 2:
-                    with open(join(these_assemblies,"manifest.txt.report")) as report_file:
+                    with open(
+                        join(these_assemblies, "manifest.txt.report")
+                    ) as report_file:
                         error = output + " " + report_file.read()
                 elif return_code == 3:
-                    directories = sorted(glob.glob(f"{settings.MEDIA_ROOT}/ena_assembly_files/{sub['profile_id']}/{submission_type}/*"),key=os.path.getmtime)
-                    with open(f"{directories[-1]}/validate/webin-cli.report") as report_file:
+                    directories = sorted(
+                        glob.glob(
+                            f"{settings.MEDIA_ROOT}/ena_assembly_files/{sub['profile_id']}/{submission_type}/*"
+                        ),
+                        key=os.path.getmtime,
+                    )
+                    with open(
+                        f"{directories[-1]}/validate/webin-cli.report"
+                    ) as report_file:
                         error = output + " " + report_file.read()
                     for file in os.scandir(f"{directories[-1]}/validate"):
                         if file.name != "webin-cli.report":
                             with open(file) as report_file:
-                                error = error + f'<br/><a href="{these_assemblies_url_path}/{submission_type}/{os.path.basename(directories[-1])}/validate/{file.name}">{file.name}</a>'                    
-                Assembly().update_assembly_error( assembly_ids=[assembly_id], msg=error)                
-                ghlper.notify_assembly_status(data={"profile_id": sub["profile_id"]}, msg=error, action="error", html_id="assembly_info")
+                                error = (
+                                    error
+                                    + f'<br/><a href="{these_assemblies_url_path}/{submission_type}/{os.path.basename(directories[-1])}/validate/{file.name}">{file.name}</a>'
+                                )
+                Assembly().update_assembly_error(assembly_ids=[assembly_id], msg=error)
+                ghlper.notify_assembly_status(
+                    data={"profile_id": sub["profile_id"]},
+                    msg=error,
+                    action="error",
+                    html_id="assembly_info",
+                )
 
 
-def submit_assembly(profile_id, target_ids=list(),  target_id=str()):
+def submit_assembly(profile_id, target_ids=list(), target_id=str()):
     sub_id = None
     if profile_id:
-        submissions = Submission().get_all_records_columns(filter_by={"profile_id":profile_id, "repository" : "ena", "deleted": get_not_deleted_flag()})
+        submissions = Submission().get_all_records_columns(
+            filter_by={
+                "profile_id": profile_id,
+                "repository": "ena",
+                "deleted": get_not_deleted_flag(),
+            }
+        )
         if submissions and len(submissions) > 0:
             sub_id = str(submissions[0]["_id"])
             if not target_ids:
@@ -449,45 +639,109 @@ def submit_assembly(profile_id, target_ids=list(),  target_id=str()):
             if target_id:
                 target_ids.append(target_id)
             target_obj_ids = [ObjectId(x) for x in target_ids]
-            count = Assembly().get_collection_handle().count_documents({"profile_id": profile_id, "accession": "", "_id" : {"$in": target_obj_ids}})
+            count = (
+                Assembly()
+                .get_collection_handle()
+                .count_documents(
+                    {
+                        "profile_id": profile_id,
+                        "accession": "",
+                        "_id": {"$in": target_obj_ids},
+                    }
+                )
+            )
             if count < len(target_ids):
-                return dict(status='error', message="One or more assemblies have been submitted! They cannot be resubmitted.")        
-            
+                return dict(
+                    status='error',
+                    message="One or more assemblies have been submitted! They cannot be resubmitted.",
+                )
+
             if target_ids:
-                return Submission().make_assembly_submission_uploading(sub_id, target_ids)
-            
-    return dict(status='error', message="System error. Assembly submission has not been scheduled! Please contact system administrator.")        
+                return Submission().make_assembly_submission_uploading(
+                    sub_id, target_ids
+                )
+
+    return dict(
+        status='error',
+        message="System error. Assembly submission has not been scheduled! Please contact system administrator.",
+    )
+
 
 def generate_additional_columns(profile_id):
     result = []
     submissions = Submission().get_records_by_field("profile_id", profile_id)
 
-    ena_files = Assembly() \
-        .get_collection_handle() \
-        .aggregate([
-            {"$match": {"profile_id": profile_id, "accession":{"$exists": True}, "accession":{"$ne":""}}},
-            {"$unwind": "$files"},
-            {"$lookup":
+    ena_files = (
+        Assembly()
+        .get_collection_handle()
+        .aggregate(
+            [
                 {
-                    "from": 'EnaFileTransferCollection',
-                    "localField": "files",
-                    "foreignField": "file_id",
-                    "as": "enaFileTransfer"
-                }
-            },
-            {"$unwind": {'path': '$enaFileTransfer', "preserveNullAndEmptyArrays": True}},
-            {"$project": {"accession":1 , "ecs_location": "$enaFileTransfer.ecs_location",  "status": "$enaFileTransfer.status"}}
-            ])
-    ena_filesMap = { ena_file["accession"] : ena_file.get("ecs_location", "") for ena_file in list(ena_files)}
+                    "$match": {
+                        "profile_id": profile_id,
+                        "accession": {"$exists": True},
+                        "accession": {"$ne": ""},
+                    }
+                },
+                {"$unwind": "$files"},
+                {
+                    "$lookup": {
+                        "from": 'EnaFileTransferCollection',
+                        "localField": "files",
+                        "foreignField": "file_id",
+                        "as": "enaFileTransfer",
+                    }
+                },
+                {
+                    "$unwind": {
+                        'path': '$enaFileTransfer',
+                        "preserveNullAndEmptyArrays": True,
+                    }
+                },
+                {
+                    "$project": {
+                        "accession": 1,
+                        "ecs_location": "$enaFileTransfer.ecs_location",
+                        "status": "$enaFileTransfer.status",
+                    }
+                },
+            ]
+        )
+    )
+    ena_filesMap = {
+        ena_file["accession"]: ena_file.get("ecs_location", "")
+        for ena_file in list(ena_files)
+    }
 
     if submissions and len(submissions) > 0:
-        project_accessions = submissions[0].get("accessions",[]).get("project",[])
+        project_accessions = submissions[0].get("accessions", []).get("project", [])
         if project_accessions:
-            assembly_accessions = submissions[0].get("accessions",[]).get("assembly",[])
+            assembly_accessions = (
+                submissions[0].get("accessions", []).get("assembly", [])
+            )
             if assembly_accessions:
-                assession_map = query_ena_file_processing_status_by_project(project_accessions[0].get("accession"), "SEQUENCE_ASSEMBLY")
-                result = [{ "_id": ObjectId(accession_obj["assembly_id"]), "ena_file_processing_status":assession_map.get(accession_obj["accession"], "") } for accession_obj in assembly_accessions if accession_obj.get("accession","") ]     
-                ecs_locations_with_file_archived = [ ena_filesMap[accession_obj["accession"]] for accession_obj in assembly_accessions if accession_obj.get("accession","") and "File archived" in assession_map.get(accession_obj["accession"], "")]
-                EnaFileTransfer().complete_remote_transfer_status_by_ecs_path( ecs_locations=ecs_locations_with_file_archived)        
+                assession_map = query_ena_file_processing_status_by_project(
+                    project_accessions[0].get("accession"), "SEQUENCE_ASSEMBLY"
+                )
+                result = [
+                    {
+                        "_id": ObjectId(accession_obj["assembly_id"]),
+                        "ena_file_processing_status": assession_map.get(
+                            accession_obj["accession"], ""
+                        ),
+                    }
+                    for accession_obj in assembly_accessions
+                    if accession_obj.get("accession", "")
+                ]
+                ecs_locations_with_file_archived = [
+                    ena_filesMap[accession_obj["accession"]]
+                    for accession_obj in assembly_accessions
+                    if accession_obj.get("accession", "")
+                    and "File archived"
+                    in assession_map.get(accession_obj["accession"], "")
+                ]
+                EnaFileTransfer().complete_remote_transfer_status_by_ecs_path(
+                    ecs_locations=ecs_locations_with_file_archived
+                )
 
     return pd.DataFrame.from_dict(result)

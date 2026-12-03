@@ -7,10 +7,13 @@ from common.utils.logger import Logger
 # logs sent through with Loglvl.ERROR will cause the execution of the current request to halt
 LOGGER = Logger()
 
+
 def skip_static_requests(record):
     if record.args[0].startswith('GET /static/'):  # filter whatever you want
         return False
     return True
+
+
 # this code make django dev server skip all requests to /static/ dir making output easier to read
 LOGGING = {
     'version': 1,
@@ -19,7 +22,7 @@ LOGGING = {
         # use Django's built in CallbackFilter to point to your filter
         'skip_static_requests': {
             '()': 'django.utils.log.CallbackFilter',
-            'callback': skip_static_requests
+            'callback': skip_static_requests,
         }
     },
     'formatters': {
@@ -46,5 +49,5 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
-    }
+    },
 }

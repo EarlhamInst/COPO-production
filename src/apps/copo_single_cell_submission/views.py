@@ -16,21 +16,29 @@ from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3Connection import S3Connection as s3
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import (get_datetime, get_deleted_flag,
-                                  get_not_deleted_flag,
-                                  notify_singlecell_status)
+from common.utils.helpers import (
+    get_datetime,
+    get_deleted_flag,
+    get_not_deleted_flag,
+    notify_singlecell_status,
+)
 from common.utils.logger import Logger
+from src.apps.copo_core.models import Component
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils.copo_single_cell import generate_singlecell_record
-from .utils.da import (ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE, Singlecell,
-                       SinglecellSchemas)
-from .utils.single_cell_utils import SchemaClassType, get_schema_class
-from .utils.SingleCellSchemasHandler import (SingleCellSchemasHandler,
-                                             SinglecellschemasSpreadsheet)
-from .utils.upload_paths import (UploadFolderNotSetError,
-                                 get_local_upload_path, get_upload_folder)
+from .utils.da import (
+    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
+    Singlecell,
+    SinglecellSchemas,
+)
+from .utils.upload_paths import (
+    UploadFolderNotSetError,
+    get_local_upload_path,
+    get_upload_folder,
+)
 
 l = Logger()
 
@@ -86,7 +94,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
         )
         return HttpResponse(status=415, content=msg)
 
-    if singlecell.loadManifest(fmt):
+    if singlecell.load_manifest(fmt):
         l.log("Single cell manifest loaded")
         validate_result, errors = singlecell.validate()
         if validate_result:
@@ -359,9 +367,11 @@ def save_singlecell_records(request, profile_id, schema_name):
                 content=f'Study already exists with different checklist: {existing_record["checklist_id"]}',
             )
 
-        # Carry over any existing rows that the schema 
+        # Carry over any existing rows that the schema
         # dictates that the upload must not drop.
-        get_schema_class(schema_name, SchemaClassType.HANDLER)().carry_over_existing_rows(
+        get_schema_class(
+            schema_name, SchemaClassType.HANDLER
+        )().carry_over_existing_rows(
             profile_id, schemas, existing_record, singlecell_record
         )
 
@@ -429,12 +439,14 @@ def save_singlecell_records(request, profile_id, schema_name):
                     )
 
                     if not component_data_df.empty:
-                        existing_component_data_cannnot_delete_df = existing_component_data_cannnot_delete_df.drop(
-                            existing_component_data_cannnot_delete_df[
+                        existing_component_data_cannnot_delete_df = (
+                            existing_component_data_cannnot_delete_df.drop(
                                 existing_component_data_cannnot_delete_df[
-                                    identifier
-                                ].isin(component_data_df[identifier])
-                            ].index,
+                                    existing_component_data_cannnot_delete_df[
+                                        identifier
+                                    ].isin(component_data_df[identifier])
+                                ].index,
+                            )
                         )
                     if not existing_component_data_cannnot_delete_df.empty:
                         errors.append(
@@ -470,8 +482,8 @@ def save_singlecell_records(request, profile_id, schema_name):
                         existing_component_common_columns_df = (
                             existing_component_data_df[common_columns]
                         )
-                        existing_component_common_columns_df = existing_component_common_columns_df.sort_index(
-                            axis=1
+                        existing_component_common_columns_df = (
+                            existing_component_common_columns_df.sort_index(axis=1)
                         )
                         component_sorted_data_df = component_data_df.sort_index(axis=1)
 
@@ -487,7 +499,7 @@ def save_singlecell_records(request, profile_id, schema_name):
                                     component_sorted_data_df[identifier]
                                     == row[identifier]
                                 ].sort_index(axis=1)
-                                # The row is not in the new manifest upload  
+                                # The row is not in the new manifest upload
                                 # so there is nothing to compare it with
                                 if tmp_data.empty:
                                     continue
@@ -645,18 +657,18 @@ def save_singlecell_records(request, profile_id, schema_name):
     datafile_map = {datafile["file_location"]: datafile for datafile in datafiles}
 
     try:
-        # Get the name of the folder that uploaded data files should 
+        # Get the name of the folder that uploaded data files should
         # be saved to for a component
         upload_folder = get_upload_folder(schema_name)
     except UploadFolderNotSetError as e:
         l.error(str(e))
         return HttpResponse(
-            status=500, 
+            status=500,
             content=(
                 'Your data files could not be saved because '
                 'of a configuration problem. '
                 'Please contact COPO for support.'
-            )
+            ),
         )
 
     changed_datafile_list = []
@@ -755,7 +767,9 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
         checklists_filter = schema.get("checklists_filter", [])
         if checklists_filter:
             checklists_filter_df = pd.DataFrame.from_records(checklists_filter)
-            filter_columns = [col for col in checklists_filter_df.columns if col != "key"]
+            filter_columns = [
+                col for col in checklists_filter_df.columns if col != "key"
+            ]
 
             # The schema's handler gives the values to filter by
             # (e.g. one dict per batch of samples) and a checklist
@@ -795,6 +809,15 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
             }
             checklists.append(checklist)
 
+    ui_component = ui_component.lower() if ui_component else "singlecell"
+
+    # Description shown in the "Getting started" section of the page
+    component_description = (
+        Component.objects.filter(name=ui_component)
+        .values_list('description', flat=True)
+        .first()
+    )
+
     return render(
         request,
         'copo/copo_single_cell.html',
@@ -807,7 +830,9 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
             'schema_name': schema_name,
             'checklists': checklists,
             "profile_checklist_ids": profile_checklist_ids,
-            "ui_component": ui_component.lower() if ui_component else "singlecell",
+            "ui_component": ui_component,
+            "component_description": component_description,
+            "schema_url_prefix": f"/{settings.SCHEMA_SUBMISSION_URL_PREFIX}",
         },
     )
 
@@ -826,7 +851,7 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
         SinglecellSchemas().get_collection_handle().find_one({"name": schema_name})
     )
     bytesstring = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
         singlecell_schema=schemas,
         checklist_id=singlecell["checklist_id"],
         singlecell=singlecell,

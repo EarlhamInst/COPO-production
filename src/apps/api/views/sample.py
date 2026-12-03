@@ -1,15 +1,15 @@
-import bson.json_util as jsonb
 import datetime
 import importlib
 import json
-import requests
 import sys
+from io import BytesIO
 
+import bson.json_util as jsonb
+import requests
 from bson.errors import InvalidId
+from dateutil.parser import parse as parse_date
 from django.conf import settings
 from django.http import HttpResponse
-from dateutil.parser import parse as parse_date
-from io import BytesIO
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -103,7 +103,7 @@ def format_date(input_date):
         return None
 
 
-def filter_for_API(sample_list, add_all_fields=False):
+def filter_for_api(sample_list, add_all_fields=False):
     # Add fields here that should be datetime formatted
     time_fields = ['time_created', 'time_updated', 'last_bioimage_submitted']
     excluded_export_fields = ['copo_audit_type']
@@ -362,7 +362,7 @@ def get_specimens_with_submitted_images(request):
 
     out = list()
     if specimens:
-        out = filter_for_API(specimens, add_all_fields=False)
+        out = filter_for_api(specimens, add_all_fields=False)
         # Remove 'copo_id' from the output
         for item in out:
             item.pop('copo_id', None)
@@ -384,7 +384,7 @@ def get_all_samples_between_dates(request, d_from, d_to):
     out = list()
 
     if samples:
-        out = filter_for_API(samples, add_all_fields=True)
+        out = filter_for_api(samples, add_all_fields=True)
     return finish_request(out)
 
 
@@ -396,7 +396,7 @@ def get_samples_in_manifest(request, manifest_id):
         return manifest_id_issues
 
     sample_list = Sample().get_by_manifest_id(manifest_id)
-    out = filter_for_API(sample_list, add_all_fields=True)
+    out = filter_for_api(sample_list, add_all_fields=True)
     return finish_request(out, return_rocrate_output=True)
 
 
@@ -407,11 +407,11 @@ def get_sample_status_for_manifest(request, manifest_id):
         return manifest_id_issues
 
     sample_list = Sample().get_status_by_manifest_id(manifest_id)
-    out = filter_for_API(sample_list, add_all_fields=False)
+    out = filter_for_api(sample_list, add_all_fields=False)
     return finish_request(out)
 
 
-def get_by_biosampleAccessions(request, biosampleAccessions):
+def get_by_biosample_accessions(request, biosampleAccessions):
     # Get sample associated with given biosampleAccession
     # This will return nothing if ENA submission has not yet occurred
     accessions = biosampleAccessions.split(',')
@@ -419,10 +419,10 @@ def get_by_biosampleAccessions(request, biosampleAccessions):
     accessions = list(map(lambda x: x.strip(), accessions))
     # remove any empty elements in the list (e.g. where 2 or more comas have been typed in error
     accessions[:] = [x for x in accessions if x]
-    sample = Sample().get_by_biosampleAccessions(accessions)
+    sample = Sample().get_by_biosample_accessions(accessions)
     out = list()
     if sample:
-        out = filter_for_API(sample)
+        out = filter_for_api(sample)
     return finish_request(out)
 
 
@@ -435,7 +435,7 @@ def get_num_dtol_samples(request):
 def get_project_samples(request, project):
     # Validate required project field
     valid_projects = ProjectEnum.values()
-    projects = d_utils.convertStringToList(project)
+    projects = d_utils.convert_string_to_list(project)
 
     if not projects or not all(x in valid_projects for x in projects):
         return HttpResponse(
@@ -458,7 +458,7 @@ def get_samples_by_sequencing_centre(request):
 
     out = list()
     if samples:
-        out = filter_for_API(samples)
+        out = filter_for_api(samples)
     return finish_request(out)
 
 
@@ -547,16 +547,16 @@ def get_by_associated_project_type(request):
     )
 
     return finish_request(
-        filter_for_API(samples, add_all_fields=True) if samples else []
+        filter_for_api(samples, add_all_fields=True) if samples else []
     )
 
 
 def get_by_copo_ids(request, copo_ids):
     # Retrieve sample records by COPO IDs i.e. sample IDs
-    ids = d_utils.convertStringToList(copo_ids)
+    ids = d_utils.convert_string_to_list(copo_ids)
 
     # Validate ObjectIds
-    invalid_ids = [x for x in ids if not d_utils.is_valid_ObjectId(x)]
+    invalid_ids = [x for x in ids if not d_utils.is_valid_object_id(x)]
     if invalid_ids:
         return HttpResponse(
             status=status.HTTP_400_BAD_REQUEST,
@@ -565,7 +565,7 @@ def get_by_copo_ids(request, copo_ids):
 
     try:
         samples = Sample().get_records(ids)
-        out = filter_for_API(samples, add_all_fields=True) if samples else []
+        out = filter_for_api(samples, add_all_fields=True) if samples else []
     except InvalidId:
         return HttpResponse(
             status=status.HTTP_400_BAD_REQUEST,
@@ -603,7 +603,7 @@ def get_by_field(request, field, values):
     out = list()
     sample_list = Sample().get_by_field(field, vals)
     if sample_list:
-        out = filter_for_API(sample_list, add_all_fields=True)
+        out = filter_for_api(sample_list, add_all_fields=True)
     return finish_request(out)
 
 
@@ -619,7 +619,7 @@ def get_samples_by_taxon_id(request, taxon_ids):
 
     samples = Sample().get_samples_by_taxon_id(sample_taxon_ids)
     if samples:
-        out = filter_for_API(samples, add_all_fields=True)
+        out = filter_for_api(samples, add_all_fields=True)
     return finish_request(out)
 
 
@@ -738,7 +738,7 @@ class APIValidateManifest(APIView):
             Logger().error('Unrecognised file format for sample spreadsheet')
             return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=msg)
 
-        if dtol.loadManifest(m_format=fmt):
+        if dtol.load_manifest(m_format=fmt):
             bytesstring = BytesIO()
             dtol.data.to_pickle(bytesstring)
 

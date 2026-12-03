@@ -133,7 +133,6 @@ import sys
 
 from helpers import *
 
-
 # === Functions ===
 '''
 Read update requests from a file named 'data.txt'

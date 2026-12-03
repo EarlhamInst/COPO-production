@@ -74,4 +74,6 @@ MONGO_CLIENT = MongoClient(
     host='mongo.invalid',
     serverSelectionTimeoutMS=1,
     connectTimeoutMS=1,
-)[MONGO_DB_TEST]  # noqa: F405
+)[
+    MONGO_DB_TEST
+]  # noqa: F405

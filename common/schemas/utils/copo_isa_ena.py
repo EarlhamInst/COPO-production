@@ -1,11 +1,13 @@
-import re
-import os
 import copy
+import os
+import re
 import threading
+
 import pandas as pd
 from bson import ObjectId
-from common.dal.mongo_util import cursor_to_list
+
 import common.lookup.lookup as lookup
+from common.dal.mongo_util import cursor_to_list
 
 # import src.apps.copo_core.templatetags.html_tags as htags
 from common.schemas.utils import data_utils as d_utils
@@ -970,7 +972,7 @@ class renameRecordThread(threading.Thread):
 
 class ISAHelpers:
     def broker_copo_records(self, submission_token=str()):
-        from common.dal.copo_da import DataFile, DAComponent, Person
+        from common.dal.copo_da import DAComponent, DataFile, Person
         from common.dal.sample_da import Sample
         from common.dal.submission_da import Submission
 

@@ -37,10 +37,23 @@ DATA_FILE = {
 
 # Existing transfer records
 DOWNLOADED = {'status': 'complete', 'transfer_status': 4}
-ARCHIVED = {'status': 'complete', 'transfer_status': 4, 'is_archived': True}  # Deleted by housekeeping
+ARCHIVED = {
+    'status': 'complete',
+    'transfer_status': 4,
+    'is_archived': True,
+}  # Deleted by housekeeping
 DOWNLOADING = {'status': 'processing', 'transfer_status': 2}
-FAILED = {'status': 'failed', 'transfer_status': 10, 'failure_count': 5, 'failure_reason': 'NoSuchKey'}
-UPLOADED_TO_ENA = {'status': 'complete', 'transfer_status': 5, 'remote_path': 'sub1/reads/'}
+FAILED = {
+    'status': 'failed',
+    'transfer_status': 10,
+    'failure_count': 5,
+    'failure_reason': 'NoSuchKey',
+}
+UPLOADED_TO_ENA = {
+    'status': 'complete',
+    'transfer_status': 5,
+    'remote_path': 'sub1/reads/',
+}
 ARCHIVED_UPLOADED_TO_ENA = dict(UPLOADED_TO_ENA, is_archived=True)
 
 
@@ -51,9 +64,13 @@ def transfer_record():
     Yields a function returning make_transfer_record's result and the fields
     written to MongoDB (None if nothing was written).
     '''
-    with mock.patch.object(FileTransferUtils, 'DataFile') as data_file, \
-            mock.patch.object(FileTransferUtils, 'EnaFileTransfer') as ena_file_transfer, \
-            mock.patch.object(FileTransferUtils, 'Logger'):
+    with mock.patch.object(
+        FileTransferUtils, 'DataFile'
+    ) as data_file, mock.patch.object(
+        FileTransferUtils, 'EnaFileTransfer'
+    ) as ena_file_transfer, mock.patch.object(
+        FileTransferUtils, 'Logger'
+    ):
         data_file.return_value.get_record.return_value = DATA_FILE
         collection = ena_file_transfer.return_value.get_collection_handle.return_value
 
@@ -61,7 +78,9 @@ def transfer_record():
             collection.find_one.return_value = dict(existing) if existing else None
             collection.update_one.reset_mock()
 
-            result = FileTransferUtils.make_transfer_record(file_id='file1', submission_id='sub1', **kwargs)
+            result = FileTransferUtils.make_transfer_record(
+                file_id='file1', submission_id='sub1', **kwargs
+            )
 
             collection.find_one.assert_called_once_with({'local_path': LOCAL_PATH})
             collection.find_one.reset_mock()
@@ -81,6 +100,7 @@ def assert_queued_for_download(written):
 
 
 # A new file
+
 
 def test_new_file_is_queued_for_download(transfer_record):
     result, written = transfer_record(None, no_remote_location=True)
@@ -110,6 +130,7 @@ def test_new_file_not_in_s3_is_rejected(transfer_record):
 
 # Files only needed in COPO (e.g. assemblies)
 
+
 def test_archived_file_is_downloaded_again_on_resubmission(transfer_record):
     result, written = transfer_record(ARCHIVED, no_remote_location=True)
 
@@ -126,17 +147,24 @@ def test_file_still_on_disk_is_not_downloaded_again(transfer_record):
 
 
 def test_file_being_downloaded_is_left_alone(transfer_record):
-    result, written = transfer_record(dict(DOWNLOADING, is_archived=True), no_remote_location=True)
+    result, written = transfer_record(
+        dict(DOWNLOADING, is_archived=True), no_remote_location=True
+    )
 
     assert result == (True, 'Transfer record created successfully')
     assert written is None
     FileTransferUtils.Logger.return_value.log.assert_called_once_with(
-        f'The file is downloading, will not download it again: {LOCAL_PATH}')
+        f'The file is downloading, will not download it again: {LOCAL_PATH}'
+    )
 
 
 @pytest.mark.parametrize('no_remote_location', [True, False])
-def test_failed_transfer_is_retried_on_resubmission(transfer_record, no_remote_location):
-    _, written = transfer_record(dict(FAILED, remote_path='sub1/reads/'), no_remote_location=no_remote_location)
+def test_failed_transfer_is_retried_on_resubmission(
+    transfer_record, no_remote_location
+):
+    _, written = transfer_record(
+        dict(FAILED, remote_path='sub1/reads/'), no_remote_location=no_remote_location
+    )
 
     assert_queued_for_download(written)
     assert written['failure_count'] == 0
@@ -144,6 +172,7 @@ def test_failed_transfer_is_retried_on_resubmission(transfer_record, no_remote_l
 
 
 # Files uploaded to ENA (e.g. reads)
+
 
 def test_file_already_in_ena_is_not_downloaded_again(transfer_record):
     # Once in ENA the local copy isn't needed, so archiving it doesn't matter
@@ -153,7 +182,9 @@ def test_file_already_in_ena_is_not_downloaded_again(transfer_record):
     assert written is None
 
 
-def test_file_on_disk_for_a_new_ena_location_is_uploaded_without_downloading(transfer_record):
+def test_file_on_disk_for_a_new_ena_location_is_uploaded_without_downloading(
+    transfer_record,
+):
     _, written = transfer_record(UPLOADED_TO_ENA, remote_location='sub2/reads/')
 
     assert written['status'] == 'pending'
@@ -162,7 +193,9 @@ def test_file_on_disk_for_a_new_ena_location_is_uploaded_without_downloading(tra
 
 
 def test_archived_file_for_a_new_ena_location_is_downloaded_again(transfer_record):
-    _, written = transfer_record(ARCHIVED_UPLOADED_TO_ENA, remote_location='sub2/reads/')
+    _, written = transfer_record(
+        ARCHIVED_UPLOADED_TO_ENA, remote_location='sub2/reads/'
+    )
 
     assert_queued_for_download(written)
     assert written['is_archived'] is False
@@ -171,24 +204,42 @@ def test_archived_file_for_a_new_ena_location_is_downloaded_again(transfer_recor
 
 # Transfer status mapping used to decide when a file is ready to submit
 
-@pytest.mark.parametrize('record, expected', [
-    ({'status': 'pending', 'transfer_status': 1}, TransferStatus.CHECKING_FOR_DOWNLOAD),
-    # Being downloaded from S3: not on disk yet, so submissions must keep waiting
-    ({'status': 'processing', 'transfer_status': 2}, TransferStatus.DOWNLOADING_TO_LOCAL),
-    ({'status': 'pending', 'transfer_status': 3}, TransferStatus.DOWNLOADED_TO_LOCAL),
-    (DOWNLOADED, TransferStatus.DOWNLOADED_TO_LOCAL),
-    (ARCHIVED, TransferStatus.ARCHIVE),
-    ({'status': 'pending', 'transfer_status': 5}, TransferStatus.TRANSFERRING_TO_ENA),
-    (UPLOADED_TO_ENA, TransferStatus.TRANSFERRED_TO_ENA),
-    (ARCHIVED_UPLOADED_TO_ENA, TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA),
-    (FAILED, TransferStatus.FAILED),
-])
+
+@pytest.mark.parametrize(
+    'record, expected',
+    [
+        (
+            {'status': 'pending', 'transfer_status': 1},
+            TransferStatus.CHECKING_FOR_DOWNLOAD,
+        ),
+        # Being downloaded from S3: not on disk yet, so submissions must keep waiting
+        (
+            {'status': 'processing', 'transfer_status': 2},
+            TransferStatus.DOWNLOADING_TO_LOCAL,
+        ),
+        (
+            {'status': 'pending', 'transfer_status': 3},
+            TransferStatus.DOWNLOADED_TO_LOCAL,
+        ),
+        (DOWNLOADED, TransferStatus.DOWNLOADED_TO_LOCAL),
+        (ARCHIVED, TransferStatus.ARCHIVE),
+        (
+            {'status': 'pending', 'transfer_status': 5},
+            TransferStatus.TRANSFERRING_TO_ENA,
+        ),
+        (UPLOADED_TO_ENA, TransferStatus.TRANSFERRED_TO_ENA),
+        (ARCHIVED_UPLOADED_TO_ENA, TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA),
+        (FAILED, TransferStatus.FAILED),
+    ],
+)
 def test_get_transfer_status(record, expected):
     assert FileTransferUtils.get_transfer_status(record) == expected
 
 
 @pytest.mark.parametrize('transfer_status', [1, 2])
 def test_file_not_on_disk_yet_is_not_ready_to_submit(transfer_status):
-    status = FileTransferUtils.get_transfer_status({'status': 'pending', 'transfer_status': transfer_status})
+    status = FileTransferUtils.get_transfer_status(
+        {'status': 'pending', 'transfer_status': transfer_status}
+    )
 
     assert status < TransferStatus.DOWNLOADED_TO_LOCAL

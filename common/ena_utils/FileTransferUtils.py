@@ -1,32 +1,43 @@
+import gzip
+import hashlib
 import os
 import threading
 import time
-from common.dal.copo_da import EnaFileTransfer, DataFile
-from common.dal.profile_da import Profile
-from common.s3.s3Connection import S3Connection as s3
 from datetime import datetime, timedelta
-from bson import ObjectId
+from enum import IntEnum
+from pathlib import Path
+
 from botocore.exceptions import ClientError
-from common.utils.logger import Logger
-import gzip
-from .generic_helper import transfer_to_ena, get_submission_handle, ENA_UPLOAD_TIMEOUT_SECONDS
+from bson import ObjectId
+from django.conf import settings
+from PIL import Image, ImageFile
+
+from common.dal.copo_da import DataFile, EnaFileTransfer
+from common.dal.profile_da import Profile
 from common.repositories import credentials as credential_resolver
-from common.utils.helpers import get_env, get_datetime, notify_submission_status
-from datetime import datetime
+from common.s3.s3Connection import S3Connection as s3
+from common.utils.helpers import (
+    get_datetime,
+    get_env,
+    get_not_deleted_flag,
+    notify_submission_status,
+)
+from common.utils.logger import Logger
 from src.apps.copo_core.models import StatusMessage, User
 from src.apps.copo_file.utils.CopoFiles import create_image_thumbnail
-import hashlib
-from pathlib import Path
-from PIL import ImageFile, Image
-from django.conf import settings
-from enum import IntEnum
-from common.utils.helpers import get_not_deleted_flag
+
+from .generic_helper import (
+    ENA_UPLOAD_TIMEOUT_SECONDS,
+    get_submission_handle,
+    transfer_to_ena,
+)
 
 
 class PermanentTransferError(Exception):
     """Raised when a transfer failure is non-retryable (e.g. S3 object does not
     exist, access denied). The caller should mark the record as failed rather
     than reset it for retry."""
+
     pass
 
 
@@ -130,23 +141,32 @@ def make_transfer_record(
                 # if remote location is different, update it and transfer it again to ENA
                 if get_transfer_status(ena_file) >= TransferStatus.DOWNLOADED_TO_LOCAL:
                     tx["transfer_status"] = 5
-                elif get_transfer_status(ena_file) in [TransferStatus.ARCHIVE, TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA, TransferStatus.ARCHIVE_COMPLETED_VALIDATION_IN_ENA]:
+                elif get_transfer_status(ena_file) in [
+                    TransferStatus.ARCHIVE,
+                    TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA,
+                    TransferStatus.ARCHIVE_COMPLETED_VALIDATION_IN_ENA,
+                ]:
                     tx["transfer_status"] = 1
                     tx["is_archived"] = False
                 tx["remote_path"] = remote_location
                 need_update = True
 
-        # Re-download data files from S3 locally since data files deleted by 
-        # `housekeeping_local_uploads` and flagged as archived are required 
+        # Re-download data files from S3 locally since data files deleted by
+        # `housekeeping_local_uploads` and flagged as archived are required
         # for re-download.
-        if no_remote_location and get_transfer_status(ena_file) == TransferStatus.ARCHIVE:
+        if (
+            no_remote_location
+            and get_transfer_status(ena_file) == TransferStatus.ARCHIVE
+        ):
             tx['transfer_status'] = 1
             tx['is_archived'] = False
             need_update = True
 
         # If the previous attempt was marked failed (or legacy "error"), a
         # resubmission should reset it to pending so the pipeline retries.
-        if ena_file.get("status") in ("failed", "error") or ena_file.get("transfer_status") == int(TransferStatus.FAILED):
+        if ena_file.get("status") in ("failed", "error") or ena_file.get(
+            "transfer_status"
+        ) == int(TransferStatus.FAILED):
             tx["transfer_status"] = 1
             tx["failure_count"] = 0
             tx["failure_reason"] = ""
@@ -211,11 +231,16 @@ def reset_interrupted_transfers():
     This assumes a single worker processes the 'file_transfers' queue. With
     more than one, a worker restarting would reset the others' transfers.
     '''
-    for tx in EnaFileTransfer().get_collection_handle().find(
-        {"status": "processing"}, {"local_path": 1}
+    for tx in (
+        EnaFileTransfer()
+        .get_collection_handle()
+        .find({"status": "processing"}, {"local_path": 1})
     ):
         EnaFileTransfer().set_pending(tx["_id"])
-        Logger().log("resetting interrupted transfer to pending: " + str(tx.get("local_path", "")))
+        Logger().log(
+            "resetting interrupted transfer to pending: "
+            + str(tx.get("local_path", ""))
+        )
 
 
 def insert_message(message, user):
@@ -312,7 +337,9 @@ def process_pending_file_transfers():
                 try:
                     EnaFileTransfer().set_pending(tx["_id"])
                 except Exception as inner:
-                    log.error(f"Failed to reset bad transfer record {tx.get('_id')}: {inner}")
+                    log.error(
+                        f"Failed to reset bad transfer record {tx.get('_id')}: {inner}"
+                    )
                 continue
 
             tx_status = tx["transfer_status"]
@@ -360,9 +387,9 @@ def process_pending_file_transfers():
                 if tx.get("file_type", "") == "image":
                     create_image_thumbnail(
                         file_name=os.path.basename(tx['local_path']),
-                        uploaded_file=tx['local_path'], 
-                        profile_id=tx.get('profile_id'), 
-                        local_path=tx['local_path'] 
+                        uploaded_file=tx['local_path'],
+                        profile_id=tx.get('profile_id'),
+                        local_path=tx['local_path'],
                     )
             elif tx_status == 3:
                 increment_status_counter(tx)
@@ -448,7 +475,9 @@ def mark_failed(tx, reason="", user=None):
     # prevent the DB state change above.
     if user is not None:
         try:
-            file_name = os.path.basename(tx.get("local_path", "")) or tx.get("local_path", "")
+            file_name = os.path.basename(tx.get("local_path", "")) or tx.get(
+                "local_path", ""
+            )
             msg = f"Transfer permanently failed for {file_name}"
             if reason:
                 msg += f": {reason}"
@@ -490,7 +519,9 @@ def reset_status_counter(tx, user=None):
         )
         return
 
-    Logger().log(f"resetting ({failure_count}/{_MAX_CONSECUTIVE_FAILURES}): " + tx["local_path"])
+    Logger().log(
+        f"resetting ({failure_count}/{_MAX_CONSECUTIVE_FAILURES}): " + tx["local_path"]
+    )
     # the file is already downloaded to local, so, just restart the transfer for remote location
     if tx["transfer_status"] > 2:
         # this is a new transfer
@@ -533,14 +564,19 @@ def get_ecs_file(tx):
             progress["bytes"] += chunk
             pct = int(progress["bytes"] * 100 / total)
             now = time.time()
-            if pct != progress["last_pct"] and (now - progress["last_emit"] >= 1.0 or pct in (0, 100)):
+            if pct != progress["last_pct"] and (
+                now - progress["last_emit"] >= 1.0 or pct in (0, 100)
+            ):
                 progress["last_emit"] = now
                 progress["last_pct"] = pct
                 _notify_copo_download_progress(profile_id, tx["local_path"], pct)
 
     try:
         s3_client.get_object(
-            bucket=file["bucket_name"], key=file["file_name"], loc=tmp_path, callback=_cb
+            bucket=file["bucket_name"],
+            key=file["file_name"],
+            loc=tmp_path,
+            callback=_cb,
         )
         os.rename(tmp_path, tx["local_path"])
         if profile_id:
@@ -619,22 +655,22 @@ def get_transfer_status(tx):
         # Covers the new "failed" status and the legacy "error" / transfer_status==10 pair.
         if status in ("failed", "error") or transfer_status == 10:
             return TransferStatus.FAILED
-        #if the file has been uploaded to ENA, the status won't change without regarding to the is_archived flag
+        # if the file has been uploaded to ENA, the status won't change without regarding to the is_archived flag
         if transfer_status == 5 and status == "ena_complete":
             if is_archived:
                 return TransferStatus.ARCHIVE_COMPLETED_VALIDATION_IN_ENA
-            else: 
+            else:
                 return TransferStatus.COMPLETED_VALIDATION_IN_ENA
         elif transfer_status == 5 and status == "complete":
             if is_archived:
                 return TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA
             else:
                 return TransferStatus.TRANSFERRED_TO_ENA
-        
-        #if the file is archived, then return False
+
+        # if the file is archived, then return False
         if is_archived:
             return TransferStatus.ARCHIVE
-        
+
         if transfer_status == 5 and status == "pending":
             return TransferStatus.TRANSFERRING_TO_ENA
         elif transfer_status > 2:
@@ -652,6 +688,7 @@ def get_transfer_status(tx):
             )
     else:
         return False
+
 
 def _resolve_transfer_credentials(tx):
     """Resolve the Webin credentials to upload this transfer record's file under.
@@ -695,10 +732,10 @@ def to_ena(user_details, tx, user=None):
         kwargs["webin_user"] = creds.get("webin_user")
         kwargs["webin_password"] = creds.get("password")
     result = transfer_to_ena(
-            tx["remote_path"],
-            [tx["local_path"]],
-            **kwargs,
-        )
+        tx["remote_path"],
+        [tx["local_path"]],
+        **kwargs,
+    )
     if not result:
         reset_status_counter(tx, user=user)
         return
@@ -743,6 +780,7 @@ def transfer_to_ena_deleted(tx):
         reset_status_counter(tx)
 """
 
+
 def housekeeping_local_uploads():
     """
     Housekeeping local uploads
@@ -751,11 +789,11 @@ def housekeeping_local_uploads():
     time = datetime.now() - timedelta(days=settings.LOCAL_UPLOAD_HOUSEKEEPING_DAYS)
     ena_files = EnaFileTransfer().execute_query(
         {
-            #"$or": [
-                #{"status": "complete", "remote_path": ""},
-                #{"status": "complete", "remote_path": {"$exists": False}},
-                #{"status": "ena_complete", "remote_path": {"$exists": True, "$ne": ""}},  #"ena_complele" is an obsolete status
-            #],
+            # "$or": [
+            # {"status": "complete", "remote_path": ""},
+            # {"status": "complete", "remote_path": {"$exists": False}},
+            # {"status": "ena_complete", "remote_path": {"$exists": True, "$ne": ""}},  #"ena_complele" is an obsolete status
+            # ],
             'status': {"$in": ["complete", "ena_complete"]},
             "last_checked": {"$lt": time},
             "is_archived": {"$ne": True},
@@ -771,7 +809,8 @@ def housekeeping_local_uploads():
                 Logger().error(f"Error deleting file {ena_file['local_path']}: {e}")
         # delete ena_file records
         EnaFileTransfer().get_collection_handle().update_many(
-            {"_id": {"$in": [ena_file["_id"] for ena_file in ena_files]}},{"$set": {"is_archived": True, "last_checked": get_datetime()}}
+            {"_id": {"$in": [ena_file["_id"] for ena_file in ena_files]}},
+            {"$set": {"is_archived": True, "last_checked": get_datetime()}},
         )
 
 

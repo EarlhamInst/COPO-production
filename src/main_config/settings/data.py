@@ -1,31 +1,41 @@
-# settings for services e.g. postgres, mongo, redis, irods...
+# Settings for the project's environment, services (like Postgres,
+# MongoDB, Redis, object stores), repositories
+# (like ENA, Zenodo), manifests and schemas
 
-import os
+# from django.conf import settings
+from . import base
+from pymongo import MongoClient
+from common.utils.helpers import get_env
 import sys
+import os
 from urllib.parse import urlsplit
 
-from pymongo import MongoClient
+# -- Environment --
 
-from common.utils.helpers import get_env
-
-from . import base
-
-# this value tells COPO whether we are in Development or Production environment
+# This value determines whether the project is
+# in development or production environment
+DEV_ENVIRONMENT_TYPES = ('test', 'local', 'demo', 'dev')
 ENVIRONMENT_TYPE = get_env('ENVIRONMENT_TYPE')
-if ENVIRONMENT_TYPE == "":
+if ENVIRONMENT_TYPE == '':
     sys.exit(
-        'ENVIRONMENT_TYPE environment variable not set. Value should be either "prod" or "dev"'
+        (
+            'ENVIRONMENT_TYPE environment variable not set. '
+            "Value should be either 'prod' or one of {}'.format(DEV_ENVIRONMENT_TYPES)"
+        )
     )
 
 # The Playwright test container reaches this service over the Docker Compose
-# network via the "copo-web" alias (hyphen, not the "copo_web" service/container
+# network via the 'copo-web' alias (hyphen, not the 'copo_web' service/container
 # name — Django's Host-header parser rejects underscores outright, per RFC
 # 1034/1035, regardless of ALLOWED_HOSTS). Allowed only outside production,
 # same allowlist create_test_user.py uses for its own guard.
-if ENVIRONMENT_TYPE in ('test', 'local', 'demo', 'dev'):
+if ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES:
     base.ALLOWED_HOSTS.append('copo-web')
 
-# settings for postgres
+
+# -- Services --
+
+# Postgres
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
@@ -37,18 +47,16 @@ DATABASES = {
     }
 }
 
-# settings for mongodb
+# MongoDB
 MONGO_DB = get_env('MONGO_DB')
 MONGO_HOST = get_env('MONGO_HOST')
 MONGO_USER = get_env('MONGO_USER')
 MONGO_USER_PASSWORD = get_env('MONGO_USER_PASSWORD')
 MONGO_PORT = int(get_env('MONGO_PORT'))
 MONGO_MAX_POOL_SIZE = int(get_env('MONGO_MAX_POOL_SIZE'))
-MONGO_DB_TEST = "test_copo_mongo"
+MONGO_DB_TEST = 'test_copo_mongo'
 
-# this is the global DB connection, either use get_collection_ref in dal.mongo_util.py or refer to this setting
-# If unit testing is being done use the Mongo test database instead of the production/actual Mongo database
-
+# Global database connection
 MONGO_CLIENT = MongoClient(
     host=MONGO_HOST,
     username=MONGO_USER,
@@ -58,7 +66,7 @@ MONGO_CLIENT = MongoClient(
 
 # MONGO_CLIENT.authenticate(MONGO_USER, MONGO_USER_PASSWORD, source='admin')
 
-# settings for redis
+# Redis: sessions, Django Channels and cache
 SESSION_ENGINE = 'redis_sessions.session'
 SESSION_REDIS_HOST = get_env('REDIS_HOST')
 SESSION_REDIS_PORT = int(get_env('REDIS_PORT'))
@@ -73,8 +81,6 @@ SESSION_REDIS = {
     'retry_on_timeout': False,
 }
 
-
-# django channels settings
 CHANNEL_LAYERS = {
     'default': {
         'BACKEND': 'channels_redis.core.RedisChannelLayer',
@@ -83,11 +89,11 @@ CHANNEL_LAYERS = {
             # 5 seconds BZPOPMIN block timeout. This causes reads to time out and WebSockets to
             # close with 1011. Disable the read timeout (redis-py 5 default) to avoid this.
             # Connection timeouts remain at 5 seconds.
-            "hosts": [
+            'hosts': [
                 {
-                    "host": SESSION_REDIS_HOST,
-                    "port": SESSION_REDIS_PORT,
-                    "socket_timeout": None,
+                    'host': SESSION_REDIS_HOST,
+                    'port': SESSION_REDIS_PORT,
+                    'socket_timeout': None,
                 }
             ],
             'capacity': 1500,
@@ -103,30 +109,59 @@ CACHES = {
     }
 }
 
-# settings for object stores
+# Object stores
 SAMPLE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'samples.h5')
 DATAFILE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'datafiles.h5')
-SAMPLE_OBJECT_PREFIX = "samples_"
-DATAFILE_OBJECT_PREFIX = "datafiles_"
-DESCRIPTION_GRACE_PERIOD = 10  # no of days after which pending descriptions are deleted
+SAMPLE_OBJECT_PREFIX = 'samples_'
+DATAFILE_OBJECT_PREFIX = 'datafiles_'
+DESCRIPTION_GRACE_PERIOD = (
+    10  # Number of days after which pending descriptions are deleted
+)
 
-# settings for ECS
+# ECS i.e. MinIO
 ECS_ACCESS_KEY_ID = get_env('ECS_ACCESS_KEY_ID')
 ECS_SECRET_KEY = get_env('ECS_SECRET_KEY')
 ECS_ENDPOINT = get_env('ECS_ENDPOINT')
 
-# Settings for Sapio
-SAPIO_API_URL = get_env('SAPIO_API_URL')
-SAPIO_WEB_URL = f'{urlsplit(SAPIO_API_URL) .scheme}://{urlsplit(SAPIO_API_URL) .netloc}'
-SAPIO_PROJECT_DEPARTMENT = 'Technical Genomics'
 
-# Settings for ENA
+# -- Repositories --
+
+# ENA
+
 ENA_URL_HOSTNAME = get_env('ENA_URL_HOSTNAME') or 'www.ebi.ac.uk'
 
-# Settings for Zenodo
-ZENODO_RECORDS_URL = (
-    (get_env('ZENODOURL') or 'https://zenodo.org/api').rstrip('/').removesuffix('/api') + '/records'
-)
+ENA_BROWSER_API_URL = {'xml': f'https://{ENA_URL_HOSTNAME}/ena/browser/api/xml'}
+
+ENA_CHECKLISTS_XML_URL = f'https://{ENA_URL_HOSTNAME}/ena/submit/report/checklists/xml'
+
+ENA_CHECKLIST_URL = [
+    f'{ENA_CHECKLISTS_XML_URL}/ERT000002?type=sequence',
+    f'{ENA_CHECKLISTS_XML_URL}/ERT000020?type=sequence',
+    f'{ENA_CHECKLISTS_XML_URL}/*?type=sample',
+]
+
+BARCODING_CHECKLIST = ['ERT000002', 'ERT000020']
+
+ENA_CHECKLIST_CONFIG = {
+    'ERT000002': {'skip': ['STRAIN', 'LAB_HOST']},
+    'ERT000020': {'skip': ['STRAIN', 'SPECVOUCH', 'VARIETY', 'IDBY']},
+}
+
+
+# Zenodo
+
+ZENODO_RECORDS_URL = (get_env('ZENODOURL') or 'https://zenodo.org/api').rstrip(
+    '/'
+).removesuffix('/api') + '/records'
+
+
+# Sapio (LIMS for EDP profiles)
+
+SAPIO_API_URL = get_env('SAPIO_API_URL')
+SAPIO_WEB_URL = f'{urlsplit(SAPIO_API_URL).scheme}://{urlsplit(SAPIO_API_URL).netloc}'
+SAPIO_PROJECT_DEPARTMENT = 'Technical Genomics'
+
+# Repositories
 
 # Accession links based on a repository like ENA, Zenodo and Sapio
 # Columns that end with 'field_suffix' are rendered in the UI as a link
@@ -153,8 +188,8 @@ REPOSITORY_ACCESSION_LINKS = {
     },
 }
 
-# How repositories are named in column titles e.g. 'status_ckan' is
-# shown as 'Status for CKAN'
+# How repositories are named in column titles in data tables
+# e.g. `status_ena` is shown as 'Status for ENA'
 REPOSITORY_LABELS = {
     'ckan': 'CKAN',
     'ena': 'ENA',
@@ -162,59 +197,80 @@ REPOSITORY_LABELS = {
     'zenodo': 'Zenodo',
 }
 
-# settings for manifest
+
+# -- Manifests and schemas --
+
 MANIFEST_VERSION = {
-    "ASG": "2.5",
-    "DTOL": "2.5",
-    "DTOLENV": "2.4",
-    "DTOL_EI": "2.4",
-    "ERGA": "2.5.1",
-    "DTOL_BARCODE": "",
-    "COPO_SINGLE_CELL": "0.5",
-    "COPO_IMAGE_REMBI": "0.1",
-    "COPO_IMAGE_STX_FISH": "0.1",
-    "COPO_READ": "0.2",
-    "EI_EDP": "0.1",
+    'ASG': '2.5',
+    'DTOL': '2.5',
+    'DTOLENV': '2.4',
+    'DTOL_EI': '2.4',
+    'ERGA': '2.5.1',
+    'DTOL_BARCODE': '',
+    'COPO_SINGLE_CELL': '0.5',
+    'COPO_IMAGE_REMBI': '0.1',
+    'COPO_IMAGE_STX_FISH': '0.1',
+    'COPO_READ': '0.2',
+    'EI_EDP': '0.1',
 }
 
-BARCODING_CHECKLIST = ["ERT000002", "ERT000020"]
+# Schema spreadsheets and sample checklists are stored in this repository
+COPO_SCHEMAS_REPOSITORY_URL = (
+    'https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main'
+)
 
-ENA_CHECKLIST_CONFIG = {
-    "ERT000002": {"skip": ["STRAIN", "LAB_HOST"]},
-    "ERT000020": {"skip": ["STRAIN", "SPECVOUCH", "VARIETY", "IDBY"]},
-}
-
-ENA_BROWSER_API_URL = {'xml': f'https://{ENA_URL_HOSTNAME}/ena/browser/api/xml'}
-
-ENA_CHECKLIST_URL = [
-    f"https://{ENA_URL_HOSTNAME}/ena/submit/report/checklists/xml/ERT000002?type=sequence",
-    f"https://{ENA_URL_HOSTNAME}/ena/submit/report/checklists/xml/ERT000020?type=sequence",
-    f"https://{ENA_URL_HOSTNAME}/ena/submit/report/checklists/xml/*?type=sample",
-]
-
+# To load a local file, use its relative path to the project root directory
+# e.g. 'sample_checklist_dwc.xml'
 COPO_SAMPLE_CHECKLIST_URL = [
-    "https://raw.githubusercontent.com/EarlhamInst/COPO-schemas/refs/heads/main/samples/sample_checklist_dwc.xml",
-    "https://raw.githubusercontent.com/EarlhamInst/COPO-schemas/refs/heads/main/samples/sample_checklist_faang.xml",
-    "https://raw.githubusercontent.com/EarlhamInst/COPO-schemas/refs/heads/main/samples/sample_checklist_faang_mouse_brain.xml"
+    f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_dwc.xml',
+    f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_faang.xml',
+    f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_faang_mouse_brain.xml',
 ]
 
-SINGLE_CELL_SCHEMAS_URL = {
-    # "COPO_SINGLE_CELL": f"singlecell_schema_main_v{MANIFEST_VERSION['COPO_SINGLE_CELL']}.xlsx",
-    # "COPO_IMAGE_REMBI": f"rembi_image_schema_main_v{MANIFEST_VERSION['COPO_IMAGE_REMBI']}.xlsx",
-    # "COPO_IMAGE_STX_FISH": f"stx_fish_image_schema_main_v{MANIFEST_VERSION['COPO_IMAGE_STX_FISH']}.xlsx",
-    # "COPO_READ" : f"reads_schema_main_v{MANIFEST_VERSION['COPO_READ']}.xlsx"
-    "COPO_SINGLE_CELL": f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/single_cell/singlecell_schema_main_v{MANIFEST_VERSION['COPO_SINGLE_CELL']}.xlsx",
-    "COPO_IMAGE_REMBI": f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/images/rembi_image_schema_main_v{MANIFEST_VERSION['COPO_IMAGE_REMBI']}.xlsx",
-    "COPO_IMAGE_STX_FISH": f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/images/stx_fish_image_schema_main_v{MANIFEST_VERSION['COPO_IMAGE_STX_FISH']}.xlsx",
-    "COPO_READ": f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/reads/reads_schema_main_v{MANIFEST_VERSION['COPO_READ']}.xlsx",
-    "EI_EDP": f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/edp/edp_schema_main_v{MANIFEST_VERSION['EI_EDP']}.xlsx",
+
+def _copo_schema(schema_name, path):
+    version = MANIFEST_VERSION[schema_name]
+    return {
+        'url': f'{COPO_SCHEMAS_REPOSITORY_URL}/{path}_v{version}.xlsx',
+        'version': version,
+    }
+
+
+# Schema spreadsheets loaded by `update_all_schemas()` are keyed by schema name.
+# To load a local file instead, set `url` to its path
+# e.g. {'url': f'singlecell_schema_main_v{MANIFEST_VERSION['COPO_SINGLE_CELL']}.xlsx', 'version': ...}
+COPO_SCHEMA_URL = {
+    'COPO_SINGLE_CELL': _copo_schema(
+        'COPO_SINGLE_CELL', 'single_cell/singlecell_schema_main'
+    ),
+    'COPO_IMAGE_REMBI': _copo_schema(
+        'COPO_IMAGE_REMBI', 'images/rembi_image_schema_main'
+    ),
+    'COPO_IMAGE_STX_FISH': _copo_schema(
+        'COPO_IMAGE_STX_FISH', 'images/stx_fish_image_schema_main'
+    ),
+    'COPO_READ': _copo_schema('COPO_READ', 'reads/reads_schema_main'),
+    'EI_EDP': _copo_schema('EI_EDP', 'edp/edp_schema_main'),
 }
 
-SINGLE_CELL_SCHEMAS_TEMPLATE_URL = {
-    "EI_EDP" : f"https://github.com/EarlhamInst/COPO-schemas/raw/refs/heads/main/edp/edp_schema_template_v{MANIFEST_VERSION['EI_EDP']}.xlsx"
+# Templates that a schema's blank manifests are built from, keyed by schema name
+COPO_SCHEMA_TEMPLATE_URL = {
+    'EI_EDP': _copo_schema('EI_EDP', 'edp/edp_schema_template'),
 }
+
+# URL prefix for the pages and endpoints shared by each
+# spreadsheet schema in `COPO_SCHEMA_URL`
+# e.g. '/copo/schemas/view/<profile_id>/<schema_name>/<component>'
+SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
+
+# Older URL prefix is still routed so that existing links
+# and JSON-LD term URIs work
+SCHEMA_SUBMISSION_LEGACY_URL_PREFIX = 'copo/copo_single_cell/'
+
+
+# -- Data files and housekeeping --
 
 IMAGE_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.tiff', '.bmp']
 
-# number of days to keep local uploads before deleting them
+# Number of days to retain local data file uploads before deleting them
 LOCAL_UPLOAD_HOUSEKEEPING_DAYS = 3

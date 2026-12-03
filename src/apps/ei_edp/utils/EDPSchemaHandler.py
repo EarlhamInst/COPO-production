@@ -232,7 +232,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
         # openpyxl can only open a local file so, a template that is read
         # from the COPO-schemas repository is downloaded first
-        template = settings.SINGLE_CELL_SCHEMAS_TEMPLATE_URL[EDP_SCHEMA_NAME]
+        template = settings.COPO_SCHEMA_TEMPLATE_URL[EDP_SCHEMA_NAME]['url']
         if template.startswith(("http://", "https://")):
             response = requests.get(template, timeout=30)
             response.raise_for_status()
@@ -604,7 +604,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
 
 class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
-    def loadManifest(self, m_format):
+    def load_manifest(self, m_format):
         self.data = {}
         if self.profile_id is not None:
             notify_singlecell_status(

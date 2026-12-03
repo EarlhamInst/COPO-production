@@ -31,6 +31,7 @@
   <input type="hidden" id="profile_title" value="{{ profile.title }}" />
   <input type="hidden" id="profile_id" value="{{ profile_id }}" />
   <input type="hidden" id="schema_name" value="{{ schema_name }}" />
+  <input type="hidden" id="schema_url_prefix" value="{{ schema_url_prefix }}" />
 
   <input
     type="hidden"
@@ -87,7 +88,9 @@
                 This page relates to the <strong>{{ ui_component | get_component_title }}</strong> component 
                 (<i id="componentIcon" class="ui icon" aria-hidden="true"></i>) of a profile.
               </p>
-              <div class="welcome-msg page-welcome-message-{{ ui_component }}"></div>
+              {% if component_description %}
+              <div class="welcome-msg page-welcome-message-{{ ui_component }}">{{ component_description|safe }}</div>
+              {% endif %}
             </div>
             <br>
             <div>

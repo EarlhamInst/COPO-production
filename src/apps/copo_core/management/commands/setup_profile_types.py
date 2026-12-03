@@ -1,15 +1,18 @@
 from typing import Any
-from django.db.models import Q
-from django.core.management.base import BaseCommand
 
+from django.core.management.base import BaseCommand
+from django.db.models import Q
+
+from common.dal.copo_base_da import DataSchemas
 from src.apps.copo_core.models import (
-    ProfileType,
+    AssociatedProfileType,
     Component,
+    ProfileType,
     RecordActionButton,
     TitleButton,
-    AssociatedProfileType,
 )
-from common.dal.copo_base_da import DataSchemas
+
+from .profile_components_description import COMPONENTS_DESCRIPTION
 from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
 
 '''
@@ -133,8 +136,28 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(self.style.ERROR(f'Error: {e}'))
 
-    def handle(self, *args, **options):
+    def _set_component_descriptions(self):
+        # Assign or update the description shown on a component's page
+        # by loading it from the `profile_components_description.py`` file
+        count = 0
+        for component_name, description in COMPONENTS_DESCRIPTION.items():
+            updated = Component.objects.filter(name=component_name).update(
+                description=description
+            )
+            if updated:
+                count += 1
+            else:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Component '{component_name}' not found. Skipping description load."
+                    )
+                )
 
+        self.stdout.write(
+            self.style.SUCCESS(f'Added {count} descriptions to components\n\n')
+        )
+
+    def handle(self, *args, **options):
         self.stdout.write("Removing Record Action Button ")
         RecordActionButton().remove_all_record_action_buttons()
         self.stdout.write("Adding Record Action Button ")
@@ -188,7 +211,7 @@ class Command(BaseCommand):
         )
 
         # Samples are registered in batches under EDP profiles. The button's
-        # label changes to 'Add more samples' once a EDP profile has a 
+        # label changes to 'Add more samples' once a EDP profile has a
         # sample batch
         register_samples = RecordActionButton().create_record_action_button(
             name="register_samples",
@@ -265,17 +288,18 @@ class Command(BaseCommand):
             icon_colour="teal",
             tour_id="view_images_record_button",
         )
-        submit_singlecell_single_sapio = RecordActionButton().create_record_action_button(
-            name="submit_singlecell_single_sapio",
-            title="Submit record to Sapio ",
-            label="Submit to Sapio",
-            type="single",
-            error_message="Please select one record to submit",
-            icon_class="fa fa-paper-plane",
-            action="submit_singlecell_sapio",
-            icon_colour="teal",
-            tour_id="submit_record_button_sapio",
-            
+        submit_singlecell_single_sapio = (
+            RecordActionButton().create_record_action_button(
+                name="submit_singlecell_single_sapio",
+                title="Submit record to Sapio ",
+                label="Submit to Sapio",
+                type="single",
+                error_message="Please select one record to submit",
+                icon_class="fa fa-paper-plane",
+                action="submit_singlecell_sapio",
+                icon_colour="teal",
+                tour_id="submit_record_button_sapio",
+            )
         )
         download_permits_multiple = RecordActionButton().create_record_action_button(
             name="download_permits_multiple",
@@ -665,7 +689,7 @@ class Command(BaseCommand):
             subtitle="#component_subtitle",
             schema_name="EI_EDP",
             base_component="singlecell",
-            button_label="LIMS"
+            button_label="LIMS",
         )
 
         assembly = Component().create_component(
@@ -845,10 +869,7 @@ class Command(BaseCommand):
         )
 
         singlecell.recordaction_buttons.set(
-            [
-                delete_singlecell_multi,
-                download_singlecell_manifest_single
-            ]
+            [delete_singlecell_multi, download_singlecell_manifest_single]
         )
         singlecell.title_buttons.set(
             [
@@ -932,9 +953,10 @@ class Command(BaseCommand):
         # profile.recordaction_buttons.set([releasestudy]) # Add 'Release study' button to all profiles
         profile.title_buttons.set([new_component_template, quick_tour_template])
 
-        # Assign tour config to components
+        # Assign tour configs and descriptions to components
         self.stdout.write('\nAdding tour configs to components ')
         self._set_component_tour_config()
+        self._set_component_descriptions()
 
         # Confirm components setup
         self.stdout.write("Components Added")
@@ -996,7 +1018,7 @@ class Command(BaseCommand):
             is_dtol_profile=False,
             is_permission_required=False,
             is_sample_released_on_submission=False,
-            is_deprecated=True
+            is_deprecated=True,
         )
 
         biodata = ProfileType().create_profile_type(
@@ -1015,7 +1037,7 @@ class Command(BaseCommand):
             widget_colour="#FF0000",
             is_dtol_profile=False,
             is_permission_required=True,
-            is_sample_released_on_submission=True, # Samples are automatically released upon submission for EDP profiles
+            is_sample_released_on_submission=True,  # Samples are automatically released upon submission for EDP profiles
             pre_save_action="src.apps.ei_edp.utils.edp_utils.pre_save_edp_profile",
             post_save_action="src.apps.ei_edp.utils.edp_utils.post_save_edp_profile",
             post_delete_action="src.apps.ei_edp.utils.edp_utils.post_delete_edp_profile",

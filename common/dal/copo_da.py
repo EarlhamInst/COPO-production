@@ -1,20 +1,23 @@
-import os
-from datetime import datetime, date, timedelta
-
 import copy
+import os
 import re
+from datetime import date, datetime, timedelta
+from random import choice
+
 import pandas as pd
 import pymongo
 from bson import ObjectId, regex
 from django.conf import settings
 from django.contrib.auth.models import User
+
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
 from common.lookup.lookup import DB_TEMPLATES
 from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES
-from common.utils import helpers
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
-from .copo_base_da import DAComponent, handle_dict
-from random import choice
+from common.utils import helpers
+
+from .collections import handle_dict
+from .copo_base_da import DAComponent
 
 lg = settings.LOGGER
 
@@ -47,8 +50,8 @@ class Audit(DAComponent):
         self.update_log_addtl_fields.sort()
 
     def get_sample_info_based_on_audit(self, sample_id_list, documents):
-        from .sample_da import Sample
         from .profile_da import Profile
+        from .sample_da import Sample
 
         # Get samples by their IDs
         samples = Sample().get_by_field('_id', sample_id_list)
@@ -817,14 +820,13 @@ class EnaFileTransfer(DAComponent):
 
     def get_pending_transfers(self):
         result_list = []
-        result = (
-            self.get_collection_handle()
-            .find({"transfer_status": {"$nin": [2,5]}, "status": "pending"})
+        result = self.get_collection_handle().find(
+            {"transfer_status": {"$nin": [2, 5]}, "status": "pending"}
         )
 
         result_list = list(result)
 
-        # at most download / upload 2 files at the same time and 
+        # at most download / upload 2 files at the same time and
         # select 1 download or 1 upload for every run, trying to slow down the process
         is_found = False
         transfer_status = choice([2, 5])
@@ -900,7 +902,8 @@ class EnaFileTransfer(DAComponent):
 
     def get_transfer_status_by_ecs_path(self, ecs_locations):
         result = self.get_collection_handle().find(
-            {"ecs_location": {"$in": ecs_locations}}, {"ecs_location": 1, "status": 1, "is_archived": 1}
+            {"ecs_location": {"$in": ecs_locations}},
+            {"ecs_location": 1, "status": 1, "is_archived": 1},
         )
         result_map = {x["ecs_location"]: x for x in list(result)}
         return result_map
@@ -918,17 +921,17 @@ class APIValidationReport(DAComponent):
             profile_id, "apiValidationReport", subcomponent=subcomponent
         )
 
-    def setComplete(self, report_id):
+    def set_complete(self, report_id):
         self.get_collection_handle().update_one(
             {"_id": ObjectId(report_id)}, {"$set": {"status": "complete"}}
         )
 
-    def setRunning(self, report_id):
+    def set_running(self, report_id):
         self.get_collection_handle().update_one(
             {"_id": ObjectId(report_id)}, {"$set": {"status": "running"}}
         )
 
-    def setFailed(self, report_id, msg):
+    def set_failed(self, report_id, msg):
         # make tuple list of text replacements for html elements
         replacements = list()
         replacements.append(("<h4>", "\r"))
@@ -1085,7 +1088,7 @@ class CopoGroup(DAComponent):
         # If current logged in  user is in the 'data_manager' group i.e.
         # if current user is a member of the  COPO development team, return all profiles
         # If not, return only the profiles for the current logged in user
-        member_groups = helpers.get_group_membership_asString()
+        member_groups = helpers.get_group_membership_as_string()
         profiles = (
             Profile().get_profiles(filter='all_profiles')
             if 'data_managers' in member_groups
@@ -1175,13 +1178,15 @@ class CopoGroup(DAComponent):
 
     def add_users_to_group(self, group_id, user_ids):
         return self.Group.update_one(
-            {'_id': ObjectId(group_id)}, {'$addToSet': {'member_ids': {"$each": user_ids}}}
+            {'_id': ObjectId(group_id)},
+            {'$addToSet': {'member_ids': {"$each": user_ids}}},
         )
-    
+
     def remove_users_from_group(self, group_id, user_ids):
         return self.Group.update_one(
             {'_id': ObjectId(group_id)}, {'$pull': {'member_ids': {"$in": user_ids}}}
         )
+
 
 class DataFile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
@@ -1423,29 +1428,32 @@ class DataFile(DAComponent):
 
 class DataFileChecksum(DAComponent):
     '''
-    The MD5 file checksum of bytes that are stored in S3 are keyed by a  
-    bucket_name, file_name and etag. The `etag` identifies a datafile upload so, 
+    The MD5 file checksum of bytes that are stored in S3 are keyed by a
+    bucket_name, file_name and etag. The `etag` identifies a datafile upload so,
     re-uploading a data file invalidates the previously stored MD5 checksum.
-    
+
     `bucket_name` and `file_name` are the S3 bucket and key. They are named
     the same as in the DataFileCollection.
-    
-    Unlike `file_hash`, which holds the data file checksum that a user 
-    provides in a manifest, the `etag` is what was actually computed 
+
+    Unlike `file_hash`, which holds the data file checksum that a user
+    provides in a manifest, the `etag` is what was actually computed
     from the object itself.
-    
+
     Status: 'pending' (hash was requested), 'done' or 'failed'.
 
     Each record also holds the `profile_id` that the data file belongs to.
     S3 buckets are named after the profile so, the profile ID is the bucket name.
     '''
-    # A pending file hash older than 24 hours is assumed as lost 
+
+    # A pending file hash older than 24 hours is assumed as lost
     # (e.g. this can happen after a worker restart)
     STALE_PENDING_HOURS = 24
 
     def __init__(self, profile_id=None, subcomponent=None):
         super(DataFileChecksum, self).__init__(
-            profile_id=profile_id, component='datafileChecksum', subcomponent=subcomponent
+            profile_id=profile_id,
+            component='datafileChecksum',
+            subcomponent=subcomponent,
         )
 
     def get_md5_map(self, bucket_name, etags):
@@ -1453,10 +1461,18 @@ class DataFileChecksum(DAComponent):
         if not etags:
             return dict()
         docs = self.get_collection_handle().find(
-            {'bucket_name': bucket_name, 'file_name': {'$in': list(etags.keys())}, 'status': 'done'},
+            {
+                'bucket_name': bucket_name,
+                'file_name': {'$in': list(etags.keys())},
+                'status': 'done',
+            },
             {'file_name': 1, 'etag': 1, 'md5': 1},
         )
-        return {doc['file_name']: doc['md5'] for doc in docs if etags.get(doc['file_name']) == doc['etag']}
+        return {
+            doc['file_name']: doc['md5']
+            for doc in docs
+            if etags.get(doc['file_name']) == doc['etag']
+        }
 
     def claim(self, bucket_name, file_name, etag):
         '''
@@ -1467,15 +1483,28 @@ class DataFileChecksum(DAComponent):
         now = helpers.get_datetime()
         result = self.get_collection_handle().update_one(
             {'bucket_name': bucket_name, 'file_name': file_name, 'etag': etag},
-            {'$setOnInsert': {'profile_id': bucket_name, 'status': 'pending', 'date_modified': now}},
+            {
+                '$setOnInsert': {
+                    'profile_id': bucket_name,
+                    'status': 'pending',
+                    'date_modified': now,
+                }
+            },
             upsert=True,
         )
         if result.upserted_id:
             return True
         stale = now - timedelta(hours=self.STALE_PENDING_HOURS)
         result = self.get_collection_handle().update_one(
-            {'bucket_name': bucket_name, 'file_name': file_name, 'etag': etag,
-             '$or': [{'status': 'failed'}, {'status': 'pending', 'date_modified': {'$lt': stale}}]},
+            {
+                'bucket_name': bucket_name,
+                'file_name': file_name,
+                'etag': etag,
+                '$or': [
+                    {'status': 'failed'},
+                    {'status': 'pending', 'date_modified': {'$lt': stale}},
+                ],
+            },
             {'$set': {'status': 'pending', 'date_modified': now}},
         )
         return result.modified_count > 0
@@ -1483,8 +1512,14 @@ class DataFileChecksum(DAComponent):
     def set_md5(self, bucket_name, file_name, etag, md5):
         self.get_collection_handle().update_one(
             {'bucket_name': bucket_name, 'file_name': file_name, 'etag': etag},
-            {'$set': {'profile_id': bucket_name, 'md5': md5, 'status': 'done',
-                      'date_modified': helpers.get_datetime()}},
+            {
+                '$set': {
+                    'profile_id': bucket_name,
+                    'md5': md5,
+                    'status': 'done',
+                    'date_modified': helpers.get_datetime(),
+                }
+            },
             upsert=True,
         )
         # Drop hashes of earlier data file uploads that have the same file name
@@ -1531,10 +1566,18 @@ class EnaChecklist(DAComponent):
                 df["read_field"] = df["read_field"].astype(object).fillna(False)
 
             if for_dtol:
-                df["for_dtol"] = df["for_dtol"].astype(object).fillna(True) if "for_dtol" in df.columns else True
+                df["for_dtol"] = (
+                    df["for_dtol"].astype(object).fillna(True)
+                    if "for_dtol" in df.columns
+                    else True
+                )
                 df = df.loc[df["for_dtol"] == True]
             else:
-                df["for_dtol"] = df["for_dtol"].astype(object).fillna(False) if "for_dtol" in df.columns else False
+                df["for_dtol"] = (
+                    df["for_dtol"].astype(object).fillna(False)
+                    if "for_dtol" in df.columns
+                    else False
+                )
                 df = df.loc[df["for_dtol"] == False]
 
             if with_sample and with_read:
@@ -1584,7 +1627,7 @@ class EnaReadPlatformCollection(DAComponent):
             component='ena_read_platform',
             subcomponent=subcomponent,
         )
- 
+
     def get_platforms(self):
         return cursor_to_list(
             self.get_collection_handle().find(
@@ -1600,11 +1643,9 @@ class EnaReadPlatformCollection(DAComponent):
             platform = x['platform']
 
             for instrument in x.get('instruments', []):
-                dropdown.append({
-                    'value': instrument,
-                    'label': instrument,
-                    'platform': platform
-                })
+                dropdown.append(
+                    {'value': instrument, 'label': instrument, 'platform': platform}
+                )
         return dropdown
 
 
