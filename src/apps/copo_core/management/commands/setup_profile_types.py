@@ -41,7 +41,7 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   8 | profile              | Work Profiles        |              |               |                    | copo_profiles_table |                                                    | #component_subtitle
   9 | read                 | Reads                | dna          | orange        | fa fa-dna          | read_table          | copo_read_submission:copo_reads                    | #component_subtitle
  10 | sample               | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_samples                           | 
- 11 | seqannotation        | Sequence Annotations | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
+ 11 | seqannotation        | Annotations          | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
  12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_singlecell        | #component_subtitle
  13 | taggedseq            | Barcoding Manifests  | barcode      | red           | fa fa-barcode      | tagged_seq_table    | copo_barcoding_submission:copo_taggedseq           | #component_subtitle
 """
@@ -49,29 +49,29 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
 """
 ** RecordActionButton ***
 
- id |              name                       |                   title                    |          label           |  type  |                                     error_message                                     |      icon_class       |          action          | icon_colour 
-----+-----------------------------------------+--------------------------------------------+--------------------------+--------+---------------------------------------------------------------------------------------+-----------------------+--------------------------+-------------
-  1 | add_local_all                           | Add file by browsing local file system     | Add                      |        | Add file by browsing local file system                                                | fa fa-desktop         | add_files_locally        | blue
-  2 | add_record_all                          | Add record                                 | Add                      |        |                                                                                       | fa fa-plus            | add                      | blue
-  3 | add_terminal_all                        | Add file by terminal                       | Add                      |        |                                                                                       | fa fa-terminal        | add_files_by_terminal    | blue
-  4 | delete_images_multi                     | Delete records                             | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_images            | red
-  5 | delete_read_multi                       | Delete records                             | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_read              | red
-  6 | delete_record_multi                     | Delete records                             | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | validate_and_delete      | red
-  7 | delete_singlecell_multi                 | Delete records                             | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_singlecell        | red
-  8 | download_general_sample_manifest_single | Download Sample Manifest                   | Download sample manifest | single | Please select one of samples in the manifest to download                              | fa fa-download        | download-sample-manifest | blue
-  9 | download_permits_multiple               | Download Permits                           | Download permits         | multi  | Please select one or more sample records from the table shown to download permits for | fa fa-download        | download-permits         | orange
- 10 | download_sample_manifest_single         | Download Sample Manifest                   | Download sample manifest | single | Please select one of samples in the manifest to download                              | fa fa-download        | download-sample-manifest | blue
- 11 | edit_record_single                      | Edit record                                | Edit                     | single | Please select a record to edit                                                        | fa fa-pencil-square-o | edit                     | green
- 12 | publish_singlecell_single_ena           | Publish record to ENA                      | Publish to ENA           | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_ena   | teal
- 13 | publish_singlecell_single_zenodo        | Publish record to ZENODO                   | Publish to ZENODO        | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_zenodo| blue
- 14 | releasestudy                            | Release Study                              | Release Study            | single |                                                                                       | fa fa-globe           | release_study            | blue
- 15 | submit_annotation_multi                 | Submit Annotation                          | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_annotation        | teal
- 16 | submit_assembly_multi                   | Submit Assembly                            | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_assembly          | teal
- 17 | submit_read_multi                       | Submit Read                                | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_read              | teal
- 18 | submit_singlecell_single_ena            | Submit record to ENA                       | Submit to ENA            | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_ena    | teal
- 19 | submit_singlecell_single_zenodo         | Submit record to ZENODO                    | Submit to ZENODO         | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_zenodo | blue
- 20 | submit_tagged_seq_multi                 | Submit Tagged Sequence                     | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_tagged_seq        | teal
- 21 | view_images_multiple                    | View Images                                | View images              | multi  | Please select one or more sample records from the table shown to view images for      | fa fa-eye             | view-images              | teal  
+ id |              name                       |                   title                                         |          label           |  type  |                                     error_message                                     |      icon_class       |          action          | icon_colour 
+----+-----------------------------------------+-----------------------------------------------------------------+--------------------------+--------+---------------------------------------------------------------------------------------+-----------------------+--------------------------+-------------
+  1 | add_local_all                           | Add file by browsing local file system                          | Add                      |        | Add file by browsing local file system                                                | fa fa-desktop         | add_files_locally        | blue
+  2 | add_record_all                          | Add record                                                      | Add                      |        |                                                                                       | fa fa-plus            | add                      | blue
+  3 | add_terminal_all                        | Add file by terminal                                            | Add                      |        |                                                                                       | fa fa-terminal        | add_files_by_terminal    | blue
+  4 | delete_images_multi                     | Delete records                                                  | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_images            | red
+  5 | delete_read_multi                       | Delete records                                                  | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_read              | red
+  6 | delete_record_multi                     | Delete records                                                  | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | validate_and_delete      | red
+  7 | delete_singlecell_multi                 | Delete records                                                  | Delete                   | multi  | Please select one or more records to delete                                           | fa fa-trash-can       | delete_singlecell        | red
+  8 | download_general_sample_manifest_single | Download Sample Manifest                                        | Download sample manifest | single | Please select one of samples in the manifest to download                              | fa fa-download        | download-sample-manifest | blue
+  9 | download_permits_multiple               | Download Permits                                                | Download permits         | multi  | Please select one or more sample records from the table shown to download permits for | fa fa-download        | download-permits         | orange
+ 10 | download_sample_manifest_single         | Download Sample Manifest                                        | Download sample manifest | single | Please select one of samples in the manifest to download                              | fa fa-download        | download-sample-manifest | blue
+ 11 | edit_record_single                      | Edit record                                                     | Edit                     | single | Please select a record to edit                                                        | fa fa-pencil-square-o | edit                     | green
+ 12 | publish_singlecell_single_ena           | Publish record to ENA                                           | Publish to ENA           | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_ena   | teal
+ 13 | publish_singlecell_single_zenodo        | Publish record to Zenodo                                        | Publish to Zenodo        | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_zenodo| blue
+ 14 | releasestudy                            | Release Study                                                   | Release Study            | single |                                                                                       | fa fa-globe           | release_study            | blue
+ 15 | submit_annotation_multi                 | Submit Annotation                                               | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_annotation        | teal
+ 16 | submit_assembly_multi                   | Submit Assembly                                                 | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_assembly          | teal
+ 17 | submit_read_multi                       | Submit Read                                                     | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_read              | teal
+ 18 | submit_singlecell_single_ena            | Submit a record along with its associated data files to ENA     | Submit to ENA            | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_ena    | teal
+ 19 | submit_singlecell_single_zenodo         | Submit a record along with its associated data files to Zenodo  | Submit to Zenodo         | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_zenodo | blue
+ 20 | submit_tagged_seq_multi                 | Submit Tagged Sequence                                          | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_tagged_seq        | teal
+ 21 | view_images_multiple                    | View Images                                                     | View images              | multi  | Please select one or more sample records from the table shown to view images for      | fa fa-eye             | view-images              | teal  
 """
 
 """
@@ -231,8 +231,8 @@ class Command(BaseCommand):
         publish_singlecell_single_zenodo = (
             RecordActionButton().create_record_action_button(
                 name="publish_singlecell_single_zenodo",
-                title="Publish record to ZENODO",
-                label="Publish to ZENODO",
+                title="Publish record to Zenodo",
+                label="Publish to Zenodo",
                 type="single",
                 error_message="Please select one record to publish",
                 icon_class="fa fa-globe",
@@ -447,7 +447,7 @@ class Command(BaseCommand):
 
         submit_singlecell_single_ena = RecordActionButton().create_record_action_button(
             name="submit_singlecell_single_ena",
-            title="Submit record to ENA",
+            title="Submit a record along with its associated data files to ENA",
             label="Submit to ENA",
             type="single",
             error_message="Please select one record to submit",
@@ -460,8 +460,8 @@ class Command(BaseCommand):
         submit_singlecell_single_zenodo = (
             RecordActionButton().create_record_action_button(
                 name="submit_singlecell_single_zenodo",
-                title="Submit record to ZENODO",
-                label="Submit to ZENODO",
+                title="Submit a record along with its associated data files to Zenodo",
+                label="Submit to Zenodo",
                 type="single",
                 error_message="Please select one record to submit",
                 icon_class="fa fa-paper-plane",
@@ -633,6 +633,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_READ",
+            upload_folder="read",
             base_component="singlecell",
             button_label="Reads",
         )
@@ -648,6 +649,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_SINGLE_CELL",
+            upload_folder="singlecell",
             button_label="Single-cell",
         )
 
@@ -681,7 +683,7 @@ class Command(BaseCommand):
 
         seqannotation = Component().create_component(
             name="seqannotation",
-            title="Sequence annotations",
+            title="Annotations",
             widget_icon="tag",
             widget_colour="yellow",
             widget_icon_class="fa fa-file-lines",
@@ -716,6 +718,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_REMBI",
+            upload_folder="images",
             base_component="singlecell",
             button_label="Images",
         )
@@ -731,6 +734,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_STX_FISH",
+            upload_folder="images",
             base_component="singlecell",
             button_label="Spatial (image)",
         )

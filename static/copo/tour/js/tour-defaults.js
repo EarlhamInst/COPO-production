@@ -234,21 +234,25 @@ export const globalTourMessages = {
     confirmations of various interactions performed on the page.`,
   },
   submit_record_button: {
-    title: 'Submit data',
+    title: 'Submit data to ENA',
     content: `Click this button to submit data to European Nucleotide Archive (ENA), 
     a public repository.<br><br>
     Select <strong>at least one record</strong> in the table first. The submission will include 
     all selected records.<br><br>
     <p class="shepherd-note"> A public repository is a database that stores and shares 
     research data with the global scientific community.</p>`,
+    repository: 'ena', // Lists submitted data files by repository, where available
+    placement: 'right',
   },
   submit_record_button_zenodo: {
-    title: 'Submit data',
+    title: 'Submit data to Zenodo',
     content: `Click this button to submit data to Zenodo, a public repository.<br><br>
     Select <strong>at least one record</strong> in the table first. The submission will include 
     all selected records.<br><br>
     <p class="shepherd-note"> A public repository is a database that stores and shares 
     research data with the global scientific community.</p>`,
+    repository: 'zenodo', // Lists submitted data files by repository, where available
+    placement: 'right',
   },
   theme_toggle_icon: {
     title: 'Toggle dark theme mode',

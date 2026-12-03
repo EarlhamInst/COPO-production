@@ -210,9 +210,7 @@ class Email:
                 profile.get("title", " "), profile.get("description", " "), sample_str
             )
             sub = (
-                settings.ENVIRONMENT_TYPE
-                + " "
-                + profile.get("type", " ").upper()
+                profile.get("type", " ").upper()
                 + " Manifest - "
                 + profile.get("title", " ")
             )
@@ -242,16 +240,13 @@ class Email:
             sub = ""
             if len(users) > 0:
                 email_addresses.update([u.email for u in users])
-                demo_notification = ""
-                if "demo" in data:
-                    demo_notification = "DEMO SERVER NOTIFICATION: "
                 msg = self.messages["associated_project_samples"].format(
                     kwargs["title"],
-                    demo_notification + kwargs["description"],
+                    kwargs["description"],
                     data,
                     data,
                 )
-                sub = demo_notification + " Manifest - " + kwargs["title"]
+                sub = "Manifest - " + kwargs["title"]
                 CopoEmail().send(
                     to=list(email_addresses), sub=sub, content=msg, html=True
                 )
@@ -287,12 +282,6 @@ class Email:
 
                 # If there are users to notify
                 if email_addresses:
-                    demo_notification = ''
-
-                    # Add demo notification prefix if in demo environment
-                    if settings.ENVIRONMENT_TYPE == 'demo':
-                        demo_notification = 'DEMO SERVER NOTIFICATION: '
-
                     if records:
                         # Group profiles by type
                         profiles_by_type = defaultdict(list)
@@ -323,7 +312,7 @@ class Email:
                         )
 
                         # Subject line for the email
-                        sub = f'{demo_notification}Reminder: Manifest Samples with {associated_type} Association Pending Review'
+                        sub = f'Reminder: Manifest Samples with {associated_type} Association Pending Review'
 
                         # Remove redundancy if profile type matches associated type
                         if associated_type in profile_types:

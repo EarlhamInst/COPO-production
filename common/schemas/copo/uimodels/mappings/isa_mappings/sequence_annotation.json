@@ -100,7 +100,7 @@
       "control": "text"
     },
     {
-      "help_tip": "The identifier of the genome assembly (e.g. GCA_xxxxxxxxx.1) or the INSDC sequence accession of the targeted sequence.",
+      "help_tip": "The identifier of the genome assembly (e.g. GCA_xxxxxxxxx.1).",
       "unique": false,
       "default_value": "",
       "show_as_attribute": true,

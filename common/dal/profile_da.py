@@ -17,6 +17,21 @@ from src.apps.copo_core.models import ProfileType
 
 logger = Logger()
 
+# These are MongoDB database collections whose records
+# for a profile do not prevent it from being deleted
+COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
+    'apiValidationReport',
+    'audit',
+    'enaChecklist',
+    'ena_read_platform',
+    'person',
+    'profile',
+    'repository',
+    'singlecellSchemas',
+    'stats',
+    'submissionQueue',
+    'validationQueue',
+}
 
 class ProfileInfo:
     def __init__(self, profile_id=None):
@@ -385,14 +400,38 @@ class Profile(DAComponent):
         )
         return cursor_to_list(p)
 
+    def get_collections_blocking_profile_deletion(self, profile_id):
+        # Return the names of the MongoDB database collections
+        # that still have records for a profile
+        condition = {'profile_id': profile_id}
+        return [
+            name for name, collection in handle_dict.items()
+            if name not in COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION
+            and collection.count_documents(condition, limit=1) > 0
+        ]
+
     def validate_and_delete(self, profile_id):
-        # check if any submission object reference this profile, if so do not delete
-        condition = {"profile_id": profile_id}
-        for da in ["submission", "sample", "datafile", "singlecell"]:
-            if handle_dict[da].count_documents(condition) > 0:
-                return {'status': 'error', 'message': 'Profile could not be removed.'}
+        '''Check if any object reference a profile.
+           Profiles can only be deleted if no other database collection, excluding
+           what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
+           has records that are associated with it.
+
+           Returns feedback for the page: an 'error' status when the profile
+           cannot be deleted, a 'warning' status when it was deleted but its
+           profile type's post-delete action (e.g. removing an EDP profile's
+           Sapio project) did not complete, otherwise a 'success' status.
+        '''
+        if self.get_collections_blocking_profile_deletion(profile_id):
+            return {'status': 'error', 'message': 'Profile could not be removed.'}
+
         rec = self.get_record(profile_id)
-        self.get_collection_handle().delete_one({"_id": ObjectId(profile_id)})
+
+        # Delete the profile
+        self.get_collection_handle().delete_one({'_id': ObjectId(profile_id)})
+
+        # Delete 'person' records associated with the profile since a `person`
+        # record is created based on a profile ID each time a profile is created
+        handle_dict['person'].delete_many({'profile_id': profile_id})
 
         feedback = {'status': 'success', 'message': 'Profile deleted!'}
         profile_type_def = ProfileType.objects.filter(type=rec["type"]).first()

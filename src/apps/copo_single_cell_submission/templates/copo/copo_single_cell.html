@@ -101,6 +101,9 @@
                 <li>
                     <i class="material-symbols-outlined inline-nav-icon blue">folder_open</i>
                     <span class="content">— for <strong>data files</strong></span>
+                    <!-- Filled with the data files that each repository is supposed to 
+                     receive where applicable -->
+                    <ul data-repository-files-list hidden></ul>
                 </li>
                 {% endif %}
                 <li>
@@ -165,7 +168,11 @@ data-backdrop="static" data-keyboard="false">
                 <p>Before uploading the <span id="span_checklist" class="text-bold"></span> manifest, please upload the following prerequisite data:</p>
                 <ul>
                   {% if ui_component != 'lims_integration' %}
-                  <li><strong>Data files</strong></li>
+                  <li><strong>Data files</strong>
+                    <!-- Filled with the data files that each repository is supposed to 
+                     receive where applicable -->
+                    <ul data-repository-files-list hidden></ul>
+                  </li>
                   {% endif %}
                   <li><strong>Samples</strong></li>
                 </ul>

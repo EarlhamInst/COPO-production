@@ -22,7 +22,7 @@ def run_django_shell(code, env=None):
 
 def delete_profile_by_title(title):
     # Profile.validate_and_delete() is a hard delete that deliberately
-    # *refuses* to delete (returns False, no exception) if any sample,
+    # *refuses* to delete (returns an 'error' status, no exception) if any sample,
     # submission, or datafile document still references the profile --
     # exactly the state every submission test leaves behind (a saved
     # sample, and for the full journeys a real ENA submission too). That's
@@ -48,10 +48,32 @@ def delete_profile_by_title(title):
         'from common.dal.copo_base_da import handle_dict\n'
         f"profile_ids = [str(r['_id']) for r in Profile().get_all_records() if r.get('title') == {title!r}]\n"
         'for pid in profile_ids:\n'
-        "    for collection in ('sample', 'submission', 'datafile', 'singlecell', 'enaFileTransfer'):\n"
+        '    for collection in Profile().get_collections_blocking_profile_deletion(pid):\n'
         "        handle_dict[collection].delete_many({'profile_id': pid})\n"
         '    Profile().validate_and_delete(pid)\n'
     )
+
+
+def add_record_to_profile(title, collection):
+    # Add data to a component on a profile so that it 
+    # has a record in its collection.
+    # Test that deleting the profile is blocked due 
+    # to the presence of the record.
+    run_django_shell(
+        'from common.dal.profile_da import Profile\n'
+        'from common.dal.copo_base_da import handle_dict\n'
+        f"[pid] = [str(r['_id']) for r in Profile().get_all_records() if r.get('title') == {title!r}]\n"
+        f"handle_dict[{collection!r}].insert_one({{'profile_id': pid, 'file_name': 'playwright_placeholder'}})\n"
+    )
+
+
+def attempt_profile_deletion(page, title):
+    # Open the warning dialog for confirming profile deletion.
+    # Then, click the confirm button.
+    profile_card = page.locator('.panel-heading', has_text=title)
+    profile_card.locator('.profile-ellipsis').click()
+    page.click('#deleteProfileBtn')
+    page.click('button.dialog_confirm')
 
 
 def poll_sample_accession(profile_id, timeout=1200, interval=10):

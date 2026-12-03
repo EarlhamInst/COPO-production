@@ -8,7 +8,7 @@ from common.utils.helpers import get_not_deleted_flag
 import requests
 from common.dal.submission_da import Submission
 from common.dal.mongo_util import cursor_to_list
-from common.schemas.utils.data_utils import render_html_list
+from common.schemas.utils.data_utils import render_html_list, render_repository_files_note
 from django.conf import settings
 from bson import regex
 import os
@@ -160,18 +160,25 @@ def generate_singlecell_record(profile_id, checklist_id=str(), study_id=str(), s
     # Re-query with schema_name to get all studies under this schema (may span multiple study_ids)
     if schema_name:
         studies = Singlecell(profile_id=profile_id).get_all_records_columns(filter_by={"schema_name": schema_name, "checklist_id": checklist_id}, projection={"study_id": 1, "components.study":1})
+    
+    # Load the full schema definition for all components under this checklist
+    schemas = (
+        SinglecellSchemas().get_schema(schema_name=schema_name, schemas=dict(), target_id=checklist_id)
+        if schema_name and checklist_id else {}
+    )
+
+    # Determine the data files that repositories should receive
+    repository_data_files = SinglecellSchemas.get_file_labels_by_repository(schemas)
 
     if not studies:
-        return dict(dataSet=data_set, columns=columns, submission_repository=submission_repository, components=list(columns.keys()))
+        return dict(dataSet=data_set, columns=columns, submission_repository=submission_repository,
+                    repository_files=repository_data_files, components=list(columns.keys()))
 
     # Default to the first study if no specific study_id was requested
     if not study_id:
         study_id = studies[0]["study_id"]
 
     if checklist_id:
-        # Load the full schema definition for all components under this checklist
-        schemas = SinglecellSchemas().get_schema(schema_name=schema_name, schemas=dict(), target_id=checklist_id)
-
         repositories = set()
         # Get the mapping of which repositories each component submits to (e.g. ena, zenodo)
         submission_repository_df = SinglecellSchemas().get_submission_repository(schema_name=schema_name)
@@ -330,6 +337,7 @@ def generate_singlecell_record(profile_id, checklist_id=str(), study_id=str(), s
     return_dict = dict(dataSet=data_set,
                        columns=columns,
                        submission_repository=submission_repository,
+                       repository_files=repository_data_files,
                        components=list(columns.keys()),
                        study_id = study_id,
                        #bucket_size_in_GB=round(bucket_size/1024/1024/1024,2),  
@@ -701,9 +709,10 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
     if not singlecell:
         return dict(status='error', message="Study not found.")
     if schema_name and schema_name != singlecell.get("schema_name",""):
-        return dict(status='error', message=f"schema {schema_name} does not match with the study .")
+        return dict(status='error', message=f"schema {schema_name} does not match with the study.")
 
     studies = singlecell.get("components",{}).get("study",[])
+    repository_label = settings.REPOSITORY_LABELS.get(repository, repository.upper())
 
     # Get the repository configuration for each component to determine valid submission targets
     submission_repository_df = SinglecellSchemas().get_submission_repository(
@@ -717,7 +726,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
     final_status = studies[0].get(status_column, "pending")
     for component, repositories in submission_repository_component_map.items():
         if component == "study" and repository not in repositories:
-            return dict(status='error', message=f"Repository {repository} is not supported for study submission!")
+            return dict(status='error', message=f"Studies cannot be submitted to {repository_label}.")
 
         component_data_df = pd.DataFrame.from_records(singlecell.get("components", {}).get(component, []))
         if status_column in component_data_df.columns:
@@ -741,10 +750,10 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
     match final_status:
         case "accepted" | "published":
             return dict(
-                status='error', message="There is no pending change for submission!"
+                status='error', message=f"There are no pending changes to submit to {repository_label}."
             )
         case "processing":
-            return dict(status='error', message="Submission is in progress, please wait until it is completed!")
+            return dict(status='error', message=f"Submission to {repository_label} is in progress. Please wait until it is completed.")
 
     # Find or create the Submission document for this profile/repository
     submissions = Submission().execute_query({"profile_id": profile_id, "repository": repository, "deleted": get_not_deleted_flag()})
@@ -799,7 +808,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             return dict(
                 status='error',
                 message=(
-                    "Cannot submit the following data files because they are missing from storage: <br>"
+                    f"Cannot submit the following data files to {repository_label} because they are missing from storage: "
                     + f'{render_html_list(missing_files_html)}'
                     + "Upload them via <strong>Data files</strong> button on the "
                     + "<strong>Work profiles</strong> page and try again."
@@ -833,7 +842,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             return dict(
                 status='error',
                 message=(
-                    'Data file checksums are still being calculated for: <br>'
+                    'Data file checksums are still being calculated for: '
                     f'{render_html_list(pending_html)}'
                     'Please try again in a few minutes.'
                 ),
@@ -846,7 +855,7 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             if not result:
                 errors.append(message)
         if errors:
-            return dict(status='error', message="Failed to create transfer record for files: " + ", ".join(errors))
+            return dict(status='error', message=f"Failed to create transfer records because of the following errors: {render_html_list(errors)}")
 
     # Set submission status to "downloading" — this is the trigger for the Celery beat task
     # (update_submission_pending) to pick up and process this submission
@@ -876,7 +885,16 @@ def submit_singlecell(profile_id, study_id, schema_name="", repository="ena", cr
             process_zenodo_submission.delay()
 
         submission_id = str(submissions[0]["_id"])
-        return dict(status='success', message=f"Submission has been scheduled. Submission ID: {submission_id}", submission_id=submission_id)
+        repository_data_files = SinglecellSchemas.get_file_labels_by_repository(schemas)
+        
+        return dict(
+            status='success',
+            message=(
+                f'Submission to {repository_label} has been scheduled. Submission ID: {submission_id}<br><br>'
+                + render_repository_files_note(repository_data_files, repository)
+            ),
+            submission_id=submission_id,
+        )
 
 
 def get_accession(profile_id, study_id, schema_name="", repository="", is_published=False):
