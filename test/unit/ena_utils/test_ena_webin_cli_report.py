@@ -37,6 +37,8 @@ def test_no_reports_gives_an_empty_string(tmp_path):
 
 
 def test_reports_without_errors_or_warnings_give_an_empty_string(tmp_path):
-    (tmp_path / 'manifest.txt.report').write_text('INFO: The submission has been validated successfully.\n')
+    (tmp_path / 'manifest.txt.report').write_text(
+        'INFO: The submission has been validated successfully.\n'
+    )
 
     assert get_webin_cli_report(tmp_path) == ''

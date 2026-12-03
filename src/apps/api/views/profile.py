@@ -1,10 +1,18 @@
 import bson.json_util as jsonb
+from bson.errors import InvalidId
+from bson.json_util import dumps
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
+from jsonpickle import encode
+from rest_framework import status as rest_status
 from rest_framework.decorators import api_view
+
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
+from src.apps.copo_core.broker_da import BrokerDA
+from src.apps.copo_core.views import web_page_access_checker
+
 from ..utils import (
     generate_csv_response,
     generate_wrapper_response,
@@ -14,44 +22,52 @@ from ..utils import (
     validate_return_type,
 )
 from .sample import format_date
-from jsonpickle import encode
-from src.apps.copo_core.broker_da import BrokerDA
-from bson.json_util import dumps
-from common.dal.profile_da import Profile
-from bson.errors import InvalidId
-from src.apps.copo_core.views import web_page_access_checker
-from rest_framework import status as rest_status
-from rest_framework.decorators import api_view
+
 
 @api_view(['GET', 'POST'])
 def api_profiles(request):
     if request.method == 'POST':
         request_data = request.data
-        auto_fields = { f"copo.profile.{k}" : v for k, v in request_data.items()}
+        auto_fields = {f"copo.profile.{k}": v for k, v in request_data.items()}
 
-        broker_da = BrokerDA(component="profile", da_object=Profile(), task="save", auto_fields=auto_fields)
+        broker_da = BrokerDA(
+            component="profile",
+            da_object=Profile(),
+            task="save",
+            auto_fields=auto_fields,
+        )
 
         context = broker_da.do_save_edit()
         out = encode(context, unpicklable=False)
         status = context.get("action_feedback", dict()).get("status", "success")
-        if status == "success" or status=="warning":
+        if status == "success" or status == "warning":
             profiles = Profile().get_all_records_columns(
-                filter_by={'title': request_data['title'], 'user_id': request.user.id}, projection={'_id':1}
+                filter_by={'title': request_data['title'], 'user_id': request.user.id},
+                projection={'_id': 1},
             )
             if profiles:
-                return JsonResponse(status=201, data={"id": str(profiles[0].get("_id"))}, safe=False)
- 
-        return JsonResponse(status=400, data={"id": str(profiles[0].get("_id"))}, safe=False)
+                return JsonResponse(
+                    status=201, data={"id": str(profiles[0].get("_id"))}, safe=False
+                )
+
+        return JsonResponse(
+            status=400, data={"id": str(profiles[0].get("_id"))}, safe=False
+        )
 
     if request.method == 'GET':
         uid = request.user.id
         existing_profiles = Profile().get_all_profiles(user=uid)
-        
-        #existing_profiles = Profile().get_collection_handle().find({'user_id': uid})
+
+        # existing_profiles = Profile().get_collection_handle().find({'user_id': uid})
         out = list()
         for el in existing_profiles:
             out.append(
-                {'title': el['title'], "description":el['description'],'type': el['type'],  'id': str(el['_id'])}
+                {
+                    'title': el['title'],
+                    "description": el['description'],
+                    'type': el['type'],
+                    'id': str(el['_id']),
+                }
             )
         return JsonResponse(status=200, data=out, safe=False)
 
@@ -62,23 +78,34 @@ def api_profiles(request):
 def api_profile(request, profile_id):
     if request.method == 'PUT':
         request_data = request.data
-        auto_fields = { f"copo.profile.{k}" : v for k, v in request_data.items() if k not in ['id', 'profile_id']}
+        auto_fields = {
+            f"copo.profile.{k}": v
+            for k, v in request_data.items()
+            if k not in ['id', 'profile_id']
+        }
 
-        broker_da = BrokerDA(component="profile", da_object=Profile(), task="edit", auto_fields=auto_fields, target_id=profile_id)  
+        broker_da = BrokerDA(
+            component="profile",
+            da_object=Profile(),
+            task="edit",
+            auto_fields=auto_fields,
+            target_id=profile_id,
+        )
 
         context = broker_da.do_save_edit()
         out = encode(context, unpicklable=False)
         status = context.get("action_feedback", dict()).get("status", "success")
-        if status == "success" or status=="warning":
+        if status == "success" or status == "warning":
             profiles = Profile().get_all_records_columns(
-                filter_by={'title': request_data['title'], 'user_id': request.user.id}, projection={'title':1, 'description':1, 'type':1, '_id':0}
+                filter_by={'title': request_data['title'], 'user_id': request.user.id},
+                projection={'title': 1, 'description': 1, 'type': 1, '_id': 0},
             )
-            if profiles: 
+            if profiles:
                 profile = profiles[0]
                 profile["id"] = profile_id
                 return JsonResponse(status=200, data=profiles[0], safe=False)
 
-        return JsonResponse(status=400, content=out,safe=False )
+        return JsonResponse(status=400, content=out, safe=False)
 
     elif request.method == 'GET':
         """
@@ -91,9 +118,14 @@ def api_profile(request, profile_id):
             return JsonResponse(
                 status=rest_status.HTTP_404_NOT_FOUND,
                 data={'error': 'Profile not found'},
-                safe=False 
+                safe=False,
             )
-        out =  {'title': profile['title'], "description":profile['description'],'type': profile['type'],  'id': str(profile['_id'])}
+        out = {
+            'title': profile['title'],
+            "description": profile['description'],
+            'type': profile['type'],
+            'id': str(profile['_id']),
+        }
         return JsonResponse(status=200, data=out, safe=False)
 
 

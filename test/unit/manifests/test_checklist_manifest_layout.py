@@ -1,7 +1,7 @@
 '''Unit tests for the layout of manifests written from ENA/COPO checklists.
 
 Sample, read and barcoding (ERT) manifests are written by `write_manifest()` in
-EnaChecklistHandler and read back by `loadManifest()` in `EnaCheckListSpreadsheet` class
+EnaChecklistHandler and read back by `load_manifest()` in `EnaCheckListSpreadsheet` class
 They use the same layout as the single-cell manifests:
 
 - row 1: field labels are in bold for mandatory field
@@ -10,7 +10,7 @@ They use the same layout as the single-cell manifests:
 - row 4: 'FILL OUT INFORMATION BELOW THIS LINE' is a green separator
 - row 5 onwards: data provided by users as unlocked rows
 
-For custom checklist XML files, the descriptions and examples are derived from each 
+For custom checklist XML files, the descriptions and examples are derived from each
 field's <DESCRIPTION> and <EXAMPLE> (if present) and are blank when missing.
 
 The upload manifest side must not read rows 2-4 as samples and validation errors must
@@ -29,7 +29,10 @@ from openpyxl import load_workbook
 
 from common.ena_utils import EnaChecklistHandler as handler
 from common.utils.manifest_layout import (
-    DATA_START_ROW, GUIDE_ROWS, SEPARATOR_TEXT, remove_guide_rows,
+    DATA_START_ROW,
+    GUIDE_ROWS,
+    SEPARATOR_TEXT,
+    remove_guide_rows,
 )
 
 CHECKLIST_XML = '''<CHECKLIST_SET>
@@ -78,18 +81,36 @@ CHECKLIST_XML = '''<CHECKLIST_SET>
 
 
 def field(name, mandatory='mandatory', description='', example='', **extra):
-    return {'name': name, 'label': name, 'description': description, 'example': example,
-            'mandatory': mandatory, 'multiplicity': 'single', 'type': 'TEXT_FIELD', **extra}
+    return {
+        'name': name,
+        'label': name,
+        'description': description,
+        'example': example,
+        'mandatory': mandatory,
+        'multiplicity': 'single',
+        'type': 'TEXT_FIELD',
+        **extra,
+    }
 
 
 CHECKLIST = {
     'primary_id': 'ERC000011',
     'name': 'Test checklist',
     'fields': {
-        'collection date': field('collection date', description='The date the sample was collected',
-                                 example='2024-01-31'),
-        'habitat': field('habitat', mandatory='optional', description='Where the organism lives'),
-        'sex': field('sex', mandatory='optional', type='TEXT_CHOICE_FIELD', choice=['female', 'male']),
+        'collection date': field(
+            'collection date',
+            description='The date the sample was collected',
+            example='2024-01-31',
+        ),
+        'habitat': field(
+            'habitat', mandatory='optional', description='Where the organism lives'
+        ),
+        'sex': field(
+            'sex',
+            mandatory='optional',
+            type='TEXT_CHOICE_FIELD',
+            choice=['female', 'male'],
+        ),
     },
 }
 
@@ -106,7 +127,7 @@ SAMPLES = [
 def parse_checklist():
     with mock.patch.object(handler, 'get_env', return_value='user@example.com'):
         checklist_handler = handler.ChecklistHandler()
-    return lambda xml=CHECKLIST_XML: checklist_handler._parseCheckList(xml)[0]
+    return lambda xml=CHECKLIST_XML: checklist_handler._parse_checklist(xml)[0]
 
 
 def write(checklist=CHECKLIST, samples=None):
@@ -122,10 +143,11 @@ def manifest_sheet(file):
 
 
 def row_values(sheet, row):
-    return [cell.value for cell in sheet[row]][:len(LABELS)]
+    return [cell.value for cell in sheet[row]][: len(LABELS)]
 
 
-# ChecklistHandler._parseCheckList
+# ChecklistHandler._parse_checklist
+
 
 def test_description_and_example_are_read_from_the_checklist_xml(parse_checklist):
     collection_date = parse_checklist()['fields']['collection date']
@@ -145,7 +167,9 @@ def test_empty_description_is_blank_and_does_not_skip_the_field(parse_checklist)
     assert sex['example'] == ''
 
 
-def test_fields_added_for_sample_checklists_have_a_description_and_example(parse_checklist):
+def test_fields_added_for_sample_checklists_have_a_description_and_example(
+    parse_checklist,
+):
     # 'Organism' and 'Sample' are added to every ERC checklist by the parser
     fields = parse_checklist()['fields']
 
@@ -156,11 +180,16 @@ def test_fields_added_for_sample_checklists_have_a_description_and_example(parse
 
 # write_manifest
 
+
 def test_blank_manifest_has_labels_descriptions_examples_and_separator():
     sheet = manifest_sheet(write())
 
     assert row_values(sheet, 1) == LABELS
-    assert row_values(sheet, 2) == ['The date the sample was collected', 'Where the organism lives', None]
+    assert row_values(sheet, 2) == [
+        'The date the sample was collected',
+        'Where the organism lives',
+        None,
+    ]
     assert row_values(sheet, 3) == ['2024-01-31', None, None]
     assert sheet['A4'].value == SEPARATOR_TEXT
     assert sheet.max_row == GUIDE_ROWS + 1  # No data rows
@@ -177,7 +206,9 @@ def test_samples_start_on_the_first_data_row_and_do_not_overwrite_the_separator(
 def test_dropdowns_start_on_the_first_data_row():
     sheet = manifest_sheet(write())
 
-    ranges = [str(validation.sqref) for validation in sheet.data_validations.dataValidation]
+    ranges = [
+        str(validation.sqref) for validation in sheet.data_validations.dataValidation
+    ]
     assert ranges == [f'C{DATA_START_ROW}:C1048576']
 
 
@@ -185,8 +216,10 @@ def test_manifest_sheet_is_protected_and_data_rows_are_unlocked():
     sheet = manifest_sheet(write())
 
     assert sheet.protection.sheet
-    assert sheet.row_dimensions[DATA_START_ROW].protection is None or \
-        not sheet.row_dimensions[DATA_START_ROW].protection.locked
+    assert (
+        sheet.row_dimensions[DATA_START_ROW].protection is None
+        or not sheet.row_dimensions[DATA_START_ROW].protection.locked
+    )
 
 
 def test_columns_without_a_description_are_still_visible():
@@ -198,20 +231,24 @@ def test_columns_without_a_description_are_still_visible():
 
 def test_checklist_saved_before_examples_were_parsed_can_still_be_written():
     # Checklists stored in the database before this change have no 'example'
-    old_checklist = {**CHECKLIST, 'fields': {
-        name: {key: value for key, value in values.items() if key != 'example'}
-        for name, values in CHECKLIST['fields'].items()
-    }}
+    old_checklist = {
+        **CHECKLIST,
+        'fields': {
+            name: {key: value for key, value in values.items() if key != 'example'}
+            for name, values in CHECKLIST['fields'].items()
+        },
+    }
 
     sheet = manifest_sheet(write(old_checklist))
 
     assert row_values(sheet, 3) == [None, None, None]
 
 
-# remove_guide_rows / EnaCheckListSpreadsheet.loadManifest
+# remove_guide_rows / EnaCheckListSpreadsheet.load_manifest
+
 
 def read_back(file):
-    # Read a manifest the way loadManifest() does
+    # Read a manifest the way load_manifest() does
     return pd.read_excel(file, keep_default_na=False)
 
 
@@ -239,15 +276,18 @@ def test_manifest_in_the_old_layout_is_read_from_row_2():
 @pytest.fixture
 def load_manifest():
     def load(file):
-        spreadsheet = handler.EnaCheckListSpreadsheet.__new__(handler.EnaCheckListSpreadsheet)
+        spreadsheet = handler.EnaCheckListSpreadsheet.__new__(
+            handler.EnaCheckListSpreadsheet
+        )
         spreadsheet.profile_id = 'profile_1'
         spreadsheet.checklist_id = CHECKLIST['primary_id']
         spreadsheet.checklist = CHECKLIST
         spreadsheet.component_info = 'sample_info'
         spreadsheet.file = file
         with mock.patch.object(handler, 'notify_ena_object_status') as notify:
-            loaded = spreadsheet.loadManifest('xls')
+            loaded = spreadsheet.load_manifest('xls')
         return loaded, spreadsheet, notify
+
     return load
 
 
@@ -256,11 +296,16 @@ def test_uploaded_manifest_does_not_read_the_guide_rows_as_samples(load_manifest
 
     assert loaded
     assert spreadsheet.new_data['habitat'].tolist() == ['forest', 'lake']
-    assert [index + 2 for index in spreadsheet.new_data.index] == [DATA_START_ROW, DATA_START_ROW + 1]
+    assert [index + 2 for index in spreadsheet.new_data.index] == [
+        DATA_START_ROW,
+        DATA_START_ROW + 1,
+    ]
 
 
 def test_blank_rows_between_samples_are_not_read_as_samples(load_manifest):
-    with_blank_row = SAMPLES[:1] + [{'collection date': '', 'habitat': '', 'sex': ''}] + SAMPLES[1:]
+    with_blank_row = (
+        SAMPLES[:1] + [{'collection date': '', 'habitat': '', 'sex': ''}] + SAMPLES[1:]
+    )
 
     _, spreadsheet, _ = load_manifest(write(samples=with_blank_row))
 
@@ -268,6 +313,7 @@ def test_blank_rows_between_samples_are_not_read_as_samples(load_manifest):
 
 
 # Long dropdown lists (choices over 255 characters are stored on `data_values`)
+
 
 def long_choices(prefix):
     # 30 choices of 20 characters each, well over the 255-character limit
@@ -279,8 +325,12 @@ LONG_CHOICE_CHECKLIST = {
     'name': 'Test checklist',
     'fields': {
         'collection date': field('collection date'),
-        'country': field('country', type='TEXT_CHOICE_FIELD', choice=long_choices('country')),
-        'habitat': field('habitat', type='TEXT_CHOICE_FIELD', choice=long_choices('habitat')),
+        'country': field(
+            'country', type='TEXT_CHOICE_FIELD', choice=long_choices('country')
+        ),
+        'habitat': field(
+            'habitat', type='TEXT_CHOICE_FIELD', choice=long_choices('habitat')
+        ),
         'sex': field('sex', type='TEXT_CHOICE_FIELD', choice=['female', 'male']),
     },
 }
@@ -302,7 +352,9 @@ def test_each_long_dropdown_list_gets_its_own_data_values_column():
 
 def test_long_dropdowns_are_on_the_manifest_sheet_and_point_at_their_own_column():
     workbook = load_workbook(write(LONG_CHOICE_CHECKLIST))
-    sheet = workbook[(LONG_CHOICE_CHECKLIST['primary_id'] + ' ' + LONG_CHOICE_CHECKLIST['name'])[:31]]
+    sheet = workbook[
+        (LONG_CHOICE_CHECKLIST['primary_id'] + ' ' + LONG_CHOICE_CHECKLIST['name'])[:31]
+    ]
 
     # Columns: A collection date, B country, C habitat, D sex
     assert validations(sheet) == {

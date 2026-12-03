@@ -1,41 +1,44 @@
+from io import BytesIO
+
+import pandas as pd
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.urls import reverse
+from pymongo import ReturnDocument
+
+import common.ena_utils.FileTransferUtils as tx
+from common.dal.copo_da import DataFile
+from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
-from django.shortcuts import render
-from django.http import HttpResponse, JsonResponse
-
+from common.s3.checksum import verify_s3_checksums
+from common.s3.s3Connection import S3Connection as s3
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.schemas.utils.data_utils import render_html_list
-from .utils.copo_single_cell import generate_singlecell_record
-from .utils.upload_paths import UploadFolderNotSetError, get_local_upload_path, get_upload_folder
-from .utils.da import (
-    SinglecellSchemas,
-    Singlecell,
-    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
-)
 from common.utils.helpers import (
     get_datetime,
-    notify_singlecell_status,
-    get_not_deleted_flag,
     get_deleted_flag,
+    get_not_deleted_flag,
+    notify_singlecell_status,
 )
-from .utils.SingleCellSchemasHandler import (
-    SinglecellschemasSpreadsheet,
-    SingleCellSchemasHandler,
-)
-from common.s3.s3Connection import S3Connection as s3
-from common.s3.checksum import verify_s3_checksums
 from common.utils.logger import Logger
-import pandas as pd
-from pymongo import ReturnDocument
-from io import BytesIO
-from django.conf import settings
-from common.dal.copo_da import DataFile
-import common.ena_utils.FileTransferUtils as tx
-from common.dal.mongo_util import cursor_to_list
-import common.ena_utils.FileTransferUtils as tx
+from src.apps.copo_core.models import Component
 from src.apps.copo_core.views import web_page_access_checker
-from django.urls import reverse
+
+from .utils.copo_single_cell import generate_singlecell_record
+from .utils.da import (
+    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
+    Singlecell,
+    SinglecellSchemas,
+)
+from .utils.upload_paths import (
+    UploadFolderNotSetError,
+    get_local_upload_path,
+    get_upload_folder,
+)
 
 l = Logger()
 
@@ -69,7 +72,8 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
             required_validators.append(element)
     '''
 
-    singlecell = SinglecellschemasSpreadsheet(
+    spreadsheet_class = get_schema_class(schema_name, SchemaClassType.SPREADSHEET)
+    singlecell = spreadsheet_class(
         file=file,
         profile_id=profile_id,
         schema_name=schema_name,
@@ -91,7 +95,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
         )
         return HttpResponse(status=415, content=msg)
 
-    if singlecell.loadManifest(fmt):
+    if singlecell.load_manifest(fmt):
         l.log("Single cell manifest loaded")
         validate_result, errors = singlecell.validate()
         if validate_result:
@@ -160,9 +164,11 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                             {f: file_name_map[f] for f in s3_checking_file_names},
                             file_etags,
                         )
-                        
+
                         if mismatched:
-                            mismatched_html = [f'<strong>{x}</strong>' for x in mismatched]
+                            mismatched_html = [
+                                f'<strong>{x}</strong>' for x in mismatched
+                            ]
                             msg = (
                                 f'Checksum mismatch for files: {render_html_list(mismatched_html)}'
                                 'Please correct the data file checksum in the manifest then, re-upload it.'
@@ -182,7 +188,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                         missing_files = [
                             f for f in s3_checking_file_names if f not in file_etags
                         ]
-                        
+
                         if missing_files:
                             missing_files_html = [
                                 f'<strong>{x}</strong>' for x in missing_files
@@ -194,13 +200,13 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                                 "click the <i class='material-symbols-outlined icon pcomponent-material-icon blue no-click'>folder_open</i> "
                                 "file icon in the top navigation bar. "
                             )
-                            
+
                         if pending:
                             pending_html = [f'<strong>{x}</strong>' for x in pending]
                             warnings.append(
                                 f'Data file checksums are still being calculated for: {render_html_list(pending_html)}'
                             )
-                            
+
                         if warnings:
                             notify_singlecell_status(
                                 data={"profile_id": profile_id},
@@ -426,12 +432,14 @@ def save_singlecell_records(request, profile_id, schema_name):
                     )
 
                     if not component_data_df.empty:
-                        existing_component_data_cannnot_delete_df = existing_component_data_cannnot_delete_df.drop(
-                            existing_component_data_cannnot_delete_df[
+                        existing_component_data_cannnot_delete_df = (
+                            existing_component_data_cannnot_delete_df.drop(
                                 existing_component_data_cannnot_delete_df[
-                                    identifier
-                                ].isin(component_data_df[identifier])
-                            ].index,
+                                    existing_component_data_cannnot_delete_df[
+                                        identifier
+                                    ].isin(component_data_df[identifier])
+                                ].index,
+                            )
                         )
                     if not existing_component_data_cannnot_delete_df.empty:
                         errors.append(
@@ -467,8 +475,8 @@ def save_singlecell_records(request, profile_id, schema_name):
                         existing_component_common_columns_df = (
                             existing_component_data_df[common_columns]
                         )
-                        existing_component_common_columns_df = existing_component_common_columns_df.sort_index(
-                            axis=1
+                        existing_component_common_columns_df = (
+                            existing_component_common_columns_df.sort_index(axis=1)
                         )
                         component_sorted_data_df = component_data_df.sort_index(axis=1)
 
@@ -638,18 +646,18 @@ def save_singlecell_records(request, profile_id, schema_name):
     datafile_map = {datafile["file_location"]: datafile for datafile in datafiles}
 
     try:
-        # Get the name of the folder that uploaded data files should 
+        # Get the name of the folder that uploaded data files should
         # be saved to for a component
         upload_folder = get_upload_folder(schema_name)
     except UploadFolderNotSetError as e:
         l.error(str(e))
         return HttpResponse(
-            status=500, 
+            status=500,
             content=(
                 'Your data files could not be saved because '
                 'of a configuration problem. '
                 'Please contact COPO for support.'
-            )
+            ),
         )
 
     changed_datafile_list = []
@@ -745,6 +753,15 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
             }
             checklists.append(checklist)
 
+    ui_component = ui_component.lower() if ui_component else "singlecell"
+
+    # Description shown in the "Getting started" section of the page
+    component_description = (
+        Component.objects.filter(name=ui_component)
+        .values_list('description', flat=True)
+        .first()
+    )
+
     return render(
         request,
         'copo/copo_single_cell.html',
@@ -754,7 +771,9 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
             'schema_name': schema_name,
             'checklists': checklists,
             "profile_checklist_ids": profile_checklist_ids,
-            "ui_component": ui_component.lower() if ui_component else "singlecell",
+            "ui_component": ui_component,
+            "component_description": component_description,
+            "schema_url_prefix": f"/{settings.SCHEMA_SUBMISSION_URL_PREFIX}",
         },
     )
 
@@ -773,7 +792,7 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
         SinglecellSchemas().get_collection_handle().find_one({"name": schema_name})
     )
     bytesstring = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
         singlecell_schema=schemas,
         checklist_id=singlecell["checklist_id"],
         singlecell=singlecell,
@@ -827,7 +846,7 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
 
     singlecell = {"components": {"sample": sample_component}}
     bytesstring = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
         singlecell_schema=schemas,
         checklist_id=checklist_id,
         singlecell=singlecell,

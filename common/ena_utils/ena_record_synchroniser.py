@@ -1,14 +1,14 @@
 import os
 import shutil
-import pandas as pd
-import requests
 import time
-
 from collections import defaultdict
 from datetime import timedelta
+from pathlib import Path
+
+import pandas as pd
+import requests
 from django.conf import settings
 from lxml import etree as ET
-from pathlib import Path
 from pymongo import UpdateOne
 
 from common.dal.sample_da import Sample, Source
@@ -893,7 +893,8 @@ class EnaRecordSynchroniser:
 
                         bulk_updates[collection_name].append(
                             UpdateOne(
-                                {'biosampleAccession': record_accession}, {'$set': update_dict}
+                                {'biosampleAccession': record_accession},
+                                {'$set': update_dict},
                             )
                         )
 

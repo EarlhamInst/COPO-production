@@ -39,7 +39,7 @@ branch_flag="$3"   # 1 = branch checkout, 0 = file checkout
 watch_paths=(
   "src/apps/*/migrations/*"
   "common/schemas"
-  "src/apps/*/management/commands/setup_schemas.py"
+  "src/apps/*/management/commands/setup_form_schemas.py"
   "src/apps/*/management/commands/setup_profile_types.py"
   "src/apps/*/management/commands/setup_groups.py"
 )
@@ -51,11 +51,11 @@ requirements_paths=("requirements")
 # Run the migrations first to create the required tables then, make optional any
 # required column that another branch's migrations added but this branch's models
 # do not define (otherwise every insert into that table fails then,
-# `setup_schemas` which loads the data that profile types and components depend on.
+# `setup_form_schemas` which loads the data that profile types and components depend on.
 setup_commands=(
   "migrate --noinput"
   "relax_unmodelled_columns"
-  "setup_schemas"
+  "setup_form_schemas"
   "setup_profile_types"
   "setup_groups"
 )

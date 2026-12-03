@@ -1,25 +1,18 @@
 import smtplib
 import zipfile
-
-from django.conf import settings
+from email import encoders
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email import encoders
 from pathlib import Path
+
+from django.conf import settings
 
 
 class CopoEmail:
 
     def send(
-        self,
-        to,
-        sub,
-        content,
-        html=False,
-        cc=list(),
-        bcc=list(),
-        attachment_path=None
+        self, to, sub, content, html=False, cc=list(), bcc=list(), attachment_path=None
     ):
         msg = MIMEMultipart()
         msg['From'] = settings.MAIL_ADDRESS
@@ -78,12 +71,16 @@ class CopoEmail:
         encoders.encode_base64(attachment)
 
         attachment.add_header(
-                'Content-Disposition', f'attachment; filename={file_name}'
-            )
+            'Content-Disposition', f'attachment; filename={file_name}'
+        )
 
         msg.attach(attachment)
 
     def _subject_prefix(self):
         # Set a prefix to an email subject based on all environment types except production
         # e.g. `[DEMO SERVER NOTIFICATION] -` for demo environment
-        return f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - ' if settings.ENVIRONMENT_TYPE != 'prod' else ''
+        return (
+            f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - '
+            if settings.ENVIRONMENT_TYPE != 'prod'
+            else ''
+        )

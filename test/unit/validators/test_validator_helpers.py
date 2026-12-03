@@ -11,9 +11,15 @@ out to ENA, OLS or NCBI and belongs in a later batch with patched HTTP clients.
 
 from datetime import date, timedelta
 from unittest import mock
+
 import pytest
 
-from common.validators.helpers import clean_str, validate_date, check_biocollection, checkOntologyTerm
+from common.validators.helpers import (
+    check_biocollection,
+    check_ontology_term,
+    clean_str,
+    validate_date,
+)
 
 
 def test_validate_date_accepts_a_past_date():
@@ -25,10 +31,10 @@ def test_validate_date_accepts_a_past_date():
 @pytest.mark.parametrize(
     'bad_date',
     [
-        '01-01-2020',   # right parts, wrong order
-        '2020/01/01',   # right order, wrong separator
-        '2020-13-01',   # month 13
-        '2020-02-30',   # day does not exist in February
+        '01-01-2020',  # right parts, wrong order
+        '2020/01/01',  # right order, wrong separator
+        '2020-13-01',  # month 13
+        '2020-02-30',  # day does not exist in February
         'not-a-date',
         '',
     ],
@@ -41,9 +47,9 @@ def test_validate_date_rejects_malformed_dates(bad_date):
 @pytest.mark.parametrize(
     'offset_days',
     [
-        0,      # today: the check is strictly-in-the-past, so today fails too
-        1,      # tomorrow
-        365,    # next year
+        0,  # today: the check is strictly-in-the-past, so today fails too
+        1,  # tomorrow
+        365,  # next year
     ],
 )
 def test_validate_date_rejects_today_and_future_dates(offset_days):
@@ -61,17 +67,21 @@ def test_validate_date_rejects_today_and_future_dates(offset_days):
         (' Homo sapiens ', 'Homo sapiens'),  # non-breaking spaces
         ('  padded  ', 'padded'),
         ('\tHomo sapiens\n', 'Homo sapiens'),
-        ('Homo sapiens', 'Homo sapiens'),              # already clean
-        (123, '123'),                                  # coerces non-strings
+        ('Homo sapiens', 'Homo sapiens'),  # already clean
+        (123, '123'),  # coerces non-strings
     ],
 )
 def test_clean_str_strips_surrounding_whitespace(raw, expected):
     assert clean_str(raw) == expected
 
 
-@pytest.mark.xfail(strict=True, reason='clean_str() does not remove zero-width spaces. This is known, and this is an xfail test')
+@pytest.mark.xfail(
+    strict=True,
+    reason='clean_str() does not remove zero-width spaces. This is known, and this is an xfail test',
+)
 def test_clean_str_removes_zero_width_space():
     assert clean_str('Homo sapiens\u200b') == 'Homo sapiens'
+
 
 def test_check_biocollection_rejects_unregistered_voucher():
     fake_response = mock.Mock(
@@ -79,7 +89,9 @@ def test_check_biocollection_rejects_unregistered_voucher():
         **{'json.return_value': {'success': False}},
     )
 
-    with mock.patch('common.validators.helpers.requests.get', return_value=fake_response):
+    with mock.patch(
+        'common.validators.helpers.requests.get', return_value=fake_response
+    ):
         assert check_biocollection('V12345', 'type1') is False
 
 
@@ -89,8 +101,11 @@ def test_check_biocollection_accepts_registered_voucher():
         **{'json.return_value': {'success': True}},
     )
 
-    with mock.patch('common.validators.helpers.requests.get', return_value=fake_response):
+    with mock.patch(
+        'common.validators.helpers.requests.get', return_value=fake_response
+    ):
         assert check_biocollection('V12345', 'type1') is True
+
 
 def _ols_response(elements):
     return mock.Mock(status_code=200, **{'json.return_value': {'elements': elements}})
@@ -99,9 +114,9 @@ def _ols_response(elements):
 @pytest.mark.parametrize(
     'synonyms',
     [
-        ['encephalon', 'brain'],                       # plain strings
+        ['encephalon', 'brain'],  # plain strings
         [{'value': 'encephalon'}, {'value': 'brain'}],  # dicts with "value"
-        ['encephalon', {'value': 'brain'}],            # mixed
+        ['encephalon', {'value': 'brain'}],  # mixed
     ],
 )
 def test_check_ontology_term_matches_synonym_in_either_format(synonyms):
@@ -113,8 +128,10 @@ def test_check_ontology_term_matches_synonym_in_either_format(synonyms):
         'hierarchicalAncestor': ['http://purl.obolibrary.org/obo/UBERON_0000061'],
     }
 
-    with mock.patch('common.validators.helpers.requests.get', return_value=_ols_response([element])):
-        assert checkOntologyTerm('uberon', '0000061', 'brain') is True
+    with mock.patch(
+        'common.validators.helpers.requests.get', return_value=_ols_response([element])
+    ):
+        assert check_ontology_term('uberon', '0000061', 'brain') is True
 
 
 def test_check_ontology_term_rejects_when_no_string_synonym_matches():
@@ -124,5 +141,7 @@ def test_check_ontology_term_rejects_when_no_string_synonym_matches():
         'hierarchicalAncestor': ['http://purl.obolibrary.org/obo/UBERON_0000061'],
     }
 
-    with mock.patch('common.validators.helpers.requests.get', return_value=_ols_response([element])):
-        assert checkOntologyTerm('uberon', '0000061', 'brain') is False
+    with mock.patch(
+        'common.validators.helpers.requests.get', return_value=_ols_response([element])
+    ):
+        assert check_ontology_term('uberon', '0000061', 'brain') is False

@@ -1,6 +1,6 @@
+import psycopg
 from django.core.management.base import BaseCommand
 
-import psycopg
 from common.utils import helpers
 
 

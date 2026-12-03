@@ -1,11 +1,12 @@
-import os
 import json
+import os
+
 import numpy as np
 import pandas as pd
 from bson import ObjectId
-from common.dal.mongo_util import cursor_to_list
 
 import common.lookup.lookup as lkup
+from common.dal.mongo_util import cursor_to_list
 from common.lookup.resolver import RESOLVER
 from common.utils import helpers
 
@@ -233,8 +234,8 @@ class CgCoreSchemas:
         :return:
         """
 
-        from dal.copo_da import DataFile, CGCore
         from dal.copo_base_da import DataSchemas
+        from dal.copo_da import CGCore, DataFile
 
         if not repo:  # no repository to filter by
             return list()
@@ -350,9 +351,7 @@ class CgCoreSchemas:
                 attr_df.index = attr_df.id
                 schema_df = pd.concat([schema_df, attr_df], sort=False)
 
-        schema_df = schema_df.rename(
-            index=str, columns={"ref": "dc", "id": "copo_id"}
-        )
+        schema_df = schema_df.rename(index=str, columns={"ref": "dc", "id": "copo_id"})
 
         dc_list = schema_df.to_dict('records')
 
@@ -395,10 +394,14 @@ class CgCoreSchemas:
         df.loc['COPO_CONTROL'] = df.loc['COPO_CONTROL'].astype(object).fillna('text')
         df.loc['TYPE'] = df.loc['TYPE'].astype(object).fillna('string')
         df.loc['DEPENDENCY'] = df.loc['DEPENDENCY'].astype(object).fillna('')
-        df.loc['COPO_DATA_SOURCE'] = df.loc['COPO_DATA_SOURCE'].astype(object).fillna('')
+        df.loc['COPO_DATA_SOURCE'] = (
+            df.loc['COPO_DATA_SOURCE'].astype(object).fillna('')
+        )
         df.loc['REPO'] = df.loc['REPO'].astype(object).fillna('')
         df.loc['REPO_PREFIX'] = df.loc['REPO_PREFIX'].astype(object).fillna('')
-        df.loc['Wizard_Stage_ID'] = df.loc['Wizard_Stage_ID'].astype(object).fillna('-1')
+        df.loc['Wizard_Stage_ID'] = (
+            df.loc['Wizard_Stage_ID'].astype(object).fillna('-1')
+        )
 
         return df
 

@@ -1,7 +1,7 @@
 import json
 
-from bson.objectid import ObjectId
 from bson import json_util
+from bson.objectid import ObjectId
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
@@ -12,11 +12,15 @@ from rest_framework import status
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
-from common.utils.helpers import get_group_membership_asString, get_current_user
-from common.utils.helpers import get_datetime
-from common.utils.helpers import get_group_membership_asString, notify_frontend
-from src.apps.copo_core.models import AssociatedProfileType, ViewLock, ProfileType
+from common.utils.helpers import (
+    get_current_user,
+    get_datetime,
+    get_group_membership_as_string,
+    notify_frontend,
+)
+from src.apps.copo_core.models import AssociatedProfileType, ProfileType, ViewLock
 from src.apps.copo_core.views import web_page_access_checker
+
 from .utils.copo_email import Email
 
 # Create your views here.
@@ -34,7 +38,7 @@ def copo_sample_accept_reject(request):
         )
     ]
 
-    user_groups = get_group_membership_asString()
+    user_groups = get_group_membership_as_string()
     for group in user_groups:
         idx = group.rfind("_sample_managers")
         if idx > 0:
@@ -69,7 +73,7 @@ def update_pending_samples_table(request):
     if direction == "desc":
         dir = -1
     # samples = Sample().get_unregistered_dtol_samples()
-    member_groups = get_group_membership_asString()
+    member_groups = get_group_membership_as_string()
     # todo control for someone being both
     profiles = []
 
@@ -90,7 +94,7 @@ def update_pending_samples_table(request):
 @web_page_access_checker
 def get_dtol_samples_for_profile(request):
     url = request.build_absolute_uri()
-    if not ViewLock().isViewLockedCreate(url=url):
+    if not ViewLock().is_view_locked_create(url=url):
         profile_id = request.GET["profile_id"]
         filter = request.GET["filter"]
         start = request.GET.get("start", "0")
@@ -182,7 +186,7 @@ def add_sample_to_dtol_submission(request):
     profile = Profile().get_record(profile_id)
     associated_profiles = profile.get("associated_type", [])
     # sequencing_centres = profile.get("sequencing_centre", [])
-    # group = get_group_membership_asString()
+    # group = get_group_membership_as_string()
     # is_bge_checker =  "bge_checkers" in group
     current_user = get_current_user()
     # is_sample_manager = True #assume user is a sample manager as it has been checked in the decorator
@@ -201,7 +205,8 @@ def add_sample_to_dtol_submission(request):
 
         if not sub:
             sub = Submission(profile_id).save_record(
-                                dict(), **{"type": type_sub.lower(), "repository": "ena"})          
+                dict(), **{"type": type_sub.lower(), "repository": "ena"}
+            )
             sub["dtol_status"] = "pending"
         elif sub["dtol_status"] == "complete":
             sub["dtol_status"] = "pending"
