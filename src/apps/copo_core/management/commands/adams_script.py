@@ -7,7 +7,7 @@ from django.core.management import BaseCommand
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
 from common.ena_utils import ena_requests
-from common.utils.helpers import resolve_env
+from common.utils.helpers import get_env
 
 
 # The class must be named Command, and subclass BaseCommand
@@ -15,9 +15,9 @@ class Command(BaseCommand):
     help = "script to update checksums"
 
     def __init__(self):
-        self.pass_word = resolve_env.get_env('WEBIN_USER_PASSWORD')
-        self.user_token = resolve_env.get_env('WEBIN_USER').split("@")[0]
-        self.ena_service = resolve_env.get_env(
+        self.pass_word = get_env('WEBIN_USER_PASSWORD')
+        self.user_token = get_env('WEBIN_USER').split("@")[0]
+        self.ena_service = get_env(
             'ENA_SERVICE'
         )  # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
         self.ena_sample_retrieval = self.ena_service[: -len('submit/')] + "runs/"

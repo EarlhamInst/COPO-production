@@ -1,5 +1,4 @@
 import ast
-import importlib
 import json
 import re
 from datetime import datetime, timezone
@@ -11,12 +10,10 @@ from django.core.management import BaseCommand
 from openpyxl import load_workbook
 from xlrd import XLRDError, open_workbook
 
-from common.dal import cursor_to_list
+from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample, Source
+from common.schema_versions.lookup import dtol_lookups as dtol_lookups_data
 
-# schema_version_path_dtol_lookups = f'web.apps.web_copo.schema_versions.{settings.CURRENT_SCHEMA_VERSION}.lookup.dtol_lookups'
-schema_version_path_dtol_lookups = 'common.lookup.dtol_lookups'
-dtol_lookups_data = importlib.import_module(schema_version_path_dtol_lookups)
 DTOL_ENA_MAPPINGS = dtol_lookups_data.DTOL_ENA_MAPPINGS
 TOL_PROFILE_TYPES = dtol_lookups_data.TOL_PROFILE_TYPES
 
@@ -98,11 +95,9 @@ class Command(BaseCommand):
             specimen_id_list = []
             excel_data_dict = {}
 
-            pattern1 = "EMu/\d{9}"
-            pattern2 = (
-                "EMu/NHMUK\d{9}"  # "SPECIMEN_ID" field begins with the prefix - "NHMUK"
-            )
-            pattern3 = "EMu/NHMUK\d{8}\("
+            pattern1 = r"EMu/\d{9}"
+            pattern2 = r"EMu/NHMUK\d{9}"  # "SPECIMEN_ID" field begins with the prefix - "NHMUK"
+            pattern3 = r"EMu/NHMUK\d{8}\("
 
             print("Commence parsing SPECIMEN_IDs from spreadsheet...")
 

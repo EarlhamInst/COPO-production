@@ -1,7 +1,14 @@
+from django.conf import settings
 from django.core.files.storage import FileSystemStorage
+from django.utils.functional import cached_property
 
 
 class OverwriteStorage(FileSystemStorage):
+    # News images are saved under `STATIC_ROOT` and served from `MEDIA_URL`.
+    @cached_property
+    def base_location(self):
+        return self._value_or_setting(self._location, settings.STATIC_ROOT)
+
 
     def get_available_name(self, name, max_length=None):
         """
