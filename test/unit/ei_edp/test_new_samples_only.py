@@ -4,7 +4,7 @@ When an EDP profile's sample count is increased after some samples have been
 submitted to the LIMS, the customer submits only the new samples:
 
 - the blank manifest lists only the samples not yet submitted
-- a manifest upload that includes samples that have already 
+- a manifest upload that includes samples that have already
   been submitted will perform an update on those samples it as long as
   their 'Submitter Sample Reference' field values are unchanged
 - saving the new manifest keeps the earlier, submitted samples' rows, since
@@ -60,13 +60,18 @@ def test_no_project_means_nothing_submitted(lims):
 
 # --- Saving: rows to keep ---
 
+
 def carry_over(existing, uploaded):
     # existing/uploaded: {component: {column: [values]}}. Returns the uploaded
     # record's components after the existing rows have been carried over.
     existing_record = {
-        'components': {c: pd.DataFrame(d).to_dict('records') for c, d in existing.items()}
+        'components': {
+            c: pd.DataFrame(d).to_dict('records') for c, d in existing.items()
+        }
     }
-    singlecell_record = {'components': {c: pd.DataFrame(d) for c, d in uploaded.items()}}
+    singlecell_record = {
+        'components': {c: pd.DataFrame(d) for c, d in uploaded.items()}
+    }
     with mock.patch.object(edp_module, 'Profile') as profile:
         profile.return_value.get_record.return_value = {'sapio_project_id': PROJECT_ID}
         EDPSchemaHandler().carry_over_existing_rows(
@@ -87,7 +92,9 @@ def test_keeps_submitted_samples_the_upload_leaves_out(lims):
 
 
 def test_keeps_index_rows_of_submitted_samples(lims):
-    existing = {'index': {'sample_id': ['S1', 'S3'], 'submitter_library_name': ['lib1', 'lib3']}}
+    existing = {
+        'index': {'sample_id': ['S1', 'S3'], 'submitter_library_name': ['lib1', 'lib3']}
+    }
     uploaded = {'index': {'sample_id': ['S5'], 'submitter_library_name': ['lib5']}}
 
     assert carry_over(existing, uploaded)['index']['sample_id'].tolist() == ['S1', 'S5']
@@ -97,13 +104,19 @@ def test_does_not_duplicate_rows_that_are_in_the_upload(lims):
     existing = {'sample': {'sample_id': ['S1', 'S2']}}
     uploaded = {'sample': {'sample_id': ['S2', 'S5']}}
 
-    assert carry_over(existing, uploaded)['sample']['sample_id'].tolist() == ['S1', 'S2', 'S5']
+    assert carry_over(existing, uploaded)['sample']['sample_id'].tolist() == [
+        'S1',
+        'S2',
+        'S5',
+    ]
 
 
 def test_keeps_only_the_manifest_columns_of_carried_over_rows(lims):
     # Repository status columns are merged back in from the existing record
     # later by save_singlecell_records, so they aren't carried over here
-    existing = {'sample': {'sample_id': ['S1'], 'volumn': ['1'], 'status_ena': ['accepted']}}
+    existing = {
+        'sample': {'sample_id': ['S1'], 'volumn': ['1'], 'status_ena': ['accepted']}
+    }
     uploaded = {'sample': {'sample_id': ['S5'], 'volumn': ['5']}}
 
     saved = carry_over(existing, uploaded)['sample']
@@ -130,6 +143,7 @@ def test_asks_the_lims_once_per_save(lims):
 
 
 # --- Uploading: update existing samples ---
+
 
 def manifest(tmp_path, sample_ids, references=None, study_id=PROJECT_ID):
     # The parts of the EDP manifest that load_manifest reads: the project
@@ -174,9 +188,9 @@ def load(path):
             'submitter_library_name': {'term_label': 'Submitter Library Name'},
         },
     }
-    with mock.patch.object(edp_module, 'Profile') as profile, \
-            mock.patch.object(edp_module, 'SinglecellSchemas'), \
-            mock.patch.object(edp_module, 'notify_singlecell_status') as notify:
+    with mock.patch.object(edp_module, 'Profile') as profile, mock.patch.object(
+        edp_module, 'SinglecellSchemas'
+    ), mock.patch.object(edp_module, 'notify_singlecell_status') as notify:
         profile.return_value.get_record.return_value = {
             'sapio_project_id': PROJECT_ID,
             'sample_batches': [
@@ -196,7 +210,9 @@ def test_accepts_samples_not_yet_submitted(lims, tmp_path):
 
 def test_accepts_samples_already_submitted(lims, tmp_path):
     loaded, notify = load(
-        manifest(tmp_path, ['S1', 'S3', 'S2'], references={'S1': 'cust1', 'S2': 'cust2'})
+        manifest(
+            tmp_path, ['S1', 'S3', 'S2'], references={'S1': 'cust1', 'S2': 'cust2'}
+        )
     )
 
     assert loaded is True
@@ -205,7 +221,9 @@ def test_accepts_samples_already_submitted(lims, tmp_path):
 
 def test_rejects_changed_submitter_reference(lims, tmp_path):
     loaded, notify = load(
-        manifest(tmp_path, ['S1', 'S3', 'S2'], references={'S1': 'cust1', 'S2': 'changed'})
+        manifest(
+            tmp_path, ['S1', 'S3', 'S2'], references={'S1': 'cust1', 'S2': 'changed'}
+        )
     )
 
     assert loaded is False
@@ -220,13 +238,16 @@ def test_rejects_changed_submitter_reference(lims, tmp_path):
 
 # --- Each batch has its own LIMS manifest ---
 
+
 def test_rejects_samples_from_another_batch(lims, tmp_path):
     loaded, notify = load(manifest(tmp_path, ['S3', 'S9']))
 
     assert loaded is False
     notify.assert_called_with(
         data={'profile_id': PROFILE_ID},
-        msg=MESSAGES['samples_not_in_batch'].format(study_id=PROJECT_ID, sample_ids='S9'),
+        msg=MESSAGES['samples_not_in_batch'].format(
+            study_id=PROJECT_ID, sample_ids='S9'
+        ),
         action='error',
         html_id='singlecell_info',
         checklist_id='version_tissue',
@@ -247,5 +268,6 @@ def test_rejects_study_ids_of_no_batch(lims, tmp_path, study_id):
 
     assert loaded is False
     assert notify.call_args.kwargs['msg'] in (
-        f'Incorrect project ID: {study_id}', 'Missing project ID in the manifest!'
+        f'Incorrect project ID: {study_id}',
+        'Missing project ID in the manifest!',
     )

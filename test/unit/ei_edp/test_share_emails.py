@@ -38,13 +38,15 @@ def send_fails_for(*bad_addresses):
         if to[0] in bad_addresses:
             raise RuntimeError('550 mailbox unavailable')
         return True
+
     return send
 
 
 @pytest.fixture
 def copo_email():
-    with mock.patch.object(email_module, 'CopoEmail') as copo_email, \
-            mock.patch.object(email_module, 'logger'):
+    with mock.patch.object(email_module, 'CopoEmail') as copo_email, mock.patch.object(
+        email_module, 'logger'
+    ):
         copo_email.return_value.send.return_value = True
         yield copo_email.return_value
 
@@ -73,8 +75,9 @@ def test_failed_invitation_to_new_user_is_recorded(copo_email):
     tokens = {'token1': 'new@earlham.ac.uk', 'token2': 'other@earlham.ac.uk'}
 
     email = Email()
-    with mock.patch.object(Email, '_get_uri', return_value='https://copo.test'), \
-            mock.patch.object(email_module, 'reverse', return_value='/join'):
+    with mock.patch.object(
+        Email, '_get_uri', return_value='https://copo.test'
+    ), mock.patch.object(email_module, 'reverse', return_value='/join'):
         email.notify_shared_profile_to_non_existent_user(PROFILE, tokens)
 
     assert email.failed_emails == ['new@earlham.ac.uk']
@@ -93,17 +96,22 @@ def test_emails_are_skipped_when_email_is_not_set_up(copo_email):
 
 # --- The profile save carries on and reports what wasn't emailed ---
 
+
 @pytest.fixture
 def save():
     # post_save_edp_profile with COPO's groups, users and database stubbed
     # out, for a profile shared with one address that has no COPO account
-    with mock.patch.object(edp_utils, 'helpers'), \
-            mock.patch.object(edp_utils, 'CopoGroup') as copo_group, \
-            mock.patch.object(edp_utils, 'User') as user, \
-            mock.patch.object(edp_utils, 'Profile'), \
-            mock.patch.object(edp_utils, '_add_to_edp_django_group'), \
-            mock.patch.object(edp_utils, 'Email') as email, \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
+    with mock.patch.object(edp_utils, 'helpers'), mock.patch.object(
+        edp_utils, 'CopoGroup'
+    ) as copo_group, mock.patch.object(edp_utils, 'User') as user, mock.patch.object(
+        edp_utils, 'Profile'
+    ), mock.patch.object(
+        edp_utils, '_add_to_edp_django_group'
+    ), mock.patch.object(
+        edp_utils, 'Email'
+    ) as email, mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
         copo_group.return_value.get_group_by_profile.return_value = [{'_id': 'group1'}]
         copo_group.return_value.get_users_for_group_info.return_value = []
         user.objects.filter.return_value.values.return_value = []
@@ -115,7 +123,11 @@ def save():
             email.return_value.skipped_emails = list(skipped_emails)
             if sync_result:
                 lims.sync_project.return_value = sync_result
-            profile = {**PROFILE, 'user_email': 'new@earlham.ac.uk', 'sapio_project_id': 'PR0001'}
+            profile = {
+                **PROFILE,
+                'user_email': 'new@earlham.ac.uk',
+                'sapio_project_id': 'PR0001',
+            }
             return edp_utils.post_save_edp_profile(profile), lims
 
         yield run
@@ -156,7 +168,11 @@ def test_nobody_is_emailed_when_sapio_fails(save):
     # only sent once the sync has worked
     result, _ = save(
         failed_emails=['new@earlham.ac.uk'],
-        sync_result={'status': 'warning', 'project_id': 'PR0001', 'message': 'Sapio sync failed.'},
+        sync_result={
+            'status': 'warning',
+            'project_id': 'PR0001',
+            'message': 'Sapio sync failed.',
+        },
     )
 
     assert result == {'status': 'warning', 'message': 'Sapio sync failed.'}
@@ -164,13 +180,17 @@ def test_nobody_is_emailed_when_sapio_fails(save):
 
 def test_only_newly_added_users_are_emailed():
     # Saving the profile again shouldn't re-email users it is already shared with
-    with mock.patch.object(edp_utils, 'helpers') as helpers, \
-            mock.patch.object(edp_utils, 'CopoGroup') as copo_group, \
-            mock.patch.object(edp_utils, 'User') as user, \
-            mock.patch.object(edp_utils, 'Profile'), \
-            mock.patch.object(edp_utils, '_add_to_edp_django_group'), \
-            mock.patch.object(edp_utils, 'Email') as email, \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
+    with mock.patch.object(edp_utils, 'helpers') as helpers, mock.patch.object(
+        edp_utils, 'CopoGroup'
+    ) as copo_group, mock.patch.object(edp_utils, 'User') as user, mock.patch.object(
+        edp_utils, 'Profile'
+    ), mock.patch.object(
+        edp_utils, '_add_to_edp_django_group'
+    ), mock.patch.object(
+        edp_utils, 'Email'
+    ) as email, mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
         helpers.get_current_user.return_value.email = 'owner@earlham.ac.uk'
         copo_group.return_value.get_group_by_profile.return_value = [{'_id': 'group1'}]
         copo_group.return_value.get_users_for_group_info.return_value = [USERS[0]]
@@ -185,23 +205,30 @@ def test_only_newly_added_users_are_emailed():
     copo_group.return_value.add_users_to_group.assert_called_once_with(
         group_id='group1', user_ids=['3']
     )
-    _, emailed_users = email.return_value.notify_shared_profile_to_existing_user.call_args.args
+    _, emailed_users = (
+        email.return_value.notify_shared_profile_to_existing_user.call_args.args
+    )
     assert list(emailed_users) == [USERS[1]]
 
 
 # --- Email addresses are matched case-insensitively ---
 
+
 @pytest.fixture
 def share():
     # post_save_edp_profile saved by owner@earlham.ac.uk, with COPO's groups,
     # users and database stubbed out
-    with mock.patch.object(edp_utils, 'helpers') as helpers, \
-            mock.patch.object(edp_utils, 'CopoGroup') as copo_group, \
-            mock.patch.object(edp_utils, 'User') as user, \
-            mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, '_add_to_edp_django_group'), \
-            mock.patch.object(edp_utils, 'Email') as email, \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
+    with mock.patch.object(edp_utils, 'helpers') as helpers, mock.patch.object(
+        edp_utils, 'CopoGroup'
+    ) as copo_group, mock.patch.object(edp_utils, 'User') as user, mock.patch.object(
+        edp_utils, 'Profile'
+    ) as profile_da, mock.patch.object(
+        edp_utils, '_add_to_edp_django_group'
+    ), mock.patch.object(
+        edp_utils, 'Email'
+    ) as email, mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
         helpers.get_current_user.return_value.email = 'owner@earlham.ac.uk'
         copo_group.return_value.get_group_by_profile.return_value = [{'_id': 'group1'}]
         email.return_value.failed_emails = []
@@ -211,7 +238,9 @@ def share():
 
         def run(user_email, existing_users=(), shared_users=(), user_email_tokens=None):
             # `user_email_tokens` are the invites sent when the profile was last saved
-            copo_group.return_value.get_users_for_group_info.return_value = list(shared_users)
+            copo_group.return_value.get_users_for_group_info.return_value = list(
+                shared_users
+            )
             user.objects.filter.return_value.values.return_value = list(existing_users)
             profile = {**PROFILE, 'user_email': user_email}
             if user_email_tokens is not None:
@@ -242,11 +271,15 @@ def test_owner_entering_their_email_in_different_case_is_not_emailed(share):
     copo_group.add_users_to_group.assert_not_called()
 
 
-def test_existing_user_entered_in_different_case_is_not_invited_to_create_an_account(share):
+def test_existing_user_entered_in_different_case_is_not_invited_to_create_an_account(
+    share,
+):
     email, copo_group = share('GOOD@earlham.ac.uk', existing_users=[USERS[0]])
 
     email.notify_shared_profile_to_non_existent_user.assert_not_called()
-    copo_group.add_users_to_group.assert_called_once_with(group_id='group1', user_ids=['2'])
+    copo_group.add_users_to_group.assert_called_once_with(
+        group_id='group1', user_ids=['2']
+    )
 
 
 def test_shared_user_entered_in_different_case_stays_in_the_group(share):
@@ -254,7 +287,9 @@ def test_shared_user_entered_in_different_case_stays_in_the_group(share):
         'Good@Earlham.ac.uk', existing_users=[USERS[0]], shared_users=[USERS[0]]
     )
 
-    copo_group.remove_users_from_group.assert_called_once_with(group_id='group1', user_ids=[])
+    copo_group.remove_users_from_group.assert_called_once_with(
+        group_id='group1', user_ids=[]
+    )
 
 
 def test_same_new_address_in_different_cases_is_invited_once(share):
@@ -281,20 +316,24 @@ def test_blank_user_email_does_not_crash_the_save(share):
 
 # --- Joining a shared profile from an invite link ---
 
+
 @pytest.fixture
 def join():
     # join_shared_edp_profile for a logged-in user with id 2, with COPO's
     # groups stubbed out
-    with mock.patch.object(edp_utils, 'helpers') as helpers, \
-            mock.patch.object(edp_utils, 'CopoGroup') as copo_group, \
-            mock.patch.object(edp_utils, '_add_to_edp_django_group'):
+    with mock.patch.object(edp_utils, 'helpers') as helpers, mock.patch.object(
+        edp_utils, 'CopoGroup'
+    ) as copo_group, mock.patch.object(edp_utils, '_add_to_edp_django_group'):
         copo_group.return_value.get_group_by_profile.return_value = [{'_id': 'group1'}]
 
         def run(profile_creator_email, user_email):
             helpers.get_current_user.return_value.id = 2
             helpers.get_current_user.return_value.email = profile_creator_email
             profile = {**PROFILE, 'type': 'ei_edp', 'user_email': user_email}
-            return edp_utils.join_shared_edp_profile(profile, 'token1'), copo_group.return_value
+            return (
+                edp_utils.join_shared_edp_profile(profile, 'token1'),
+                copo_group.return_value,
+            )
 
         yield run
 
@@ -315,9 +354,12 @@ def test_user_not_in_user_email_cannot_join(join):
 
 # --- Saving a profile again doesn't re-invite addresses ---
 
+
 def test_resaving_does_not_invite_addresses_again_and_keeps_their_tokens(share):
     # new@earlham.ac.uk was invited when the profile was first saved
-    email, _ = share('new@earlham.ac.uk', user_email_tokens={'token1': 'new@earlham.ac.uk'})
+    email, _ = share(
+        'new@earlham.ac.uk', user_email_tokens={'token1': 'new@earlham.ac.uk'}
+    )
 
     email.notify_shared_profile_to_non_existent_user.assert_not_called()
     email.notify_shared_profile_to_existing_user.assert_not_called()
@@ -326,7 +368,9 @@ def test_resaving_does_not_invite_addresses_again_and_keeps_their_tokens(share):
 
 
 def test_already_invited_address_entered_in_different_case_is_not_invited_again(share):
-    email, _ = share('New@Earlham.ac.uk', user_email_tokens={'token1': 'new@earlham.ac.uk'})
+    email, _ = share(
+        'New@Earlham.ac.uk', user_email_tokens={'token1': 'new@earlham.ac.uk'}
+    )
 
     email.notify_shared_profile_to_non_existent_user.assert_not_called()
     assert share.saved_tokens() == {'token1': 'new@earlham.ac.uk'}
@@ -348,7 +392,10 @@ def test_newly_added_address_is_invited_and_earlier_invites_are_kept(share):
 def test_removed_address_loses_its_invite(share):
     email, _ = share(
         'another@earlham.ac.uk',
-        user_email_tokens={'token1': 'new@earlham.ac.uk', 'token2': 'another@earlham.ac.uk'},
+        user_email_tokens={
+            'token1': 'new@earlham.ac.uk',
+            'token2': 'another@earlham.ac.uk',
+        },
     )
 
     email.notify_shared_profile_to_non_existent_user.assert_not_called()

@@ -103,7 +103,9 @@ class ProfileTypeHooks:
 
 def get_profile_type_hooks(profile_type):
     hooks_class_path = PROFILE_TYPE_HOOKS.get(str(profile_type or '').lower().strip())
-    hooks_class = import_string(hooks_class_path) if hooks_class_path else ProfileTypeHooks
+    hooks_class = (
+        import_string(hooks_class_path) if hooks_class_path else ProfileTypeHooks
+    )
     return hooks_class()
 
 

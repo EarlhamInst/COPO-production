@@ -13,7 +13,9 @@ import pytest
 from bson import ObjectId
 from django.core.management import call_command
 
-from src.apps.copo_core.management.commands import migrate_edp_profiles as command_module
+from src.apps.copo_core.management.commands import (
+    migrate_edp_profiles as command_module,
+)
 
 PROJECT_ID = 'PR0001'
 
@@ -47,14 +49,20 @@ def run(profile, *args, lims_result=None, lims_records=()):
         'container_types_fixed': 2,
         'well_elements_added': 2,
         'well_elements_removed': 0,
-        'batch_sample_record_ids': {b['batch_id']: [11, 12] for b in p['sample_batches']},
+        'batch_sample_record_ids': {
+            b['batch_id']: [11, 12] for b in p['sample_batches']
+        },
     }
     output = StringIO()
-    with mock.patch.object(command_module, 'Profile') as profile_da, \
-            mock.patch.object(command_module, 'Singlecell') as singlecell_da, \
-            mock.patch('src.apps.ei_edp.utils.lims.get_lims_adapter', return_value=lims):
+    with mock.patch.object(command_module, 'Profile') as profile_da, mock.patch.object(
+        command_module, 'Singlecell'
+    ) as singlecell_da, mock.patch(
+        'src.apps.ei_edp.utils.lims.get_lims_adapter', return_value=lims
+    ):
         profile_da.return_value.get_collection_handle.return_value = profile_collection
-        singlecell_da.return_value.get_collection_handle.return_value = singlecell_collection
+        singlecell_da.return_value.get_collection_handle.return_value = (
+            singlecell_collection
+        )
         call_command('migrate_edp_profiles', *args, stdout=output)
     return output.getvalue(), profile_collection, singlecell_collection, lims
 
@@ -89,8 +97,13 @@ def test_commit_renames_removes_and_moves_fields_into_a_linked_batch():
     # The container type was renamed then moved into the batch so,
     # only the fields saved under their old names are unset
     assert set(update['$unset']) == {
-        'jira_ticket_number', 'budget_user', 'customer_emails', 'tube_or_plate',
-        'plates', 'no_of_samples', 'sample_type',
+        'jira_ticket_number',
+        'budget_user',
+        'customer_emails',
+        'tube_or_plate',
+        'plates',
+        'no_of_samples',
+        'sample_type',
     }
     assert lims.upgrade_project.call_args.kwargs == {'dry_run': False}
     assert 'Sapio project linked to its department' in output
@@ -98,7 +111,9 @@ def test_commit_renames_removes_and_moves_fields_into_a_linked_batch():
 
 
 def test_newer_value_is_kept_over_an_old_one():
-    output, profile_collection, _, _ = run(old_profile(related_enq='ENQ-2'), '--commit', '--skip-lims')
+    output, profile_collection, _, _ = run(
+        old_profile(related_enq='ENQ-2'), '--commit', '--skip-lims'
+    )
 
     update = saved_update(profile_collection)
     assert 'related_enq' not in update['$set']
@@ -115,25 +130,48 @@ def test_skip_lims_leaves_sapio_alone():
 
 
 def test_saved_lims_manifests_are_renamed():
-    record = {'_id': 'r1', 'components': {'study': [{'study_id': PROJECT_ID, 'customer_email': 'a@b.c'}]}}
+    record = {
+        '_id': 'r1',
+        'components': {'study': [{'study_id': PROJECT_ID, 'customer_email': 'a@b.c'}]},
+    }
 
-    output, _, singlecell_collection, _ = run(old_profile(), '--commit', '--skip-lims', lims_records=[record])
+    output, _, singlecell_collection, _ = run(
+        old_profile(), '--commit', '--skip-lims', lims_records=[record]
+    )
 
     singlecell_collection.update_one.assert_called_once_with(
-        {'_id': 'r1'}, {'$set': {'components.study': [{'study_id': PROJECT_ID, 'user_email': 'a@b.c'}]}}
+        {'_id': 'r1'},
+        {
+            '$set': {
+                'components.study': [{'study_id': PROJECT_ID, 'user_email': 'a@b.c'}]
+            }
+        },
     )
     assert '1 saved LIMS manifest(s): customer_email -> user_email' in output
 
 
 def test_up_to_date_profile_is_left_alone():
     profile = {
-        '_id': ObjectId(), 'title': 'New profile', 'type': 'ei_edp', 'sapio_project_id': PROJECT_ID,
-        'related_enq': 'ENQ-1', 'budget_holder': 'Budget person',
+        '_id': ObjectId(),
+        'title': 'New profile',
+        'type': 'ei_edp',
+        'sapio_project_id': PROJECT_ID,
+        'related_enq': 'ENQ-1',
+        'budget_holder': 'Budget person',
         'sample_batches': [
-            {'batch_id': 'b1', 'no_of_samples': 1, 'lims_sample_record_ids': [5], 'related_pip': 'PIP-1'}
+            {
+                'batch_id': 'b1',
+                'no_of_samples': 1,
+                'lims_sample_record_ids': [5],
+                'related_pip': 'PIP-1',
+            }
         ],
     }
-    lims_result = {'status': 'success', 'department': 'already_linked', 'batch_sample_record_ids': {'b1': [5]}}
+    lims_result = {
+        'status': 'success',
+        'department': 'already_linked',
+        'batch_sample_record_ids': {'b1': [5]},
+    }
 
     output, profile_collection, _, _ = run(profile, '--commit', lims_result=lims_result)
 
@@ -150,29 +188,46 @@ def test_values_that_must_be_filled_in_are_reported():
 
 def test_batches_without_a_jira_pip_are_given_a_placeholder():
     profile = {
-        '_id': ObjectId(), 'title': 'Profile', 'type': 'ei_edp', 'sapio_project_id': PROJECT_ID,
-        'related_enq': 'ENQ-1', 'budget_holder': 'Budget person',
+        '_id': ObjectId(),
+        'title': 'Profile',
+        'type': 'ei_edp',
+        'sapio_project_id': PROJECT_ID,
+        'related_enq': 'ENQ-1',
+        'budget_holder': 'Budget person',
         'sample_batches': [
             {'batch_id': 'b1', 'no_of_samples': 1, 'lims_sample_record_ids': [5]},
-            {'batch_id': 'b2', 'no_of_samples': 1, 'lims_sample_record_ids': [6], 'related_pip': 'PIP-2'},
+            {
+                'batch_id': 'b2',
+                'no_of_samples': 1,
+                'lims_sample_record_ids': [6],
+                'related_pip': 'PIP-2',
+            },
         ],
     }
 
     output, profile_collection, _, _ = run(profile, '--commit', '--skip-lims')
 
     update = saved_update(profile_collection)
-    assert [batch['related_pip'] for batch in update['$set']['sample_batches']] == ['PIP-1234', 'PIP-2']
+    assert [batch['related_pip'] for batch in update['$set']['sample_batches']] == [
+        'PIP-1234',
+        'PIP-2',
+    ]
     assert 'placeholder Jira PIP PIP-1234 given to batch 1' in output
 
 
 def test_new_batch_without_a_jira_pip_is_given_a_placeholder():
     output, profile_collection, _, _ = run(old_profile(), '--commit', '--skip-lims')
 
-    assert saved_update(profile_collection)['$set']['sample_batches'][0]['related_pip'] == 'PIP-1234'
+    assert (
+        saved_update(profile_collection)['$set']['sample_batches'][0]['related_pip']
+        == 'PIP-1234'
+    )
 
 
 def test_profile_jira_pip_is_moved_into_its_new_batch():
-    output, profile_collection, _, _ = run(old_profile(related_pip='PIP-1'), '--commit', '--skip-lims')
+    output, profile_collection, _, _ = run(
+        old_profile(related_pip='PIP-1'), '--commit', '--skip-lims'
+    )
 
     update = saved_update(profile_collection)
     assert update['$set']['sample_batches'][0]['related_pip'] == 'PIP-1'
@@ -182,25 +237,40 @@ def test_profile_jira_pip_is_moved_into_its_new_batch():
 
 def test_profile_jira_pip_is_copied_into_batches_without_one():
     profile = {
-        '_id': ObjectId(), 'title': 'Profile', 'type': 'ei_edp', 'sapio_project_id': PROJECT_ID,
-        'related_enq': 'ENQ-1', 'related_pip': 'PIP-1', 'budget_holder': 'Budget person',
+        '_id': ObjectId(),
+        'title': 'Profile',
+        'type': 'ei_edp',
+        'sapio_project_id': PROJECT_ID,
+        'related_enq': 'ENQ-1',
+        'related_pip': 'PIP-1',
+        'budget_holder': 'Budget person',
         'sample_batches': [
             {'batch_id': 'b1', 'no_of_samples': 1, 'lims_sample_record_ids': [5]},
-            {'batch_id': 'b2', 'no_of_samples': 1, 'lims_sample_record_ids': [6], 'related_pip': 'PIP-2'},
+            {
+                'batch_id': 'b2',
+                'no_of_samples': 1,
+                'lims_sample_record_ids': [6],
+                'related_pip': 'PIP-2',
+            },
         ],
     }
 
     output, profile_collection, _, _ = run(profile, '--commit', '--skip-lims')
 
     update = saved_update(profile_collection)
-    assert [batch['related_pip'] for batch in update['$set']['sample_batches']] == ['PIP-1', 'PIP-2']
+    assert [batch['related_pip'] for batch in update['$set']['sample_batches']] == [
+        'PIP-1',
+        'PIP-2',
+    ]
     assert 'related_pip' in update['$unset']
     assert 'Jira PIP PIP-1 copied into the batches without one' in output
 
 
 def test_sapio_failure_is_reported_and_copo_is_still_updated():
     output, profile_collection, _, _ = run(
-        old_profile(), '--commit', lims_result={'status': 'error', 'message': 'Sapio Project PR0001 not found.'}
+        old_profile(),
+        '--commit',
+        lims_result={'status': 'error', 'message': 'Sapio Project PR0001 not found.'},
     )
 
     assert 'Sapio not upgraded: Sapio Project PR0001 not found.' in output

@@ -13,6 +13,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='profiletype',
             name='is_sample_released_on_submission',
-            field=models.BooleanField(default=False, help_text='Automatically release samples and make them public immediately after submission, without requiring a review or a separate publish step.'),
+            field=models.BooleanField(
+                default=False,
+                help_text='Automatically release samples and make them public immediately after submission, without requiring a review or a separate publish step.',
+            ),
         ),
     ]

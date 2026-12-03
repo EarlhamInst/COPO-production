@@ -1,8 +1,9 @@
+from django.conf import settings
+from django.urls import reverse
+from django_tools.middlewares import threadlocal as ThreadLocal
+
 from common.utils.copo_email import CopoEmail
 from common.utils.logger import Logger
-from django.conf import settings
-from django_tools.middlewares import threadlocal as ThreadLocal
-from django.urls import reverse
 
 from .constants import PROFILE_TITLE
 
@@ -14,20 +15,18 @@ class Email:
     # `skipped_emails` relates to when an email is not set up on a server like CI
     #                  and as a result no email will be sent.
     #                  This is expected so the user is only made aware in this case.
-    # `failed_emails` relates to when emails fail to be sent. The failure is 
+    # `failed_emails` relates to when emails fail to be sent. The failure is
     #                 reported as a warning instead of an error.
     #
-    # Neither of these two things stop email recipients from being notified nor the profile 
-    # in COPO from being created so these failures are logged, recorded and reported to the 
+    # Neither of these two things stop email recipients from being notified nor the profile
+    # in COPO from being created so these failures are logged, recorded and reported to the
     # user rather than raised.
 
     def __init__(self):
         self.skipped_emails = []
         self.failed_emails = []
 
-    def notify_shared_profile_to_non_existent_user(
-        self, profile, user_email_token
-    ):
+    def notify_shared_profile_to_non_existent_user(self, profile, user_email_token):
         subj = "COPO Profile Shared with You"
         uri = self._get_uri()
         if settings.ENVIRONMENT_TYPE != "prod":
@@ -57,7 +56,7 @@ class Email:
             logger.error(f'Failed to send the shared profile email to {email}')
             self.failed_emails.append(email)
             return
-        
+
         if not sent:
             self.skipped_emails.append(email)
 

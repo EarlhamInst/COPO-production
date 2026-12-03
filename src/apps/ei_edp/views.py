@@ -33,7 +33,11 @@ def sample_batches(request, profile_id):
     if request.method == 'POST':
         if not edp_utils.is_edp_manager(request.user):
             return JsonResponse(
-                {'status': 'error', 'message': MESSAGES['edp_manager_required_for_samples']}, status=403
+                {
+                    'status': 'error',
+                    'message': MESSAGES['edp_manager_required_for_samples'],
+                },
+                status=403,
             )
         fields = {field: request.POST.get(field, '') for field in BATCH_FIELDS}
         batch_id = request.POST.get(BATCH_ID, '')
@@ -47,12 +51,21 @@ def sample_batches(request, profile_id):
     except Exception as error:
         l.exception(error)
         return JsonResponse(
-            {'status': 'error', 'message': 'The sample batches could not be loaded from Sapio.'},
+            {
+                'status': 'error',
+                'message': 'The sample batches could not be loaded from Sapio.',
+            },
             status=503,
         )
     if batches is None:
-        return JsonResponse({'status': 'error', 'message': 'Profile not found.'}, status=404)
+        return JsonResponse(
+            {'status': 'error', 'message': 'Profile not found.'}, status=404
+        )
 
     return JsonResponse(
-        {'status': result['status'], 'message': result.get('message', ''), 'batches': batches}
+        {
+            'status': result['status'],
+            'message': result.get('message', ''),
+            'batches': batches,
+        }
     )

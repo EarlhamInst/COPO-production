@@ -7,11 +7,10 @@ samples still remaining to be submitted in its LIMS project.
 Other schemas have no checks, so the download or upload goes ahead.
 '''
 
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
-
-from types import SimpleNamespace
 
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.ei_edp.utils import edp_utils as edp_utils_module
@@ -26,14 +25,13 @@ ALL_SUBMITTED = {'status': 'warning', 'message': 'all samples submitted'}
 
 def run(task, schema_name, samples_submitted=SUCCESS, blank_manifest=SUCCESS):
     # The EDP schema's handler calls these `edp_utils` checks
-    with mock.patch.object(broker_module, 'DAComponent'), \
-            mock.patch.object(broker_module, 'Profile') as profile_da, \
-            mock.patch.object(
-                edp_utils_module, 'check_edp_samples_submitted', return_value=samples_submitted
-            ) as check_edp_samples_submitted, \
-            mock.patch.object(
-                edp_utils_module, 'check_lims_blank_manifest', return_value=blank_manifest
-            ) as check_lims_blank_manifest:
+    with mock.patch.object(broker_module, 'DAComponent'), mock.patch.object(
+        broker_module, 'Profile'
+    ) as profile_da, mock.patch.object(
+        edp_utils_module, 'check_edp_samples_submitted', return_value=samples_submitted
+    ) as check_edp_samples_submitted, mock.patch.object(
+        edp_utils_module, 'check_lims_blank_manifest', return_value=blank_manifest
+    ) as check_lims_blank_manifest:
         profile_da.return_value.get_record.return_value = PROFILE
         edp_utils = SimpleNamespace(
             check_edp_samples_submitted=check_edp_samples_submitted,
@@ -49,7 +47,9 @@ def run(task, schema_name, samples_submitted=SUCCESS, blank_manifest=SUCCESS):
         return context['action_feedback'], edp_utils
 
 
-@pytest.mark.parametrize('task', ['do_check_blank_manifest', 'do_check_manifest_upload'])
+@pytest.mark.parametrize(
+    'task', ['do_check_blank_manifest', 'do_check_manifest_upload']
+)
 @pytest.mark.parametrize('schema_name', ['COPO_SINGLE_CELL', 'COPO_READ', ''])
 def test_other_schemas_have_no_checks(task, schema_name):
     # The component is the same as for EDP, so only the schema tells them apart
@@ -76,7 +76,9 @@ def test_lims_blank_manifest_warns_when_no_samples_remain():
     )
 
     assert feedback == ALL_SUBMITTED
-    edp_utils.check_lims_blank_manifest.assert_called_once_with(profile=PROFILE, batch_id='')
+    edp_utils.check_lims_blank_manifest.assert_called_once_with(
+        profile=PROFILE, batch_id=''
+    )
 
 
 def test_lims_blank_manifest_downloads_when_both_checks_pass():

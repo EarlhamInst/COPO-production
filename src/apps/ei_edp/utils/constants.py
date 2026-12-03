@@ -1,6 +1,6 @@
-EDP_SCHEMA_NAME = 'EI_EDP' # Type of Single-cell schema for EDP profiles
+EDP_SCHEMA_NAME = 'EI_EDP'  # Type of Single-cell schema for EDP profiles
 EDP_PROFILE_TYPE = 'ei_edp'
-EDP_USERS_GROUP = 'ei_edp_users' # Django group for EDP users
+EDP_USERS_GROUP = 'ei_edp_users'  # Django group for EDP users
 
 # Django group for EDP project managers. Only they (and data managers) can create
 # EDP profiles and register samples. The users that a profile is shared with
@@ -70,7 +70,7 @@ TERM_LENGTH = 'term_length'
 TERM_ACCESS = 'term_access'
 # Maps a term to its Sapio field in the format "<SapioDataType>:<FieldName>"
 SAPIO_NAME = 'sapio_name'
-CHOICE = 'choice' # Enum/dropdown menu options 
+CHOICE = 'choice'  # Enum/dropdown menu options
 
 # -- Fields in LIMS manifests --
 STUDY_ID = 'study_id'
@@ -174,6 +174,6 @@ COPO_TO_SAPIO_VALUES = {
         'EU-GDPR': 'GDPR',
     },
     PRESERVATIVE: {
-        'None': 'Not relevant', # This isn't an option in Sapio's picklist for `preservative`.
+        'None': 'Not relevant',  # This isn't an option in Sapio's picklist for `preservative`.
     },
 }

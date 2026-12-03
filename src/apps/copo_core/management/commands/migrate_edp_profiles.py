@@ -32,7 +32,7 @@
 # SAFETY: dry run by default. Pass --commit to save the changes.
 #
 # Options:
-# 
+#
 # Dry run by default. It reads COPO and Sapio and reports the changes per profile.
 # --commit saves the changes.
 # --skip-lims leaves Sapio alone. The batch is then linked to its samples on the next Sapio save.
@@ -161,7 +161,11 @@ class Command(BaseCommand):
         query = {'type': EDP_PROFILE_TYPE, 'deleted': get_not_deleted_flag()}
         profiles = list(profile_collection.find(query))
         if options['profile_id']:
-            profiles = [profile for profile in profiles if str(profile['_id']) == options['profile_id']]
+            profiles = [
+                profile
+                for profile in profiles
+                if str(profile['_id']) == options['profile_id']
+            ]
 
         lims = None
         if not options['skip_lims']:
@@ -235,13 +239,17 @@ class Command(BaseCommand):
                 changes.set(
                     PROFILE_SAMPLE_BATCHES,
                     [
-                        {**batch, PROFILE_RELATED_PIP: profile_pip}
-                        if is_blank(batch.get(PROFILE_RELATED_PIP))
-                        else batch
+                        (
+                            {**batch, PROFILE_RELATED_PIP: profile_pip}
+                            if is_blank(batch.get(PROFILE_RELATED_PIP))
+                            else batch
+                        )
                         for batch in batches
                     ],
                 )
-                changes.notes.append(f'Jira PIP {profile_pip} copied into the batches without one')
+                changes.notes.append(
+                    f'Jira PIP {profile_pip} copied into the batches without one'
+                )
             # Batch fields cannot be left over on a profile with batches
             for field in BATCH_FIELDS:
                 if field in changes.profile:
@@ -256,7 +264,10 @@ class Command(BaseCommand):
             changes.unset(field)
         changes.notes.append(
             'moved into batch 1: '
-            + ', '.join(f'{label}: {batch[field] or "-"}' for field, label in BATCH_FIELDS.items())
+            + ', '.join(
+                f'{label}: {batch[field] or "-"}'
+                for field, label in BATCH_FIELDS.items()
+            )
         )
 
     def give_batches_a_default_pip(self, changes):
@@ -271,9 +282,11 @@ class Command(BaseCommand):
         changes.set(
             PROFILE_SAMPLE_BATCHES,
             [
-                {**batch, PROFILE_RELATED_PIP: DEFAULT_JIRA_PIP}
-                if is_blank(batch.get(PROFILE_RELATED_PIP))
-                else batch
+                (
+                    {**batch, PROFILE_RELATED_PIP: DEFAULT_JIRA_PIP}
+                    if is_blank(batch.get(PROFILE_RELATED_PIP))
+                    else batch
+                )
                 for batch in batches
             ],
         )
@@ -306,7 +319,8 @@ class Command(BaseCommand):
                 changed_count += 1
                 if commit:
                     collection.update_one(
-                        {'_id': record['_id']}, {'$set': {'components.study': study_rows}}
+                        {'_id': record['_id']},
+                        {'$set': {'components.study': study_rows}},
                     )
         return changed_count
 
@@ -325,9 +339,13 @@ class Command(BaseCommand):
         if result.get('department') == 'linked':
             changes.notes.append('Sapio project linked to its department')
         elif result.get('department') == 'department_not_found':
-            changes.notes.append("Sapio department not found so, the project isn't linked to it")
+            changes.notes.append(
+                "Sapio department not found so, the project isn't linked to it"
+            )
         if result.get('container_types_fixed'):
-            changes.notes.append(f"{result['container_types_fixed']} Sapio sample container type(s) put in title case")
+            changes.notes.append(
+                f"{result['container_types_fixed']} Sapio sample container type(s) put in title case"
+            )
         if result.get('well_elements_added') or result.get('well_elements_removed'):
             changes.notes.append(
                 f"Sapio plate well elements: {result.get('well_elements_added', 0)} added, "
@@ -342,9 +360,11 @@ class Command(BaseCommand):
             linked_batches = [
                 {
                     **batch,
-                    BATCH_LIMS_SAMPLE_RECORD_IDS: record_ids.get(batch[BATCH_ID], [])
-                    if batch.get(BATCH_LIMS_SAMPLE_RECORD_IDS) is None
-                    else batch[BATCH_LIMS_SAMPLE_RECORD_IDS],
+                    BATCH_LIMS_SAMPLE_RECORD_IDS: (
+                        record_ids.get(batch[BATCH_ID], [])
+                        if batch.get(BATCH_LIMS_SAMPLE_RECORD_IDS) is None
+                        else batch[BATCH_LIMS_SAMPLE_RECORD_IDS]
+                    ),
                 }
                 for batch in batches
             ]
@@ -360,7 +380,9 @@ class Command(BaseCommand):
     # --- Part 6: missing values ---
     def report_missing_values(self, changes):
         missing_labels = [
-            label for field, label in REQUIRED_PROFILE_FIELDS.items() if is_blank(changes.profile.get(field))
+            label
+            for field, label in REQUIRED_PROFILE_FIELDS.items()
+            if is_blank(changes.profile.get(field))
         ]
         if missing_labels:
             changes.notes.append(
@@ -371,6 +393,8 @@ class Command(BaseCommand):
         self.stdout.write(f"'{profile.get('title')}' ({profile['_id']})")
         notes = list(changes.notes)
         if lims_manifest_count:
-            notes.append(f'{lims_manifest_count} saved LIMS manifest(s): customer_email -> user_email')
+            notes.append(
+                f'{lims_manifest_count} saved LIMS manifest(s): customer_email -> user_email'
+            )
         for note in notes or ['up to date']:
             self.stdout.write(f'  - {note}')

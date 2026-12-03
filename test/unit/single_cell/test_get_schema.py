@@ -42,7 +42,9 @@ def term_regexes(schema, component='index'):
 
 
 def test_includes_only_the_fields_in_the_checklist():
-    schema = SinglecellSchemas().get_schema(schemas=copy.deepcopy(SCHEMAS), target_id=ILLUMINA)
+    schema = SinglecellSchemas().get_schema(
+        schemas=copy.deepcopy(SCHEMAS), target_id=ILLUMINA
+    )
 
     assert term_regexes(schema) == [
         ('sample_id', ''),

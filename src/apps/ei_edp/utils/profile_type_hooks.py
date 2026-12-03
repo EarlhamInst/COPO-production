@@ -25,7 +25,9 @@ from .sample_batches import get_sample_batches
 BATCH_PARAM = 'batch_id'
 
 
-def get_batch_manifest_group(described_batches, label, option_text, default_batch_id=''):
+def get_batch_manifest_group(
+    described_batches, label, option_text, default_batch_id=''
+):
     '''A `manifest_group` dropdown menu for choosing one of the profile's batches.
 
     `described_batches` comes from `edp_utils.describe_upload_batches` and
@@ -39,7 +41,11 @@ def get_batch_manifest_group(described_batches, label, option_text, default_batc
                 'value': batch['batch_id'],
                 'text': option_text(batch),
                 'is_default': batch['batch_id'] == default_batch_id,
-                **({'checklist_ids': batch['checklist_ids']} if 'checklist_ids' in batch else {}),
+                **(
+                    {'checklist_ids': batch['checklist_ids']}
+                    if 'checklist_ids' in batch
+                    else {}
+                ),
             }
             for batch in described_batches
         ],
@@ -72,9 +78,13 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
         related_enq = profile.get(PROFILE_RELATED_ENQ)
         if related_enq:
             details.append(
-                {'label': 'Related ENQ', 'value': related_enq, 'id': f'related_enq_{profile_id}'}
+                {
+                    'label': 'Related ENQ',
+                    'value': related_enq,
+                    'id': f'related_enq_{profile_id}',
+                }
             )
-            
+
         sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID)
         if sapio_project_id:
             details.append(
@@ -92,7 +102,9 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
             # Each batch's PIP is shown as a link to the PIP in Jira
             details.append(
                 {
-                    'label': f'Batch {number} Jira PIP' if len(batches) > 1 else 'Jira PIP',
+                    'label': (
+                        f'Batch {number} Jira PIP' if len(batches) > 1 else 'Jira PIP'
+                    ),
                     'value': related_pip,
                     'id': f"related_pip_{profile.get('id', '')}_{number}",
                     'url': JIRA_BROWSE_URL.format(issue=related_pip),
@@ -101,7 +113,11 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
         budget_holder = profile.get(PROFILE_BUDGET_HOLDER)
         if budget_holder:
             details.append(
-                {'label': 'Budget holder', 'value': budget_holder, 'id': f'budget_holder_{profile_id}'}
+                {
+                    'label': 'Budget holder',
+                    'value': budget_holder,
+                    'id': f'budget_holder_{profile_id}',
+                }
             )
         return {
             'details': details,
@@ -114,7 +130,8 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
         described_batches = edp_utils.describe_upload_batches(profile)
         # Start with the first batch that still has samples left to upload
         default_batch_id = next(
-            (batch['batch_id'] for batch in described_batches if batch['samples_left']), ''
+            (batch['batch_id'] for batch in described_batches if batch['samples_left']),
+            '',
         )
         return {
             'use_profile_blank_manifest': True,
@@ -133,7 +150,9 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
 
     def get_blank_sample_manifest_row_limit(self, profile, request_data):
         # Only as many rows as there are samples left to upload for the batch
-        batch_id = edp_utils.get_upload_batch_id(profile, request_data.get(BATCH_PARAM, ''))
+        batch_id = edp_utils.get_upload_batch_id(
+            profile, request_data.get(BATCH_PARAM, '')
+        )
         if not batch_id:
             return None, MESSAGES['select_sample_batch']
         return edp_utils.get_samples_left_to_upload(profile, batch_id), ''
@@ -141,9 +160,15 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
     def prepare_sample_upload(self, profile, request_data):
         # The manifest cannot add more samples than are left to upload for the
         # batch and, the samples it creates belong to the batch
-        batch_id = edp_utils.get_upload_batch_id(profile, request_data.get(BATCH_PARAM, ''))
+        batch_id = edp_utils.get_upload_batch_id(
+            profile, request_data.get(BATCH_PARAM, '')
+        )
         if not batch_id:
-            return {'validators': [], 'new_sample_fields': {}, 'error': MESSAGES['select_sample_batch']}
+            return {
+                'validators': [],
+                'new_sample_fields': {},
+                'error': MESSAGES['select_sample_batch'],
+            }
         return {
             'validators': [SampleCountValidator.for_batch(batch_id)],
             'new_sample_fields': {SAMPLE_BATCH_ID: batch_id},

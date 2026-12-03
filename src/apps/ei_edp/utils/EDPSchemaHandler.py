@@ -1,34 +1,38 @@
-from common.utils.logger import Logger
-import pandas as pd
 import os
-import requests
 import uuid
 from io import BytesIO
+
+import pandas as pd
+import requests
 from django.conf import settings
-from openpyxl.utils.cell import get_column_letter
 from openpyxl import load_workbook
+from openpyxl.comments import Comment
 from openpyxl.styles import (
+    Alignment,
+    Border,
     Font,
     NamedStyle,
     PatternFill,
-    Alignment,
-    Border,
-    Side,
     Protection,
+    Side,
 )
-from openpyxl.comments import Comment
+from openpyxl.utils.cell import get_column_letter
+from openpyxl.utils.dataframe import dataframe_to_rows
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.formula import ArrayFormula
+
 from common.dal.profile_da import Profile
+from common.ena_utils.generic_helper import notify_singlecell_status
+from common.utils.logger import Logger
 from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas
 from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
 )
-from .lims import get_lims_adapter
+
 from .constants import (
     BIOSAMPLE_ACCESSION,
     CHOICE,
-    USER_EMAIL,
     EDP_SCHEMA_NAME,
     HEALTH_SAFETY,
     LIMS_HEALTH_AND_SAFETY,
@@ -48,8 +52,10 @@ from .constants import (
     TERM_LENGTH,
     TERM_NAME,
     TERM_TYPE,
+    USER_EMAIL,
 )
 from .edp_validation_messages import MESSAGES
+from .lims import get_lims_adapter
 from .sample_batches import (
     find_batch,
     find_batch_by_study_id,
@@ -57,13 +63,10 @@ from .sample_batches import (
     get_sample_batches,
     resolve_batch_id,
 )
-from openpyxl.utils.dataframe import dataframe_to_rows
-from common.ena_utils.generic_helper import notify_singlecell_status
-from openpyxl.worksheet.formula import ArrayFormula
 
 
 def get_submitted_sample_ids(project_id, schemas):
-    '''This function returns the IDs of samples from a Sapio LIMS project 
+    '''This function returns the IDs of samples from a Sapio LIMS project
     that have already been submitted.
 
     A sample counts as being submitted once its `Submitter Sample Reference` has been
@@ -121,7 +124,12 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             if 'batch_id' in filter_values
         }
         described_batches = [
-            {**batch, 'checklist_ids': ','.join(checklist_ids_by_batch.get(batch['batch_id'], []))}
+            {
+                **batch,
+                'checklist_ids': ','.join(
+                    checklist_ids_by_batch.get(batch['batch_id'], [])
+                ),
+            }
             for batch in edp_utils.describe_upload_batches(profile)
         ]
         return {
@@ -171,7 +179,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             raise Exception(MESSAGES['profile_not_found'].format(profile_id=profile_id))
 
         sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, None)
-        
+
         # Sample rows in LIMS manifests originate from the Sapio project so, without
         # Sapio project, there is nothing for the user to fill in.
         if not sapio_project_id:
@@ -192,7 +200,9 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         lims_sample_records = get_pending_batch_samples(profile, batch_id, schemas)
         if not lims_sample_records:
             raise Exception(MESSAGES['all_samples_submitted'])
-        lims_project_metadata = get_lims_adapter().get_project_metadata(sapio_project_id)
+        lims_project_metadata = get_lims_adapter().get_project_metadata(
+            sapio_project_id
+        )
 
         # Cell formats
         alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
@@ -244,7 +254,9 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         # The batch's study ID tells its LIMS manifest apart from other batches'
         worksheet_sample["C5"] = get_batch_study_id(profile, batch_id)
         # The batch's Jira PIP is only for reference. It is not stored in Sapio on manifest upload.
-        worksheet_sample["F5"] = (find_batch(profile, batch_id) or {}).get(PROFILE_RELATED_PIP, "")
+        worksheet_sample["F5"] = (find_batch(profile, batch_id) or {}).get(
+            PROFILE_RELATED_PIP, ""
+        )
 
         if lims_project_metadata:
             worksheet_sample["L9"] = lims_project_metadata.get(LIMS_HEALTH_AND_SAFETY)
@@ -377,7 +389,12 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                 # the user overwrites it with the `Sample ID` of the pool.
                 if component_name == "index" and component_data_df.empty:
                     component_data_df = pd.DataFrame(
-                        {SAMPLE_ID: [record.get(SAMPLE_ID, "") for record in lims_sample_records]}
+                        {
+                            SAMPLE_ID: [
+                                record.get(SAMPLE_ID, "")
+                                for record in lims_sample_records
+                            ]
+                        }
                     )
 
                 if component_name == "study":
@@ -522,7 +539,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                         reference_range = f"{reference_column_letter}{title_row + 1}:{reference_column_letter}{data_row_index}"
                         worksheet[f"{column_letter}{title_row + 1}"] = ArrayFormula(
                             f"{column_letter}{title_row + 1}:{column_letter}{data_row_index}",
-                            # An appropriate error message is shown to users when a value for the 
+                            # An appropriate error message is shown to users when a value for the
                             # `submitter_sample_reference` field is missing or unknown
                             # rather than the default and automatic value `#N/A`
                             # NB: Double quotes must be used in spreadsheet formulas not single quotes.
@@ -535,7 +552,9 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         if 'sample_metadata' in workbook.sheetnames:
             workbook.move_sheet(
                 'sample_metadata',
-                offset=len(workbook.sheetnames) - 1 - workbook.sheetnames.index('sample_metadata'),
+                offset=len(workbook.sheetnames)
+                - 1
+                - workbook.sheetnames.index('sample_metadata'),
             )
 
         # The `openpyxl` library cannot evaluate formulas so the spreadsheet application
@@ -551,12 +570,16 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
         workbook.save(file_path)
 
-    def carry_over_existing_rows(self, profile_id, schemas, existing_record, singlecell_record):
+    def carry_over_existing_rows(
+        self, profile_id, schemas, existing_record, singlecell_record
+    ):
         # Keep the rows of samples that have already been submitted to the Sapio's LIMS that a
         # downloaded manifest leaves out after the sample count has been increased
-        for component_name, existing_component_data in existing_record['components'].items():
+        for component_name, existing_component_data in existing_record[
+            'components'
+        ].items():
             component_data_df = singlecell_record['components'].get(component_name)
-            
+
             if component_data_df is None or not existing_component_data:
                 continue
             rows_to_keep_df = self._get_rows_to_keep(
@@ -567,7 +590,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             )
             if rows_to_keep_df.empty:
                 continue
-            
+
             # Merge the manifest's columns back into the existing record
             rows_to_keep_df = rows_to_keep_df[
                 [c for c in component_data_df.columns if c in rows_to_keep_df.columns]
@@ -589,14 +612,14 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             self._submitted_sample_ids = get_submitted_sample_ids(
                 profile.get(PROFILE_SAPIO_PROJECT_ID, ''), schemas
             )
-            
+
         sample_ids = existing_data_df[SAMPLE_ID].astype(str)
         uploaded_sample_ids = (
             set(new_data_df[SAMPLE_ID].astype(str))
             if SAMPLE_ID in new_data_df.columns
             else set()
         )
-        
+
         return existing_data_df[
             sample_ids.isin(self._submitted_sample_ids)
             & ~sample_ids.isin(uploaded_sample_ids)
@@ -685,7 +708,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                     :, ~component_df.columns.str.contains('^Unnamed')
                 ]
                 component_df = component_df.astype(object).fillna("")
-                
+
                 # The lookup columns might show a prompt instead of a value when the
                 # `submitter_sample_reference` field is missing a value or it is unknown
                 # If this occurs, the value is treated as blank and the prompt text
@@ -705,9 +728,8 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
             # to its LIMS sample by `Sample ID` but, the `Submitter Sample Reference`
             # that marked the sample as submitted must not change
             sample_df = self.new_data.get("sample")
-            if (
-                sample_df is not None
-                and {SAMPLE_ID, SUBMITTER_SAMPLE_REFERENCE} <= set(sample_df.columns)
+            if sample_df is not None and {SAMPLE_ID, SUBMITTER_SAMPLE_REFERENCE} <= set(
+                sample_df.columns
             ):
                 schemas = SinglecellSchemas().get_schema(
                     schema_name=self.schema_name, target_id=self.checklist_id
@@ -752,7 +774,8 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                     notify_singlecell_status(
                         data={'profile_id': self.profile_id},
                         msg=MESSAGES['samples_not_in_batch'].format(
-                            study_id=study_id, sample_ids=', '.join(samples_not_in_batch)
+                            study_id=study_id,
+                            sample_ids=', '.join(samples_not_in_batch),
                         ),
                         action='error',
                         html_id=self.component_info,

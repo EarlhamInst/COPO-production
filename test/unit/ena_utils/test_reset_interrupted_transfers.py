@@ -16,7 +16,9 @@ from src import celery as copo_celery
 def worker(*queue_names):
     # The `worker_ready` signal's sender is the worker's consumer
     return SimpleNamespace(
-        task_consumer=SimpleNamespace(queues=[SimpleNamespace(name=name) for name in queue_names])
+        task_consumer=SimpleNamespace(
+            queues=[SimpleNamespace(name=name) for name in queue_names]
+        )
     )
 
 
@@ -33,7 +35,8 @@ def test_processing_transfers_are_put_back_to_pending():
         {'status': 'processing'}, {'local_path': 1}
     )
     assert ena_file_transfer.return_value.set_pending.call_args_list == [
-        mock.call('tx1'), mock.call('tx2')
+        mock.call('tx1'),
+        mock.call('tx2'),
     ]
 
 

@@ -58,7 +58,9 @@ class FakeCollection:
         )
 
     def find(self, query):
-        documents = [copy.deepcopy(d) for d in self.documents if self._matches(d, query)]
+        documents = [
+            copy.deepcopy(d) for d in self.documents if self._matches(d, query)
+        ]
 
         class Cursor(list):
             def sort(self, key, direction):
@@ -104,7 +106,9 @@ class FakeCollection:
 def adapter(monkeypatch):
     collections = {}
     monkeypatch.setattr(
-        fake, 'get_collection_ref', lambda name: collections.setdefault(name, FakeCollection())
+        fake,
+        'get_collection_ref',
+        lambda name: collections.setdefault(name, FakeCollection()),
     )
     with override_settings(DEBUG=True):
         yield FakeSapioAdapter()
@@ -131,7 +135,11 @@ def profile(*batches, project_id=''):
 
 
 def field(term_name, sapio_name, term_access=None):
-    return {'term_name': term_name, 'sapio_name': sapio_name, 'term_access': term_access}
+    return {
+        'term_name': term_name,
+        'sapio_name': sapio_name,
+        'term_access': term_access,
+    }
 
 
 SCHEMAS = {
@@ -162,12 +170,19 @@ def test_first_save_creates_a_project_with_plated_samples(adapter):
     assert len(result['batch_sample_record_ids']['b1']) == 3
 
     project = adapter.read_project(
-        'PR000001', ['ProjectName', 'C_BudgetHolder'], ['SampleId', 'PlateId', 'RowPosition', 'ColPosition']
+        'PR000001',
+        ['ProjectName', 'C_BudgetHolder'],
+        ['SampleId', 'PlateId', 'RowPosition', 'ColPosition'],
     )
     assert project['exists']
-    assert project['project'] == {'ProjectName': 'ENQ0001', 'C_BudgetHolder': 'budget holder'}
+    assert project['project'] == {
+        'ProjectName': 'ENQ0001',
+        'C_BudgetHolder': 'budget holder',
+    }
     assert [(s['RowPosition'], s['ColPosition']) for s in project['samples']] == [
-        ('A', '1'), ('B', '1'), ('C', '1')
+        ('A', '1'),
+        ('B', '1'),
+        ('C', '1'),
     ]
     assert len({s['PlateId'] for s in project['samples']}) == 1
 
@@ -180,16 +195,26 @@ def test_tube_batch_is_not_plated(adapter):
 
 
 def test_lowering_the_count_keeps_submitted_samples(adapter):
-    record_ids = adapter.sync_project(profile(batch('b1', 2)))['batch_sample_record_ids']['b1']
-    sample_ids = [s['sample_id'] for s in adapter.get_project_samples('PR000001', SCHEMAS)]
+    record_ids = adapter.sync_project(profile(batch('b1', 2)))[
+        'batch_sample_record_ids'
+    ]['b1']
+    sample_ids = [
+        s['sample_id'] for s in adapter.get_project_samples('PR000001', SCHEMAS)
+    ]
     adapter.submit_manifest(
         'PR000001',
         SCHEMAS,
-        {'sample': [{'sample_id': sample_ids[0], 'submitter_sample_reference': 'sample1'}]},
+        {
+            'sample': [
+                {'sample_id': sample_ids[0], 'submitter_sample_reference': 'sample1'}
+            ]
+        },
     )
 
     # The unsubmitted sample can be removed
-    result = adapter.sync_project(profile(batch('b1', 1, record_ids=record_ids), project_id='PR000001'))
+    result = adapter.sync_project(
+        profile(batch('b1', 1, record_ids=record_ids), project_id='PR000001')
+    )
     assert result['status'] == 'success'
     assert result['batch_sample_record_ids']['b1'] == [record_ids[0]]
 
@@ -209,13 +234,15 @@ def test_manifest_is_prefilled_from_and_written_to_the_samples(adapter):
     prefilled = adapter.get_batch_samples(
         profile(batch('b1', 1), project_id='PR000001'), 'b1', SCHEMAS
     )
-    assert prefilled == [{
-        'sample_id': 'FAKE-000001',
-        'row_position': 'A',
-        'column_position': '1',
-        'submitter_sample_reference': None,
-        'applicable_regulations': None,
-    }]
+    assert prefilled == [
+        {
+            'sample_id': 'FAKE-000001',
+            'row_position': 'A',
+            'column_position': '1',
+            'submitter_sample_reference': None,
+            'applicable_regulations': None,
+        }
+    ]
 
     result = adapter.submit_manifest(
         'PR000001',
@@ -224,8 +251,12 @@ def test_manifest_is_prefilled_from_and_written_to_the_samples(adapter):
             'study': [{'health_safety': 'Yes', 'sample_return': 'No'}],
             'sample': [
                 # Protected fields such as the row position aren't written
-                {'sample_id': 'FAKE-000001', 'row_position': 'H',
-                 'submitter_sample_reference': 'sample1', 'applicable_regulations': 'UK-GDPR'},
+                {
+                    'sample_id': 'FAKE-000001',
+                    'row_position': 'H',
+                    'submitter_sample_reference': 'sample1',
+                    'applicable_regulations': 'UK-GDPR',
+                },
                 {'sample_id': 'NOT-A-SAMPLE', 'submitter_sample_reference': 'sample2'},
             ],
         },
@@ -236,18 +267,26 @@ def test_manifest_is_prefilled_from_and_written_to_the_samples(adapter):
     project = adapter.read_project(
         'PR000001',
         ['RecordId', 'C_HandS'],
-        ['RowPosition', 'C_CustomerSampleName', 'C_ApplicableRegulations', 'C_SampleReturn'],
+        [
+            'RowPosition',
+            'C_CustomerSampleName',
+            'C_ApplicableRegulations',
+            'C_SampleReturn',
+        ],
     )
     assert project['project'] == {'RecordId': result['record_id'], 'C_HandS': 'Yes'}
     # Values are swapped for the ones Sapio expects, as the Sapio adapter does
-    assert project['samples'] == [{
-        'RowPosition': 'A',
-        'C_CustomerSampleName': 'sample1',
-        'C_ApplicableRegulations': 'GDPR',
-        'C_SampleReturn': 'No',
-    }]
+    assert project['samples'] == [
+        {
+            'RowPosition': 'A',
+            'C_CustomerSampleName': 'sample1',
+            'C_ApplicableRegulations': 'GDPR',
+            'C_SampleReturn': 'No',
+        }
+    ]
     assert adapter.get_project_metadata('PR000001') == {
-        'health_and_safety': 'Yes', 'sample_return': 'No'
+        'health_and_safety': 'Yes',
+        'sample_return': 'No',
     }
 
 
@@ -255,5 +294,12 @@ def test_deleting_a_project_deletes_its_samples(adapter):
     adapter.sync_project(profile(batch('b1', 2)))
 
     assert adapter.delete_project('PR000001') == {'status': 'success'}
-    assert adapter.read_project('PR000001') == {'exists': False, 'project': {}, 'samples': []}
-    assert adapter.validate_profile_change(profile(project_id='PR000001'))['status'] == 'error'
+    assert adapter.read_project('PR000001') == {
+        'exists': False,
+        'project': {},
+        'samples': [],
+    }
+    assert (
+        adapter.validate_profile_change(profile(project_id='PR000001'))['status']
+        == 'error'
+    )

@@ -163,6 +163,7 @@ def _to_number(value):
             return value
     return value
 
+
 class _SapioSyncWarning(Exception):
     # A sync failure whose message is shown to the user as it is
     pass
@@ -183,7 +184,9 @@ def _group_samples_by_batch(batches, samples_under_project):
     profile used to have so, it claims every sample in the project that
     no other batch has.
     '''
-    samples_by_record_id = {sample.record_id: sample for sample in samples_under_project}
+    samples_by_record_id = {
+        sample.record_id: sample for sample in samples_under_project
+    }
     claimed_record_ids = {
         record_id
         for batch in batches
@@ -257,7 +260,9 @@ class SapioAdapter(LIMSAdapter):
             }
         return {"status": "success"}
 
-    def get_submitted_sample_counts(self, profile: Dict[str, Any]) -> Dict[str, Dict[str, int]]:
+    def get_submitted_sample_counts(
+        self, profile: Dict[str, Any]
+    ) -> Dict[str, Dict[str, int]]:
         # Samples that have a customer's name associated with them have been
         # submitted, so the batch they belong to can no longer be changed
         sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
@@ -277,7 +282,9 @@ class SapioAdapter(LIMSAdapter):
                 ),
                 'total': len(batch_samples),
             }
-            for batch, batch_samples in _group_samples_by_batch(batches, samples_under_project)
+            for batch, batch_samples in _group_samples_by_batch(
+                batches, samples_under_project
+            )
         }
 
     def delete_samples(self, record_ids: List[int]) -> Dict[str, str]:
@@ -288,7 +295,9 @@ class SapioAdapter(LIMSAdapter):
             page_criteria = None
             while True:
                 page = Sapio().dataRecordManager.query_data_records_by_id(
-                    SAPIO_SAMPLE_DATA_TYPE, list(record_ids), paging_criteria=page_criteria
+                    SAPIO_SAMPLE_DATA_TYPE,
+                    list(record_ids),
+                    paging_criteria=page_criteria,
                 )
                 records.extend(page.result_list)
                 if not page.is_next_page_available:
@@ -300,7 +309,10 @@ class SapioAdapter(LIMSAdapter):
         except Exception as e:
             l.exception(e)
             l.error(f"Failed to delete sapio samples {record_ids}. Error: {e}")
-            return {"status": "warning", "message": MESSAGES['sapio_project_update_failed']}
+            return {
+                "status": "warning",
+                "message": MESSAGES['sapio_project_update_failed'],
+            }
         return {"status": "success"}
 
     def _resize_batch(
@@ -315,7 +327,8 @@ class SapioAdapter(LIMSAdapter):
         # Returns the batch's samples and the samples to delete from Sapio.
         no_of_samples = int(batch.get(PROFILE_NO_OF_SAMPLES) or 0)
         batch_samples = sorted(
-            batch_samples, key=lambda sample: sample.get_field_value(SAPIO_PLATE_ID) or ''
+            batch_samples,
+            key=lambda sample: sample.get_field_value(SAPIO_PLATE_ID) or '',
         )
 
         if len(batch_samples) < no_of_samples:
@@ -324,8 +337,11 @@ class SapioAdapter(LIMSAdapter):
                     data_type_name=SAPIO_SAMPLE_DATA_TYPE,
                     field_map_list=[
                         {
-                            SAPIO_EXEMPLAR_SAMPLE_TYPE: batch.get(PROFILE_SAMPLE_TYPE) or '',
-                            SAPIO_CONTAINER_TYPE: (batch.get(PROFILE_CONTAINER_TYPE) or '').capitalize(),
+                            SAPIO_EXEMPLAR_SAMPLE_TYPE: batch.get(PROFILE_SAMPLE_TYPE)
+                            or '',
+                            SAPIO_CONTAINER_TYPE: (
+                                batch.get(PROFILE_CONTAINER_TYPE) or ''
+                            ).capitalize(),
                             SAPIO_LIBRARY_TYPE: batch.get(PROFILE_LIBRARY_TYPE) or '',
                             SAPIO_EXEMPLAR_SAMPLE_STATUS: 'Logged',
                         }
@@ -333,10 +349,16 @@ class SapioAdapter(LIMSAdapter):
                     ],
                 )
             except SapioServerException as e:
-                body = getattr(getattr(e.client_error, "response", None), "text", "") or ""
+                body = (
+                    getattr(getattr(e.client_error, "response", None), "text", "") or ""
+                )
                 if "Duplicate values exist on fields that must be unique" in body:
-                    l.error(f"Sapio sample ID duplication when creating samples: {body}")
-                    raise _SapioSyncWarning(MESSAGES['sapio_duplicate_sample_ids']) from e
+                    l.error(
+                        f"Sapio sample ID duplication when creating samples: {body}"
+                    )
+                    raise _SapioSyncWarning(
+                        MESSAGES['sapio_duplicate_sample_ids']
+                    ) from e
                 raise
             new_samples: List[PyRecordModel] = Sapio().inst_man.add_existing_records(
                 sample_records
@@ -375,7 +397,9 @@ class SapioAdapter(LIMSAdapter):
                     plate.remove_children(samples_on_plate)
             project.remove_children(samples_to_remove)
             batch_samples = [
-                sample for sample in batch_samples if sample.record_id not in removed_record_ids
+                sample
+                for sample in batch_samples
+                if sample.record_id not in removed_record_ids
             ]
 
         return batch_samples, samples_to_remove
@@ -383,7 +407,10 @@ class SapioAdapter(LIMSAdapter):
     def _fill_plate(self, plate: PyRecordModel, unplated_samples: List[PyRecordModel]):
         # Place samples in the plate's empty wells, column by column
         taken_wells = {
-            (sample.get_field_value(SAPIO_COL_POSITION), sample.get_field_value(SAPIO_ROW_POSITION))
+            (
+                sample.get_field_value(SAPIO_COL_POSITION),
+                sample.get_field_value(SAPIO_ROW_POSITION),
+            )
             for sample in plate.get_children_of_type(SAPIO_SAMPLE_DATA_TYPE)
         }
         samples_for_plate: List[PyRecordModel] = []
@@ -394,7 +421,9 @@ class SapioAdapter(LIMSAdapter):
                 if (str(column), row) in taken_wells:
                     continue
                 sample = unplated_samples.pop(0)
-                sample.set_field_value(SAPIO_PLATE_ID, plate.get_field_value(SAPIO_PLATE_ID))
+                sample.set_field_value(
+                    SAPIO_PLATE_ID, plate.get_field_value(SAPIO_PLATE_ID)
+                )
                 sample.set_field_value(SAPIO_COL_POSITION, str(column))
                 sample.set_field_value(SAPIO_ROW_POSITION, row)
                 samples_for_plate.append(sample)
@@ -454,7 +483,9 @@ class SapioAdapter(LIMSAdapter):
         return bool(unplated_samples)
 
     def _take_batch_off_plates(
-        self, plates_under_project: List[PyRecordModel], batch_samples: List[PyRecordModel]
+        self,
+        plates_under_project: List[PyRecordModel],
+        batch_samples: List[PyRecordModel],
     ):
         # Take a batch's samples off any plates they were placed on while
         # its container type was 'plate'. Their well elements are removed
@@ -553,8 +584,8 @@ class SapioAdapter(LIMSAdapter):
             else:
                 well_elements_to_delete.append(well_element)
 
-        # Samples are treated as both the original source and the aliquot 
-        # if they are placed directly onto a plate without being split 
+        # Samples are treated as both the original source and the aliquot
+        # if they are placed directly onto a plate without being split
         # or transferred from another container.
         new_well_elements = [
             {
@@ -594,7 +625,9 @@ class SapioAdapter(LIMSAdapter):
         created_sample_record_ids: List[int] = []
 
         # ProjectName is Required in Sapio; use related_enq with fallback to profile title.
-        project_name = profile.get(PROFILE_RELATED_ENQ) or profile.get(PROFILE_TITLE) or ""
+        project_name = (
+            profile.get(PROFILE_RELATED_ENQ) or profile.get(PROFILE_TITLE) or ""
+        )
         if not project_name:
             return {"status": "success", "project_id": project_id}
         project_record = None
@@ -610,10 +643,13 @@ class SapioAdapter(LIMSAdapter):
                 if profile.get(PROFILE_BUDGET_HOLDER):
                     project_fields[SAPIO_BUDGET_HOLDER] = profile[PROFILE_BUDGET_HOLDER]
                 project_records = Sapio().dataRecordManager.add_data_records_with_data(
-                    data_type_name=SAPIO_PROJECT_DATA_TYPE, field_map_list=[project_fields]
+                    data_type_name=SAPIO_PROJECT_DATA_TYPE,
+                    field_map_list=[project_fields],
                 )
 
-                project_id = project_records[0].get_field_value(SAPIO_PROJECT_IDENTIFIER)
+                project_id = project_records[0].get_field_value(
+                    SAPIO_PROJECT_IDENTIFIER
+                )
                 project_record = project_records[0]
 
                 # Attach the new project to Directory 1 (the root directory in Sapio)
@@ -630,7 +666,9 @@ class SapioAdapter(LIMSAdapter):
                 directory: PyRecordModel = Sapio().inst_man.add_existing_record(
                     directory_record
                 )
-                Sapio().relationship_man.load_children([directory], SAPIO_PROJECT_DATA_TYPE)
+                Sapio().relationship_man.load_children(
+                    [directory], SAPIO_PROJECT_DATA_TYPE
+                )
                 project: PyRecordModel = Sapio().inst_man.add_existing_record(
                     project_record
                 )
@@ -681,7 +719,9 @@ class SapioAdapter(LIMSAdapter):
             plates_under_project: List[PyRecordModel] = project.get_children_of_type(
                 SAPIO_PLATE_DATA_TYPE
             )
-            Sapio().relationship_man.load_children(plates_under_project, SAPIO_SAMPLE_DATA_TYPE)
+            Sapio().relationship_man.load_children(
+                plates_under_project, SAPIO_SAMPLE_DATA_TYPE
+            )
 
             # Each batch's samples are synced on their own so that the
             # types of one batch are never written to another batch's samples
@@ -691,7 +731,11 @@ class SapioAdapter(LIMSAdapter):
                 get_sample_batches(profile), samples_under_project
             ):
                 batch_samples, removed_samples = self._resize_batch(
-                    project, plates_under_project, batch, batch_samples, created_sample_record_ids
+                    project,
+                    plates_under_project,
+                    batch,
+                    batch_samples,
+                    created_sample_record_ids,
                 )
                 samples_to_remove.extend(removed_samples)
 
@@ -726,7 +770,9 @@ class SapioAdapter(LIMSAdapter):
 
             # Give each plated sample a well element so that it shows
             # as a coloured well in Sapio's Plate View
-            self._sync_plate_well_elements(project.get_children_of_type(SAPIO_PLATE_DATA_TYPE))
+            self._sync_plate_well_elements(
+                project.get_children_of_type(SAPIO_PLATE_DATA_TYPE)
+            )
 
             if samples_left_unplated:
                 l.error("Not all samples have been assigned to plates!")
@@ -820,12 +866,16 @@ class SapioAdapter(LIMSAdapter):
             if not project:
                 return {
                     'status': 'error',
-                    'message': MESSAGES['sapio_project_not_found'].format(project_id=project_id),
+                    'message': MESSAGES['sapio_project_not_found'].format(
+                        project_id=project_id
+                    ),
                 }
             summary = {'status': 'success', 'message': ''}
 
             # 1. Department
-            summary['department'] = self._attach_project_to_department(project, dry_run=dry_run)
+            summary['department'] = self._attach_project_to_department(
+                project, dry_run=dry_run
+            )
 
             # 2. Batches and 3. container types
             Sapio().relationship_man.load_children([project], SAPIO_SAMPLE_DATA_TYPE)
@@ -840,7 +890,11 @@ class SapioAdapter(LIMSAdapter):
                 ]
                 container_type = (batch.get(PROFILE_CONTAINER_TYPE) or '').capitalize()
                 for sample in batch_samples:
-                    if container_type and sample.get_field_value(SAPIO_CONTAINER_TYPE) != container_type:
+                    if (
+                        container_type
+                        and sample.get_field_value(SAPIO_CONTAINER_TYPE)
+                        != container_type
+                    ):
                         summary['container_types_fixed'] += 1
                         if not dry_run:
                             sample.set_field_value(SAPIO_CONTAINER_TYPE, container_type)
@@ -928,7 +982,9 @@ class SapioAdapter(LIMSAdapter):
         self, profile: Dict[str, Any], batch_id: str, schemas: Dict[str, Any]
     ) -> List[Dict[str, Any]]:
         project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
-        samples_under_project = self._load_project_samples(project_id) if project_id else []
+        samples_under_project = (
+            self._load_project_samples(project_id) if project_id else []
+        )
         for batch, batch_samples in _group_samples_by_batch(
             get_sample_batches(profile), samples_under_project
         ):
@@ -956,7 +1012,9 @@ class SapioAdapter(LIMSAdapter):
             SAPIO_SAMPLE_DATA_TYPE
         )
 
-        metadata = {LIMS_HEALTH_AND_SAFETY: project.get_field_value(SAPIO_HEALTH_AND_SAFETY)}
+        metadata = {
+            LIMS_HEALTH_AND_SAFETY: project.get_field_value(SAPIO_HEALTH_AND_SAFETY)
+        }
         if samples_under_project:
             metadata[LIMS_SAMPLE_RETURN] = samples_under_project[0].get_field_value(
                 SAPIO_SAMPLE_RETURN
@@ -973,7 +1031,8 @@ class SapioAdapter(LIMSAdapter):
             (
                 child
                 for child in sample.get_children_of_type(SAPIO_QC_DATUM_DATA_TYPE)
-                if child.get_field_value(SAPIO_DATUM_TYPE) == CUSTOMER_SUPPLIED_DATUM_TYPE
+                if child.get_field_value(SAPIO_DATUM_TYPE)
+                == CUSTOMER_SUPPLIED_DATUM_TYPE
             ),
             None,
         )
@@ -989,8 +1048,8 @@ class SapioAdapter(LIMSAdapter):
         )
 
         # A field from the schema can only point to one record type in Sapio
-        # so, relevant sample fields (like 'Concentration' and 'Volume') are 
-        # copied onto the `QCDatum` record in Sapio since more than one 
+        # so, relevant sample fields (like 'Concentration' and 'Volume') are
+        # copied onto the `QCDatum` record in Sapio since more than one
         # record type applies to them.
         for sample_field, qc_datum_field in SAMPLE_TO_QC_DATUM_FIELDS.items():
             value = sample.get_field_value(sample_field)
@@ -1010,7 +1069,9 @@ class SapioAdapter(LIMSAdapter):
         if index_barcodes:
             index_barcode = index_barcodes[0]
         else:
-            index_barcode = Sapio().inst_man.add_new_record(SAPIO_INDEX_BARCODE_DATA_TYPE)
+            index_barcode = Sapio().inst_man.add_new_record(
+                SAPIO_INDEX_BARCODE_DATA_TYPE
+            )
             sample.add_child(index_barcode)
 
         for sapio_field, value in index_values.items():
@@ -1063,7 +1124,9 @@ class SapioAdapter(LIMSAdapter):
         if not project_records or len(project_records) == 0:
             return {
                 "status": "error",
-                "message": MESSAGES['sapio_project_not_found'].format(project_id=project_id),
+                "message": MESSAGES['sapio_project_not_found'].format(
+                    project_id=project_id
+                ),
             }
 
         project_record = project_records[0]
@@ -1111,25 +1174,29 @@ class SapioAdapter(LIMSAdapter):
 
         project_sapio_mapping = sapio_object_dict.get(SAPIO_PROJECT_DATA_TYPE, {})
         sample_sapio_mapping = sapio_object_dict.get(SAPIO_SAMPLE_DATA_TYPE, {})
-        
-        # 'QC' means Quality control. It refers to the lab measurements 
+
+        # 'QC' means Quality control. It refers to the lab measurements
         # that check whether samples meet required sequence standards.
         qc_datum_sapio_mapping = sapio_object_dict.get(SAPIO_QC_DATUM_DATA_TYPE, {})
-        
+
         index_barcode_sapio_mapping = {
             term_name: sapio_field
-            for term_name, sapio_field in sapio_object_dict.get(SAPIO_INDEX_BARCODE_DATA_TYPE, {}).items()
+            for term_name, sapio_field in sapio_object_dict.get(
+                SAPIO_INDEX_BARCODE_DATA_TYPE, {}
+            ).items()
             if sapio_field != SAPIO_SAMPLE_ID
         }
 
-        # QC values that customers supply reside on a 'QCDatum' in Sapio and are displayed 
-        # as 'Instrument Data' while the indices reside on a 'IndexBarcode' child that 
+        # QC values that customers supply reside on a 'QCDatum' in Sapio and are displayed
+        # as 'Instrument Data' while the indices reside on a 'IndexBarcode' child that
         # is displayed as 'Assigned Index' in Sapio.
-        # Existing 'QCDatum' and 'IndexBarcode' children are loaded for 
+        # Existing 'QCDatum' and 'IndexBarcode' children are loaded for
         # existing project samples to avoid creating duplicates.
         if samples_under_project:
             if qc_datum_sapio_mapping:
-                Sapio().relationship_man.load_children(samples_under_project, SAPIO_QC_DATUM_DATA_TYPE)
+                Sapio().relationship_man.load_children(
+                    samples_under_project, SAPIO_QC_DATUM_DATA_TYPE
+                )
             if index_barcode_sapio_mapping:
                 Sapio().relationship_man.load_children(
                     samples_under_project, SAPIO_INDEX_BARCODE_DATA_TYPE
@@ -1199,7 +1266,7 @@ class SapioAdapter(LIMSAdapter):
                         if column in qc_datum_sapio_mapping
                         and not _is_blank(row[column])
                     }
-                    
+
                     if qc_values:
                         self._set_customer_supplied_qc_datum(sapio_sample, qc_values)
 
@@ -1209,7 +1276,7 @@ class SapioAdapter(LIMSAdapter):
                         if column in index_barcode_sapio_mapping
                         and not _is_blank(row[column])
                     }
-                    
+
                     # The `submitter_library_name` field is mandatory so an 'IndexBarcode'
                     # record type in Sapio is only created when an index value is also provided
                     if any(field != SAPIO_OTHER_SAMPLE_ID for field in index_values):
@@ -1231,7 +1298,9 @@ class SapioAdapter(LIMSAdapter):
 
         return {
             "status": "success",
-            "message": MESSAGES['sapio_manifest_submitted'].format(project_id=project_id),
+            "message": MESSAGES['sapio_manifest_submitted'].format(
+                project_id=project_id
+            ),
             "record_id": project.record_id,
             "skipped_samples": [],
         }

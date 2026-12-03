@@ -26,7 +26,12 @@ CHECKLIST = {
     'primary_id': 'ERC000011',
     'name': 'ENA default sample checklist',
     'fields': {
-        'organism': {'name': 'organism', 'label': 'Organism', 'mandatory': 'mandatory', 'type': 'TEXT_FIELD'},
+        'organism': {
+            'name': 'organism',
+            'label': 'Organism',
+            'mandatory': 'mandatory',
+            'type': 'TEXT_FIELD',
+        },
         'sex': {
             'name': 'sex',
             'label': 'Sex',
@@ -40,21 +45,26 @@ CHECKLIST = {
 
 def samples_left(requested_sample_count, uploaded_sample_count):
     with mock.patch.object(edp_utils, 'Sample') as sample_da:
-        count_documents = sample_da.return_value.get_collection_handle.return_value.count_documents
+        count_documents = (
+            sample_da.return_value.get_collection_handle.return_value.count_documents
+        )
         count_documents.return_value = uploaded_sample_count
         profile = {'_id': PROFILE_ID, 'no_of_samples': requested_sample_count}
         return edp_utils.get_samples_left_to_upload(profile), count_documents
 
 
-@pytest.mark.parametrize('requested, uploaded, expected', [
-    ('5', 0, 5),
-    ('5', 2, 3),
-    (' 5 ', 2, 3),  # the form's field is free text
-    ('5', 5, 0),
-    ('2', 5, 0),  # never negative
-    ('', 0, 0),
-    (None, 0, 0),
-])
+@pytest.mark.parametrize(
+    'requested, uploaded, expected',
+    [
+        ('5', 0, 5),
+        ('5', 2, 3),
+        (' 5 ', 2, 3),  # the form's field is free text
+        ('5', 5, 0),
+        ('2', 5, 0),  # never negative
+        ('', 0, 0),
+        (None, 0, 0),
+    ],
+)
 def test_samples_left_to_upload(requested, uploaded, expected):
     result, _ = samples_left(requested, uploaded)
 
@@ -65,11 +75,16 @@ def test_counts_only_samples_in_the_profile_that_are_not_deleted():
     _, count_documents = samples_left('5', 0)
 
     query = count_documents.call_args.args[0]
-    assert query == {'profile_id': PROFILE_ID, 'deleted': edp_utils.helpers.get_not_deleted_flag()}
+    assert query == {
+        'profile_id': PROFILE_ID,
+        'deleted': edp_utils.helpers.get_not_deleted_flag(),
+    }
 
 
 def check(profile, samples_left_to_upload=0):
-    with mock.patch.object(edp_utils, 'get_samples_left_to_upload', return_value=samples_left_to_upload):
+    with mock.patch.object(
+        edp_utils, 'get_samples_left_to_upload', return_value=samples_left_to_upload
+    ):
         return edp_utils.check_blank_sample_manifest(profile)
 
 
@@ -93,7 +108,12 @@ def test_other_profile_types_are_not_checked():
 
 def manifest_worksheet(editable_row_count):
     file = BytesIO()
-    write_manifest(CHECKLIST, with_read=False, file_path=file, editable_row_count=editable_row_count)
+    write_manifest(
+        CHECKLIST,
+        with_read=False,
+        file_path=file,
+        editable_row_count=editable_row_count,
+    )
     return openpyxl.load_workbook(BytesIO(file.getvalue())).worksheets[0]
 
 
@@ -146,42 +166,66 @@ def test_manifest_without_a_row_limit_has_no_greyed_out_rows():
 
 
 def validate_upload(sample_names, existing_sample_names=(), samples_left_to_upload=0):
-    checklist = {'fields': {**CHECKLIST['fields'], 'sample': {'label': 'Sample', 'mandatory': 'mandatory'}}}
+    checklist = {
+        'fields': {
+            **CHECKLIST['fields'],
+            'sample': {'label': 'Sample', 'mandatory': 'mandatory'},
+        }
+    }
     data = pd.DataFrame({'sample': list(sample_names)})
     profile = {'_id': PROFILE_ID, 'type': 'ei_edp'}
-    with mock.patch.object(edp_validators, 'Sample') as sample_da, \
-            mock.patch.object(
-                edp_validators, 'get_samples_left_to_upload', return_value=samples_left_to_upload
-            ) as get_samples_left_to_upload:
+    with mock.patch.object(edp_validators, 'Sample') as sample_da, mock.patch.object(
+        edp_validators,
+        'get_samples_left_to_upload',
+        return_value=samples_left_to_upload,
+    ) as get_samples_left_to_upload:
         distinct = sample_da.return_value.get_collection_handle.return_value.distinct
         distinct.return_value = list(existing_sample_names)
         # The profile is passed to every validator by `EnaCheckListSpreadsheet`
         errors, _, flag, _ = edp_validators.SampleCountValidator(
-            profile_id=PROFILE_ID, profile=profile, fields=None, data=data, errors=[],
-            warnings=[], flag=True, checklist=checklist, isupdate=False,
+            profile_id=PROFILE_ID,
+            profile=profile,
+            fields=None,
+            data=data,
+            errors=[],
+            warnings=[],
+            flag=True,
+            checklist=checklist,
+            isupdate=False,
         ).validate()
         get_samples_left_to_upload.assert_called_once_with(profile, None)
         return errors, flag, distinct
 
 
-@pytest.mark.parametrize('sample_names, samples_left_to_upload', [
-    (['s1', 's2', 's3'], 3),  # exactly the samples left
-    (['s1', 's2'], 3),
-    (['s1', 's1'], 1),  # the same sample twice is one sample
-    (['s1', '', 'nan'], 1),  # blank cells are not samples
-])
+@pytest.mark.parametrize(
+    'sample_names, samples_left_to_upload',
+    [
+        (['s1', 's2', 's3'], 3),  # exactly the samples left
+        (['s1', 's2'], 3),
+        (['s1', 's1'], 1),  # the same sample twice is one sample
+        (['s1', '', 'nan'], 1),  # blank cells are not samples
+    ],
+)
 def test_upload_within_the_samples_left_passes(sample_names, samples_left_to_upload):
-    errors, flag, _ = validate_upload(sample_names, samples_left_to_upload=samples_left_to_upload)
+    errors, flag, _ = validate_upload(
+        sample_names, samples_left_to_upload=samples_left_to_upload
+    )
 
     assert flag
     assert errors == []
 
 
 def test_upload_with_more_samples_than_are_left_fails():
-    errors, flag, _ = validate_upload(['s1', 's2', 's3', 's4'], samples_left_to_upload=3)
+    errors, flag, _ = validate_upload(
+        ['s1', 's2', 's3', 's4'], samples_left_to_upload=3
+    )
 
     assert not flag
-    assert errors == [MESSAGES['too_many_samples'].format(new_sample_count=4, samples_left_to_upload=3)]
+    assert errors == [
+        MESSAGES['too_many_samples'].format(
+            new_sample_count=4, samples_left_to_upload=3
+        )
+    ]
 
 
 def test_existing_samples_in_the_upload_are_updates_and_not_counted():
@@ -198,41 +242,65 @@ def test_existing_samples_in_the_upload_are_updates_and_not_counted():
 
 
 def test_updating_samples_passes_when_no_samples_are_left():
-    errors, flag, _ = validate_upload(['s1', 's2'], existing_sample_names=['s1', 's2'], samples_left_to_upload=0)
+    errors, flag, _ = validate_upload(
+        ['s1', 's2'], existing_sample_names=['s1', 's2'], samples_left_to_upload=0
+    )
 
     assert flag
 
 
-def check_submission(selected_sample_ids, submitted_sample_ids=(), requested='3', profile_type='ei_edp'):
+def check_submission(
+    selected_sample_ids, submitted_sample_ids=(), requested='3', profile_type='ei_edp'
+):
     # A profile with one batch of `requested` samples. The database returns
     # the submitted samples and the selected samples.
     profile = {'_id': PROFILE_ID, 'type': profile_type, 'no_of_samples': requested}
     with mock.patch.object(edp_utils, 'Sample') as sample_da:
         find = sample_da.return_value.get_collection_handle.return_value.find
         find.return_value = [
-            {'_id': sample_id, 'biosampleAccession': f'SAMEA{sample_id}'} for sample_id in submitted_sample_ids
+            {'_id': sample_id, 'biosampleAccession': f'SAMEA{sample_id}'}
+            for sample_id in submitted_sample_ids
         ] + [
-            {'_id': sample_id} for sample_id in selected_sample_ids if sample_id not in submitted_sample_ids
+            {'_id': sample_id}
+            for sample_id in selected_sample_ids
+            if sample_id not in submitted_sample_ids
         ]
-        return edp_utils.check_sample_submission(profile, list(selected_sample_ids)), find
+        return (
+            edp_utils.check_sample_submission(profile, list(selected_sample_ids)),
+            find,
+        )
 
 
-@pytest.mark.parametrize('selected, submitted', [
-    (['s1', 's2', 's3'], []),  # exactly the samples requested
-    (['s3'], ['s1', 's2']),
-    (['s1', 's2', 's3'], ['s1', 's2', 's3']),  # submitted again as updates
-])
+@pytest.mark.parametrize(
+    'selected, submitted',
+    [
+        (['s1', 's2', 's3'], []),  # exactly the samples requested
+        (['s3'], ['s1', 's2']),
+        (['s1', 's2', 's3'], ['s1', 's2', 's3']),  # submitted again as updates
+    ],
+)
 def test_submission_within_the_requested_samples_passes(selected, submitted):
     result, _ = check_submission(selected, submitted)
 
     assert result == {'status': 'success', 'message': ''}
 
 
-@pytest.mark.parametrize('selected, submitted, left', [
-    (['s1', 's2', 's3', 's4', 's5'], [], 3),  # 5 pending samples but only 3 requested
-    (['s1', 's4'], ['s1', 's2', 's3'], 0),  # 's1' is an update, 's4' is one too many
-    (['s3', 's4'], ['s1', 's2'], 1),
-])
+@pytest.mark.parametrize(
+    'selected, submitted, left',
+    [
+        (
+            ['s1', 's2', 's3', 's4', 's5'],
+            [],
+            3,
+        ),  # 5 pending samples but only 3 requested
+        (
+            ['s1', 's4'],
+            ['s1', 's2', 's3'],
+            0,
+        ),  # 's1' is an update, 's4' is one too many
+        (['s3', 's4'], ['s1', 's2'], 1),
+    ],
+)
 def test_submission_with_more_samples_than_requested_fails(selected, submitted, left):
     result, _ = check_submission(selected, submitted)
 
@@ -265,17 +333,25 @@ def test_submission_under_other_profile_types_is_not_checked():
 
 
 def submit(profile_type, check_result):
-    with mock.patch.object(broker_module, 'DAComponent'), \
-            mock.patch.object(broker_module, 'Profile') as profile_da, \
-            mock.patch.object(broker_module, 'copo_sample') as copo_sample, \
-            mock.patch.object(
-                broker_module.edp_utils, 'check_sample_submission', return_value=check_result
-            ) as check_sample_submission:
+    with mock.patch.object(broker_module, 'DAComponent'), mock.patch.object(
+        broker_module, 'Profile'
+    ) as profile_da, mock.patch.object(
+        broker_module, 'copo_sample'
+    ) as copo_sample, mock.patch.object(
+        broker_module.edp_utils, 'check_sample_submission', return_value=check_result
+    ) as check_sample_submission:
         profile = {'_id': PROFILE_ID, 'type': profile_type}
         profile_da.return_value.get_record.return_value = profile
-        copo_sample.submit_sample.return_value = {'status': 'success', 'message': 'queued'}
+        copo_sample.submit_sample.return_value = {
+            'status': 'success',
+            'message': 'queued',
+        }
         broker = broker_module.BrokerDA(
-            context={}, component='sample', profile_id=PROFILE_ID, target_ids=['s1'], request_dict={}
+            context={},
+            component='sample',
+            profile_id=PROFILE_ID,
+            target_ids=['s1'],
+            request_dict={},
         )
         feedback = broker.do_submit_sample()['action_feedback']
         return feedback, profile, check_sample_submission, copo_sample.submit_sample
@@ -328,26 +404,40 @@ def test_manifest_is_checked_against_its_own_batch():
     assert edp_validators.SampleCountValidator.batch_id is None
 
 
-@pytest.mark.parametrize('batch_id, expected_query', [
-    # Samples uploaded before batches existed belong to the first batch
-    ('b1', {'$or': [
-        {'edp_batch_id': 'b1'},
-        {'edp_batch_id': {'$exists': False}},
-        {'edp_batch_id': {'$in': ['', None]}},
-    ]}),
-    ('b2', {'edp_batch_id': 'b2'}),
-])
+@pytest.mark.parametrize(
+    'batch_id, expected_query',
+    [
+        # Samples uploaded before batches existed belong to the first batch
+        (
+            'b1',
+            {
+                '$or': [
+                    {'edp_batch_id': 'b1'},
+                    {'edp_batch_id': {'$exists': False}},
+                    {'edp_batch_id': {'$in': ['', None]}},
+                ]
+            },
+        ),
+        ('b2', {'edp_batch_id': 'b2'}),
+    ],
+)
 def test_samples_left_to_upload_for_a_batch(batch_id, expected_query):
     profile = {'_id': PROFILE_ID, 'sample_batches': BATCHES}
     with mock.patch.object(edp_utils, 'Sample') as sample_da:
-        count_documents = sample_da.return_value.get_collection_handle.return_value.count_documents
+        count_documents = (
+            sample_da.return_value.get_collection_handle.return_value.count_documents
+        )
         count_documents.return_value = 1
         result = edp_utils.get_samples_left_to_upload(profile, batch_id)
 
     no_of_samples = {'b1': 2, 'b2': 3}[batch_id]
     assert result == no_of_samples - 1
     query = count_documents.call_args.args[0]
-    assert {key: value for key, value in query.items() if key not in ('profile_id', 'deleted')} == expected_query
+    assert {
+        key: value
+        for key, value in query.items()
+        if key not in ('profile_id', 'deleted')
+    } == expected_query
 
 
 def test_unknown_batch_has_no_samples_left():
@@ -356,12 +446,15 @@ def test_unknown_batch_has_no_samples_left():
     assert edp_utils.get_samples_left_to_upload(profile, 'nope') == 0
 
 
-@pytest.mark.parametrize('batches, batch_id, expected', [
-    (BATCHES, 'b2', 'b2'),
-    (BATCHES, 'nope', ''),
-    (BATCHES, '', ''),  # the user must choose one of the batches
-    (BATCHES[:1], '', 'b1'),  # the only batch is used
-])
+@pytest.mark.parametrize(
+    'batches, batch_id, expected',
+    [
+        (BATCHES, 'b2', 'b2'),
+        (BATCHES, 'nope', ''),
+        (BATCHES, '', ''),  # the user must choose one of the batches
+        (BATCHES[:1], '', 'b1'),  # the only batch is used
+    ],
+)
 def test_upload_batch(batches, batch_id, expected):
     profile = {'_id': PROFILE_ID, 'sample_batches': batches}
 
@@ -381,9 +474,14 @@ def test_submission_is_counted_per_batch():
         {'_id': 's6', 'edp_batch_id': 'b1'},
     ]
     with mock.patch.object(edp_utils, 'Sample') as sample_da:
-        sample_da.return_value.get_collection_handle.return_value.find.return_value = samples
+        sample_da.return_value.get_collection_handle.return_value.find.return_value = (
+            samples
+        )
 
-        assert edp_utils.check_sample_submission(profile, ['s4', 's5'])['status'] == 'success'
+        assert (
+            edp_utils.check_sample_submission(profile, ['s4', 's5'])['status']
+            == 'success'
+        )
         result = edp_utils.check_sample_submission(profile, ['s6'])
 
     assert result == {

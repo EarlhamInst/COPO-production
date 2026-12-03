@@ -16,11 +16,17 @@ from bson import ObjectId
 from src.apps.ei_edp.utils import edp_utils, sample_batches
 from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
 from src.apps.ei_edp.utils.lims.sapio import adapter as sapio_adapter
-from src.apps.ei_edp.utils.lims.sapio.adapter import SapioAdapter, _group_samples_by_batch
+from src.apps.ei_edp.utils.lims.sapio.adapter import (
+    SapioAdapter,
+    _group_samples_by_batch,
+)
 
 PROJECT_ID = 'PR0001'
 TISSUE = {
-    'no_of_samples': '3', 'sample_type': 'Tissue', 'container_type': 'plate', 'library_type': '',
+    'no_of_samples': '3',
+    'sample_type': 'Tissue',
+    'container_type': 'plate',
+    'library_type': '',
     'related_pip': 'PIP-1',
 }
 
@@ -39,10 +45,16 @@ def batch(batch_id, record_ids, **fields):
 
 # --- Checking the fields that users enter ---
 
+
 def test_valid_fields_are_tidied_up():
     cleaned, errors = sample_batches.clean_batch_fields(
-        {'no_of_samples': ' 3 ', 'sample_type': ' Tissue ', 'container_type': 'plate', 'library_type': '',
-         'related_pip': ' pip-12 '}
+        {
+            'no_of_samples': ' 3 ',
+            'sample_type': ' Tissue ',
+            'container_type': 'plate',
+            'library_type': '',
+            'related_pip': ' pip-12 ',
+        }
     )
 
     assert errors == []
@@ -75,10 +87,13 @@ def test_number_of_samples_must_be_1_or_more(raw):
     assert errors == [MESSAGES['invalid_batch_sample_count'].format(sample_count=raw)]
 
 
-@pytest.mark.parametrize('field, label', [
-    ('sample_type', 'Sample type'),
-    ('container_type', 'Container type'),
-])
+@pytest.mark.parametrize(
+    'field, label',
+    [
+        ('sample_type', 'Sample type'),
+        ('container_type', 'Container type'),
+    ],
+)
 def test_sample_and_container_types_are_required(field, label):
     _, errors = sample_batches.clean_batch_fields({**TISSUE, field: ''})
 
@@ -97,17 +112,24 @@ def test_library_type_is_dropped_for_other_sample_types():
 
 @pytest.mark.parametrize('sample_type', ['Pre-made library', 'pre-made library pool'])
 def test_library_type_is_required_for_premade_libraries(sample_type):
-    _, errors = sample_batches.clean_batch_fields({**TISSUE, 'sample_type': sample_type})
+    _, errors = sample_batches.clean_batch_fields(
+        {**TISSUE, 'sample_type': sample_type}
+    )
     assert errors == [MESSAGES['missing_batch_field'].format(field='Library type')]
 
     cleaned, errors = sample_batches.clean_batch_fields(
-        {**TISSUE, 'sample_type': sample_type, 'library_type': 'Illumina premade library'}
+        {
+            **TISSUE,
+            'sample_type': sample_type,
+            'library_type': 'Illumina premade library',
+        }
     )
     assert errors == []
     assert cleaned['library_type'] == 'Illumina premade library'
 
 
 # --- Reading a profile's batches ---
+
 
 def test_profile_fields_are_read_as_one_batch():
     # i.e. a profile saved before batches existed
@@ -141,7 +163,10 @@ def test_profile_fields_are_moved_into_a_batch():
     (query, update), _ = collection.update_one.call_args
     assert query == {'_id': 'p1'}
     assert update['$unset'] == {
-        'no_of_samples': '', 'sample_type': '', 'container_type': '', 'library_type': '',
+        'no_of_samples': '',
+        'sample_type': '',
+        'container_type': '',
+        'library_type': '',
         'related_pip': '',
     }
     assert update['$set']['sample_batches'][0]['sample_type'] == 'Tissue'
@@ -168,7 +193,10 @@ def test_batches_saved_before_each_had_a_jira_pip_use_the_profiles():
         'sample_batches': [batch('b1', [1]), batch('b2', [2], related_pip='PIP-2')],
     }
 
-    assert [b['related_pip'] for b in sample_batches.get_sample_batches(profile)] == ['PIP-1', 'PIP-2']
+    assert [b['related_pip'] for b in sample_batches.get_sample_batches(profile)] == [
+        'PIP-1',
+        'PIP-2',
+    ]
     # The saved batches are left as they are
     assert 'related_pip' not in profile['sample_batches'][0]
 
@@ -182,6 +210,7 @@ def test_profile_with_batches_is_not_moved_again():
 
 
 # --- Pairing batches with their Sapio samples ---
+
 
 class FakeSample:
     def __init__(self, record_id, customer_name=''):
@@ -233,7 +262,10 @@ def test_submitted_samples_are_counted_per_batch():
     with mock.patch.object(sapio_adapter, 'Sapio', adapter_with_project(samples)):
         counts = SapioAdapter.__new__(SapioAdapter).get_submitted_sample_counts(profile)
 
-    assert counts == {'b1': {'submitted': 1, 'total': 2}, 'b2': {'submitted': 0, 'total': 2}}
+    assert counts == {
+        'b1': {'submitted': 1, 'total': 2},
+        'b2': {'submitted': 0, 'total': 2},
+    }
 
 
 def test_missing_sapio_project_is_an_error():
@@ -250,12 +282,20 @@ def test_missing_sapio_project_is_an_error():
 
 # --- Removing samples from a batch ---
 
+
 def resize(batch_samples, no_of_samples):
     project = mock.Mock()
     created = []
-    return SapioAdapter.__new__(SapioAdapter)._resize_batch(
-        project, [], batch('b1', [], no_of_samples=no_of_samples), batch_samples, created
-    ), project
+    return (
+        SapioAdapter.__new__(SapioAdapter)._resize_batch(
+            project,
+            [],
+            batch('b1', [], no_of_samples=no_of_samples),
+            batch_samples,
+            created,
+        ),
+        project,
+    )
 
 
 def test_excess_samples_are_removed_from_the_end():
@@ -279,13 +319,20 @@ def test_submitted_samples_are_never_removed():
 
 # --- Saving a profile ---
 
+
 @pytest.fixture
 def pre_save():
     # Saved by an EDP manager unless a test says otherwise
-    with mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter, \
-            mock.patch.object(edp_utils, 'is_edp_manager', return_value=True), \
-            mock.patch.object(edp_utils, 'Profile') as profile_da:
-        profile_da.return_value.get_record.return_value = {'sapio_project_id': PROJECT_ID}
+    with mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter, mock.patch.object(
+        edp_utils, 'is_edp_manager', return_value=True
+    ), mock.patch.object(
+        edp_utils, 'Profile'
+    ) as profile_da:
+        profile_da.return_value.get_record.return_value = {
+            'sapio_project_id': PROJECT_ID
+        }
         lims = get_lims_adapter.return_value
         lims.validate_profile_change.return_value = {'status': 'success'}
         yield lims
@@ -314,18 +361,25 @@ def test_new_profile_first_batch_is_tidied_up(pre_save):
 def test_profile_form_cannot_change_an_existing_profiles_batches(pre_save):
     auto_fields = form_fields(title='p', **TISSUE)
 
-    assert edp_utils.pre_save_edp_profile(auto_fields, target_id='p1') == {'status': 'success'}
+    assert edp_utils.pre_save_edp_profile(auto_fields, target_id='p1') == {
+        'status': 'success'
+    }
     assert auto_fields == {'copo.profile.title': 'p'}
-    pre_save.validate_profile_change.assert_called_once_with({'sapio_project_id': PROJECT_ID})
+    pre_save.validate_profile_change.assert_called_once_with(
+        {'sapio_project_id': PROJECT_ID}
+    )
 
 
 @pytest.fixture
 def post_save():
     # post_save_edp_profile with the database, emails and Sapio stubbed out
-    with mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, '_share_profile') as share_profile, \
-            mock.patch.object(edp_utils, 'Email') as email, \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
+    with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
+        edp_utils, '_share_profile'
+    ) as share_profile, mock.patch.object(
+        edp_utils, 'Email'
+    ) as email, mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
         email.return_value.failed_emails = []
         email.return_value.skipped_emails = []
         lims = get_lims_adapter.return_value
@@ -358,12 +412,19 @@ def test_new_profile_is_synced_then_shared(post_save):
 def test_first_batch_is_linked_to_its_sapio_samples(post_save):
     def sync(profile):
         batch_id = profile['sample_batches'][0]['batch_id']
-        return {'status': 'success', 'project_id': PROJECT_ID, 'batch_sample_record_ids': {batch_id: [7, 8, 9]}}
+        return {
+            'status': 'success',
+            'project_id': PROJECT_ID,
+            'batch_sample_record_ids': {batch_id: [7, 8, 9]},
+        }
 
-    with mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter, \
-            mock.patch.object(edp_utils, 'Profile'), \
-            mock.patch.object(edp_utils, '_share_profile'), \
-            mock.patch.object(edp_utils, 'Email') as email:
+    with mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter, mock.patch.object(edp_utils, 'Profile'), mock.patch.object(
+        edp_utils, '_share_profile'
+    ), mock.patch.object(
+        edp_utils, 'Email'
+    ) as email:
         email.return_value.failed_emails = []
         email.return_value.skipped_emails = []
         get_lims_adapter.return_value.sync_project.side_effect = sync
@@ -376,7 +437,8 @@ def test_first_batch_is_linked_to_its_sapio_samples(post_save):
 
 def test_new_profile_is_removed_when_sapio_fails(post_save):
     result, profile, lims, collection, share_profile = post_save(
-        {'status': 'warning', 'project_id': PROJECT_ID, 'message': 'failed'}, new_record=True
+        {'status': 'warning', 'project_id': PROJECT_ID, 'message': 'failed'},
+        new_record=True,
     )
 
     assert result == {'status': 'error', 'message': MESSAGES['sapio_create_failed']}
@@ -386,16 +448,21 @@ def test_new_profile_is_removed_when_sapio_fails(post_save):
 
 
 def test_leftover_sapio_project_is_named_when_it_cannot_be_removed(post_save):
-    with mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter, \
-            mock.patch.object(edp_utils, 'Profile'):
+    with mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter, mock.patch.object(edp_utils, 'Profile'):
         lims = get_lims_adapter.return_value
         lims.sync_project.return_value = {'status': 'warning', 'project_id': PROJECT_ID}
         lims.delete_project.return_value = {'status': 'warning', 'message': 'nope'}
-        result = edp_utils.post_save_edp_profile({'_id': ObjectId(), **TISSUE}, new_record=True)
+        result = edp_utils.post_save_edp_profile(
+            {'_id': ObjectId(), **TISSUE}, new_record=True
+        )
 
     assert result == {
         'status': 'error',
-        'message': MESSAGES['sapio_create_cleanup_failed'].format(project_id=PROJECT_ID),
+        'message': MESSAGES['sapio_create_cleanup_failed'].format(
+            project_id=PROJECT_ID
+        ),
     }
 
 
@@ -406,13 +473,19 @@ def test_edited_profile_is_restored_when_sapio_fails(post_save):
         previous_record=previous_record,
     )
 
-    assert result == {'status': 'error', 'message': MESSAGES['sapio_update_failed_not_saved']}
-    collection.replace_one.assert_called_once_with({'_id': profile['_id']}, previous_record)
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['sapio_update_failed_not_saved'],
+    }
+    collection.replace_one.assert_called_once_with(
+        {'_id': profile['_id']}, previous_record
+    )
     collection.delete_one.assert_not_called()
     share_profile.assert_not_called()
 
 
 # --- Adding and changing batches ---
+
 
 @pytest.fixture
 def batches():
@@ -422,18 +495,24 @@ def batches():
         'sapio_project_id': PROJECT_ID,
         'sample_batches': [batch('b1', [1, 2])],
     }
-    with mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, 'Sample') as sample_da, \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
+    with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
+        edp_utils, 'Sample'
+    ) as sample_da, mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
         profile_da.return_value.get_record.return_value = profile
         # No samples have been uploaded in COPO
         sample_da.return_value.get_collection_handle.return_value.find.return_value = []
         lims = get_lims_adapter.return_value
-        lims.get_submitted_sample_counts.return_value = {'b1': {'submitted': 0, 'total': 2}}
+        lims.get_submitted_sample_counts.return_value = {
+            'b1': {'submitted': 0, 'total': 2}
+        }
         lims.sync_project.side_effect = lambda p: {
             'status': 'success',
             'project_id': PROJECT_ID,
-            'batch_sample_record_ids': {b['batch_id']: [100] for b in p['sample_batches']},
+            'batch_sample_record_ids': {
+                b['batch_id']: [100] for b in p['sample_batches']
+            },
         }
         yield profile, lims, profile_da.return_value.get_collection_handle.return_value
 
@@ -441,7 +520,9 @@ def batches():
 def test_batch_is_added(batches):
     profile, lims, collection = batches
 
-    result = edp_utils.add_sample_batch(str(profile['_id']), {**TISSUE, 'sample_type': 'Total RNA'})
+    result = edp_utils.add_sample_batch(
+        str(profile['_id']), {**TISSUE, 'sample_type': 'Total RNA'}
+    )
 
     assert result['status'] == 'success'
     saved_batches = collection.update_one.call_args.args[1]['$set']['sample_batches']
@@ -456,9 +537,12 @@ def test_batches_can_share_a_jira_pip(batches):
     profile, lims, collection = batches
     profile['sample_batches'][0]['related_pip'] = 'PIP-1'
 
-    first_result = edp_utils.add_sample_batch(str(profile['_id']), {**TISSUE, 'related_pip': 'PIP-1'})
+    first_result = edp_utils.add_sample_batch(
+        str(profile['_id']), {**TISSUE, 'related_pip': 'PIP-1'}
+    )
     second_result = edp_utils.add_sample_batch(
-        str(profile['_id']), {**TISSUE, 'sample_type': 'Total RNA', 'related_pip': 'pip-1'}
+        str(profile['_id']),
+        {**TISSUE, 'sample_type': 'Total RNA', 'related_pip': 'pip-1'},
     )
 
     assert first_result['status'] == 'success'
@@ -471,7 +555,9 @@ def test_batches_can_share_a_jira_pip(batches):
 def test_invalid_batch_is_not_added(batches):
     profile, lims, collection = batches
 
-    result = edp_utils.add_sample_batch(str(profile['_id']), {**TISSUE, 'no_of_samples': '0'})
+    result = edp_utils.add_sample_batch(
+        str(profile['_id']), {**TISSUE, 'no_of_samples': '0'}
+    )
 
     assert result['status'] == 'error'
     lims.sync_project.assert_not_called()
@@ -482,12 +568,17 @@ def test_added_batch_is_undone_when_sapio_fails(batches):
     profile, lims, collection = batches
     lims.sync_project.side_effect = None
     lims.sync_project.return_value = {
-        'status': 'warning', 'project_id': PROJECT_ID, 'created_sample_record_ids': [5, 6]
+        'status': 'warning',
+        'project_id': PROJECT_ID,
+        'created_sample_record_ids': [5, 6],
     }
 
     result = edp_utils.add_sample_batch(str(profile['_id']), TISSUE)
 
-    assert result == {'status': 'error', 'message': MESSAGES['batch_saved_but_lims_failed']}
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['batch_saved_but_lims_failed'],
+    }
     lims.delete_samples.assert_called_once_with([5, 6])
     collection.update_one.assert_not_called()
     assert [b['batch_id'] for b in profile['sample_batches']] == ['b1']
@@ -497,7 +588,9 @@ def test_batch_is_changed_before_its_samples_are_submitted(batches):
     profile, lims, collection = batches
 
     result = edp_utils.update_sample_batch(
-        str(profile['_id']), 'b1', {**TISSUE, 'no_of_samples': '5', 'container_type': 'tube'}
+        str(profile['_id']),
+        'b1',
+        {**TISSUE, 'no_of_samples': '5', 'container_type': 'tube'},
     )
 
     assert result['status'] == 'success'
@@ -514,7 +607,9 @@ def test_batch_with_submitted_samples_is_locked(batches):
 
     assert result == {
         'status': 'error',
-        'message': MESSAGES['batch_locked'].format(submitted_sample_count=1, total_sample_count=2),
+        'message': MESSAGES['batch_locked'].format(
+            submitted_sample_count=1, total_sample_count=2
+        ),
     }
     lims.sync_project.assert_not_called()
 
@@ -528,6 +623,7 @@ def test_unknown_batch_is_an_error(batches):
 
 
 # --- Plates ---
+
 
 class FakePlatedSample(FakeSample):
     def __init__(self, record_id, plate_id=None, column=None, row=None):
@@ -574,9 +670,9 @@ def test_batch_samples_only_fill_their_own_batchs_plates():
     assert not left_unplated
     assert [sample.record_id for sample in plates[0].samples] == [1]
     assert [sample.record_id for sample in plates[1].samples] == [2, 3, 4]
-    assert [(s.fields['ColPosition'], s.fields['RowPosition']) for s in new_samples] == [
-        ('1', 'B'), ('1', 'C')
-    ]
+    assert [
+        (s.fields['ColPosition'], s.fields['RowPosition']) for s in new_samples
+    ] == [('1', 'B'), ('1', 'C')]
 
 
 def test_tube_batch_is_taken_off_plates_without_touching_other_batches():
@@ -587,20 +683,32 @@ def test_tube_batch_is_taken_off_plates_without_touching_other_batches():
     SapioAdapter.__new__(SapioAdapter)._take_batch_off_plates(plates, [tube_sample])
 
     assert plates[0].samples == [other_batch_sample]
-    assert tube_sample.fields == {'PlateId': None, 'ColPosition': None, 'RowPosition': None}
+    assert tube_sample.fields == {
+        'PlateId': None,
+        'ColPosition': None,
+        'RowPosition': None,
+    }
     assert other_batch_sample.fields['PlateId'] == 'P1'
 
 
 # --- The batch dialog ---
 
+
 def test_dialog_options_come_from_sapio_and_the_profile_schema():
     schema = [
-        {'id': 'copo.profile.container_type', 'option_values': [{'value': 'Tube', 'label': 'Tube'}]},
-        {'id': 'copo.profile.library_type', 'option_values': [{'value': 'PacBio', 'label': 'PacBio'}]},
+        {
+            'id': 'copo.profile.container_type',
+            'option_values': [{'value': 'Tube', 'label': 'Tube'}],
+        },
+        {
+            'id': 'copo.profile.library_type',
+            'option_values': [{'value': 'PacBio', 'label': 'PacBio'}],
+        },
         {'id': 'copo.profile.sample_type', 'option_values': {'callback': {}}},
     ]
-    with mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, 'get_sapio_sample_type_options') as sample_types:
+    with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
+        edp_utils, 'get_sapio_sample_type_options'
+    ) as sample_types:
         profile_da.return_value.get_component_schema.return_value = schema
         sample_types.return_value = [{'value': 'Tissue', 'label': 'Tissue'}]
         options = edp_utils.get_sample_batch_form_options()
@@ -608,7 +716,10 @@ def test_dialog_options_come_from_sapio_and_the_profile_schema():
     assert options['sample_type_options'] == [{'value': 'Tissue', 'label': 'Tissue'}]
     assert options['container_type_options'] == [{'value': 'Tube', 'label': 'Tube'}]
     assert options['library_type_options'] == [{'value': 'PacBio', 'label': 'PacBio'}]
-    assert options['premade_library_sample_types'] == ['Pre-made library', 'Pre-made library pool']
+    assert options['premade_library_sample_types'] == [
+        'Pre-made library',
+        'Pre-made library pool',
+    ]
 
 
 def test_dialog_field_labels_come_from_the_profile_schema():
@@ -619,11 +730,17 @@ def test_dialog_field_labels_come_from_the_profile_schema():
             'required': 'true',
             'help_tip': 'Please input the number of samples',
         },
-        {'id': 'copo.profile.library_type', 'label': 'Library type', 'required': 'false', 'help_tip': ''},
+        {
+            'id': 'copo.profile.library_type',
+            'label': 'Library type',
+            'required': 'false',
+            'help_tip': '',
+        },
         {'id': 'copo.profile.sample_type', 'label': 'Kind of sample', 'required': True},
     ]
-    with mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, 'get_sapio_sample_type_options', return_value=[]):
+    with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
+        edp_utils, 'get_sapio_sample_type_options', return_value=[]
+    ):
         profile_da.return_value.get_component_schema.return_value = schema
         options = edp_utils.get_sample_batch_form_options()
 
@@ -692,7 +809,9 @@ def test_batch_cannot_be_smaller_than_its_uploaded_samples(batches):
 
     assert result == {
         'status': 'error',
-        'message': MESSAGES['batch_count_below_uploaded'].format(uploaded_sample_count=2),
+        'message': MESSAGES['batch_count_below_uploaded'].format(
+            uploaded_sample_count=2
+        ),
     }
     lims.sync_project.assert_not_called()
 
@@ -704,7 +823,10 @@ def test_profile_fields_are_read_as_the_same_batch_every_time():
     first_read = sample_batches.get_sample_batches(profile)[0]['batch_id']
 
     assert sample_batches.get_sample_batches(profile)[0]['batch_id'] == first_read
-    assert sample_batches.get_sample_batches({'_id': ObjectId(), **TISSUE})[0]['batch_id'] != first_read
+    assert (
+        sample_batches.get_sample_batches({'_id': ObjectId(), **TISSUE})[0]['batch_id']
+        != first_read
+    )
 
 
 # --- Each batch has its own LIMS manifest ---
@@ -715,33 +837,53 @@ STUDY_PROFILE = {
 }
 
 
-@pytest.mark.parametrize('batch_id, study_id', [
-    ('b1', PROJECT_ID),  # as before batches existed
-    ('b2', f'{PROJECT_ID}-B2'),
-    ('b3', f'{PROJECT_ID}-B3'),
-    ('nope', ''),
-])
+@pytest.mark.parametrize(
+    'batch_id, study_id',
+    [
+        ('b1', PROJECT_ID),  # as before batches existed
+        ('b2', f'{PROJECT_ID}-B2'),
+        ('b3', f'{PROJECT_ID}-B3'),
+        ('nope', ''),
+    ],
+)
 def test_batch_study_ids(batch_id, study_id):
     assert sample_batches.get_batch_study_id(STUDY_PROFILE, batch_id) == study_id
     if study_id:
-        assert sample_batches.find_batch_by_study_id(STUDY_PROFILE, study_id)['batch_id'] == batch_id
+        assert (
+            sample_batches.find_batch_by_study_id(STUDY_PROFILE, study_id)['batch_id']
+            == batch_id
+        )
 
 
-@pytest.mark.parametrize('study_id', ['', 'PR9999', f'{PROJECT_ID}-B4', f'{PROJECT_ID}-B'])
+@pytest.mark.parametrize(
+    'study_id', ['', 'PR9999', f'{PROJECT_ID}-B4', f'{PROJECT_ID}-B']
+)
 def test_unknown_study_ids_have_no_batch(study_id):
     assert sample_batches.find_batch_by_study_id(STUDY_PROFILE, study_id) is None
 
 
 def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
-    with mock.patch.object(edp_utils, 'Profile') as profile_da, \
-            mock.patch.object(edp_utils, 'Singlecell') as singlecell_da, \
-            mock.patch.object(edp_utils, 'SinglecellSchemas'), \
-            mock.patch.object(edp_utils, 'get_lims_adapter') as get_lims_adapter:
-        profile_da.return_value.get_record.return_value = {**STUDY_PROFILE, 'title': 'p'}
-        singlecell_da.return_value.get_collection_handle.return_value.find_one.return_value = {
-            '_id': 'r1', 'components': {}, 'schema_name': 'EI_EDP', 'checklist_id': 'c1'
+    with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
+        edp_utils, 'Singlecell'
+    ) as singlecell_da, mock.patch.object(
+        edp_utils, 'SinglecellSchemas'
+    ), mock.patch.object(
+        edp_utils, 'get_lims_adapter'
+    ) as get_lims_adapter:
+        profile_da.return_value.get_record.return_value = {
+            **STUDY_PROFILE,
+            'title': 'p',
         }
-        get_lims_adapter.return_value.submit_manifest.return_value = {'status': 'success', 'record_id': 7}
+        singlecell_da.return_value.get_collection_handle.return_value.find_one.return_value = {
+            '_id': 'r1',
+            'components': {},
+            'schema_name': 'EI_EDP',
+            'checklist_id': 'c1',
+        }
+        get_lims_adapter.return_value.submit_manifest.return_value = {
+            'status': 'success',
+            'record_id': 7,
+        }
 
         edp_utils.submit_lims_manifest_to_sapio('p1', f'{PROJECT_ID}-B2')
 
@@ -750,17 +892,28 @@ def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
 
 # --- The batches offered on the Samples and LIMS manifest pages ---
 
+
 def test_batch_names_end_with_their_jira_pip():
     profile = {
         '_id': 'p1',
         'sample_batches': [
             batch('b1', [1, 2], related_pip='PIP-1'),
-            batch('b2', [3], sample_type='Pre-made library', library_type='PacBio', related_pip='PIP-2'),
+            batch(
+                'b2',
+                [3],
+                sample_type='Pre-made library',
+                library_type='PacBio',
+                related_pip='PIP-2',
+            ),
         ],
     }
-    uploaded_counts = {'b1': {'uploaded': 1, 'submitted': 0}, 'b2': {'uploaded': 0, 'submitted': 0}}
-    with mock.patch.object(edp_utils, 'Profile'), \
-            mock.patch.object(edp_utils, 'count_copo_batch_samples', return_value=uploaded_counts):
+    uploaded_counts = {
+        'b1': {'uploaded': 1, 'submitted': 0},
+        'b2': {'uploaded': 0, 'submitted': 0},
+    }
+    with mock.patch.object(edp_utils, 'Profile'), mock.patch.object(
+        edp_utils, 'count_copo_batch_samples', return_value=uploaded_counts
+    ):
         described = edp_utils.describe_upload_batches(profile)
 
     assert [(b['name'], b['samples_left']) for b in described] == [
@@ -771,6 +924,7 @@ def test_batch_names_end_with_their_jira_pip():
 
 # --- Only EDP managers create EDP profiles and register samples ---
 
+
 class FakeUser:
     def __init__(self, groups, is_authenticated=True):
         self.is_authenticated = is_authenticated
@@ -780,30 +934,40 @@ class FakeUser:
         )
 
 
-@pytest.mark.parametrize('groups, expected', [
-    (['ei_edp_managers'], True),
-    (['data_managers'], True),
-    (['ei_edp_users'], False),
-    ([], False),
-])
+@pytest.mark.parametrize(
+    'groups, expected',
+    [
+        (['ei_edp_managers'], True),
+        (['data_managers'], True),
+        (['ei_edp_users'], False),
+        ([], False),
+    ],
+)
 def test_edp_managers_and_data_managers_are_edp_managers(groups, expected):
     assert edp_utils.is_edp_manager(FakeUser(groups)) is expected
 
 
 def test_anonymous_users_are_not_edp_managers():
     assert not edp_utils.is_edp_manager(None)
-    assert not edp_utils.is_edp_manager(FakeUser(['ei_edp_managers'], is_authenticated=False))
+    assert not edp_utils.is_edp_manager(
+        FakeUser(['ei_edp_managers'], is_authenticated=False)
+    )
 
 
 def test_only_edp_managers_create_edp_profiles(pre_save):
     with mock.patch.object(edp_utils, 'is_edp_manager', return_value=False):
         result = edp_utils.pre_save_edp_profile(form_fields(**TISSUE))
 
-    assert result == {'status': 'error', 'message': MESSAGES['edp_manager_required_for_profile']}
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['edp_manager_required_for_profile'],
+    }
 
 
 def test_users_who_are_not_edp_managers_can_still_edit_a_shared_profile(pre_save):
     with mock.patch.object(edp_utils, 'is_edp_manager', return_value=False):
-        result = edp_utils.pre_save_edp_profile(form_fields(title='Profile'), target_id='p1')
+        result = edp_utils.pre_save_edp_profile(
+            form_fields(title='Profile'), target_id='p1'
+        )
 
     assert result == {'status': 'success'}
