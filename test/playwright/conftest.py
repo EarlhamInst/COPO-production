@@ -4,7 +4,11 @@ import subprocess
 import pytest
 import requests
 
-from test.playwright.config.settings import BASE_URL, TEST_USER_PASSWORD, TEST_USER_USERNAME
+from test.playwright.config.settings import (
+    BASE_URL,
+    TEST_USER_PASSWORD,
+    TEST_USER_USERNAME,
+)
 from test.playwright.e2e.utils.edp_helpers import using_fake_sapio
 from test.playwright.e2e.utils.helpers import run_django_shell
 
@@ -108,5 +112,7 @@ def sapio_test_instance():
             "data_type_name='Project', data_field_name='C_ProjectIdentifier', value_list=['PLAYWRIGHT_PROBE'])\n"
         )
     except subprocess.CalledProcessError as error:
-        pytest.fail(f"Could not query Sapio at {os.environ['SAPIO_API_URL']}: {error.stderr[-2000:]}")
+        pytest.fail(
+            f"Could not query Sapio at {os.environ['SAPIO_API_URL']}: {error.stderr[-2000:]}"
+        )
     return os.environ["SAPIO_API_URL"]

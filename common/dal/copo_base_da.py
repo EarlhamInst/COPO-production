@@ -1,18 +1,21 @@
-from .mongo_util import get_collection_ref
-from bson.objectid import ObjectId
 from bson.errors import InvalidId
-from common.utils import helpers
+from bson.objectid import ObjectId
+
 from common.dal.mongo_util import cursor_to_list
+from common.utils import helpers
+
+from .collections import SCHEMAS_COLLECTION, handle_dict
+from .mongo_util import get_collection_ref
 
 
 class DataSchemas:
     ui_template_schemas = dict()
-    schemas_collection_handler = get_collection_ref("Schemas")
+    schemas_collection_handler = get_collection_ref(SCHEMAS_COLLECTION)
 
     @classmethod
     def get_ui_template(cls, schema):
         # Cache under the same key that is read back; a miss is not cached so
-        # the schema is picked up once `setup_schemas` has been run
+        # the schema is picked up once `setup_form_schemas` has been run
         key = schema.upper()
         if key not in cls.ui_template_schemas:
             data = cls.schemas_collection_handler.find_one(
@@ -65,84 +68,11 @@ class DataSchemas:
         cls.ui_template_schemas = dict()
 
 
-PubCollection = 'PublicationCollection'
-PersonCollection = 'PersonCollection'
-DataCollection = 'DataCollection'
-SampleCollection = 'SampleCollection'
-AuditCollection = 'AuditCollection'
-SubmissionCollection = 'SubmissionCollection'
-SourceCollection = 'SourceCollection'
-DataFileCollection = 'DataFileCollection'
-DataFileChecksumCollection = 'DataFileChecksumCollection'
-RemoteFileCollection = 'RemoteFileCollection'
-DescriptionCollection = 'DescriptionCollection'
-ProfileCollection = 'Profiles'
-AnnotationReference = 'AnnotationCollection'
-GroupCollection = 'GroupCollection'
-RepositoryCollection = 'RepositoryCollection'
-CGCoreCollection = 'CGCoreCollection'
-TextAnnotationCollection = 'TextAnnotationCollection'
-SubmissionQueueCollection = 'SubmissionQueueCollection'
-MetadataTemplateCollection = 'MetadataTemplateCollection'
-FileTransferQueueCollection = 'FileTransferQueueCollection'
-StatsCollection = 'StatsCollection'
-BarcodeCollection = 'BarcodeCollection'
-ValidationQueueCollection = 'ValidationQueueCollection'
-EnaFileTransferCollection = 'EnaFileTransferCollection'
-APIValidationReport = 'ApiValidationReport'
-TestCollection = 'TestCollection'
-AssemblyCollection = 'AssemblyCollection'
-AnnotationCollection = "SeqAnnotationCollection"
-TaggedSequenceCollection = "TagSequenceCollection"
-EnaChecklistCollection = "EnaChecklistCollection"
-EnaReadPlatformCollection = "EnaReadPlatformCollection"
-ReadObjectCollection = "SampleCollection"
-SinglecellSchemasCollection = "SingleCellSchemasCollection"
-SinglecellCollection = "SingleCellCollection"
-
-handle_dict = dict(audit=get_collection_ref(AuditCollection),
-                   publication=get_collection_ref(PubCollection),
-                   person=get_collection_ref(PersonCollection),
-                   sample=get_collection_ref(SampleCollection),
-                   accessions=get_collection_ref(SampleCollection),
-                   source=get_collection_ref(SourceCollection),
-                   profile=get_collection_ref(ProfileCollection),
-                   submission=get_collection_ref(SubmissionCollection),
-                   datafile=get_collection_ref(DataFileCollection),
-                   annotation=get_collection_ref(AnnotationReference),
-                   group=get_collection_ref(GroupCollection),
-                   repository=get_collection_ref(RepositoryCollection),
-                   cgcore=get_collection_ref(CGCoreCollection),
-                   textannotation=get_collection_ref(TextAnnotationCollection),
-                   metadata_template=get_collection_ref(
-                       MetadataTemplateCollection),
-                   stats=get_collection_ref(StatsCollection),
-                   test=get_collection_ref(TestCollection),
-                   barcode=get_collection_ref(BarcodeCollection),
-                   validationQueue=get_collection_ref(
-                       ValidationQueueCollection),
-                   enaFileTransfer=get_collection_ref(
-                       EnaFileTransferCollection),
-                   apiValidationReport=get_collection_ref(APIValidationReport),
-                   assembly=get_collection_ref(AssemblyCollection),
-                   seqannotation=get_collection_ref(AnnotationCollection),
-                   submissionQueue=get_collection_ref(
-                       SubmissionQueueCollection),
-                   taggedseq=get_collection_ref(TaggedSequenceCollection),
-                   ena_read_platform=get_collection_ref(EnaReadPlatformCollection),
-                   enaChecklist=get_collection_ref(EnaChecklistCollection),
-                   read=get_collection_ref(ReadObjectCollection),
-                   singlecellSchemas = get_collection_ref(SinglecellSchemasCollection),
-                   singlecell = get_collection_ref(SinglecellCollection),
-                   datafileChecksum = get_collection_ref(DataFileChecksumCollection)
-                )
-
-
 class DAComponent:
     def __init__(self, profile_id=None, component=str(), subcomponent=str()):
         self.profile_id = profile_id
         self.component = component
-        self.subcomponent =  subcomponent
+        self.subcomponent = subcomponent
 
     def get_number(self):
         return self.get_collection_handle().count_documents({})
@@ -193,10 +123,7 @@ class DAComponent:
         return count
 
     def get_collection_handle(self):
-        if self.component in handle_dict:
-            return handle_dict.get(self.component)
-        else:
-            None
+        return handle_dict.get(self.component)
 
     def get_id_base(self):
         base_dict = dict(

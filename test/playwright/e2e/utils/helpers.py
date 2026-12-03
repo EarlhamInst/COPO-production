@@ -3,7 +3,8 @@ import subprocess
 import sys
 import time
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import expect
 
 
 def run_django_shell(code, env=None):
@@ -45,7 +46,7 @@ def delete_profile_by_title(title):
     # docker-compose.playwright.yaml).
     run_django_shell(
         'from common.dal.profile_da import Profile\n'
-        'from common.dal.copo_base_da import handle_dict\n'
+        'from common.dal.collections import handle_dict\n'
         f"profile_ids = [str(r['_id']) for r in Profile().get_all_records() if r.get('title') == {title!r}]\n"
         'for pid in profile_ids:\n'
         '    for collection in Profile().get_collections_blocking_profile_deletion(pid):\n'
@@ -55,13 +56,13 @@ def delete_profile_by_title(title):
 
 
 def add_record_to_profile(title, collection):
-    # Add data to a component on a profile so that it 
+    # Add data to a component on a profile so that it
     # has a record in its collection.
-    # Test that deleting the profile is blocked due 
+    # Test that deleting the profile is blocked due
     # to the presence of the record.
     run_django_shell(
         'from common.dal.profile_da import Profile\n'
-        'from common.dal.copo_base_da import handle_dict\n'
+        'from common.dal.collections import handle_dict\n'
         f"[pid] = [str(r['_id']) for r in Profile().get_all_records() if r.get('title') == {title!r}]\n"
         f"handle_dict[{collection!r}].insert_one({{'profile_id': pid, 'file_name': 'playwright_placeholder'}})\n"
     )
@@ -98,16 +99,24 @@ def poll_sample_accession(profile_id, timeout=1200, interval=10):
     status = ''
     while time.time() < deadline:
         marker_line = next(
-            (line for line in run_django_shell(code).splitlines() if line.startswith('POLL_RESULT:')),
+            (
+                line
+                for line in run_django_shell(code).splitlines()
+                if line.startswith('POLL_RESULT:')
+            ),
             'POLL_RESULT:||',
         )
-        status, accession, error = marker_line[len('POLL_RESULT:'):].split('|')
+        status, accession, error = marker_line[len('POLL_RESULT:') :].split('|')
         if status == 'accepted' and accession:
             return accession
         if status == 'rejected' or error:
-            raise AssertionError(f'Sample submission to ENA failed: status={status!r} error={error!r}')
+            raise AssertionError(
+                f'Sample submission to ENA failed: status={status!r} error={error!r}'
+            )
         time.sleep(interval)
-    raise AssertionError(f'Timed out waiting for a real BioSample accession (last status={status!r})')
+    raise AssertionError(
+        f'Timed out waiting for a real BioSample accession (last status={status!r})'
+    )
 
 
 def open_new_profile_form(page, profile_type):
@@ -181,7 +190,9 @@ def delete_profile(page, title):
     # A profile with actual sample/component data (as opposed to an empty
     # one) appears to take longer to delete server-side — default 5s wasn't
     # enough for that case in practice.
-    expect(page.locator('.panel-heading', has_text=title)).not_to_be_visible(timeout=20000)
+    expect(page.locator('.panel-heading', has_text=title)).not_to_be_visible(
+        timeout=20000
+    )
 
 
 def upload_manifest(page, file_path):
@@ -199,7 +210,9 @@ def upload_manifest(page, file_path):
     # function directly instead, bypassing the broken event wiring — same
     # function a working 'change' event would have called.
     page.locator('.modal.in #file').set_input_files(file_path)
-    page.evaluate("upload_spreadsheet(document.querySelector('.modal.in #file').files[0])")
+    page.evaluate(
+        "upload_spreadsheet(document.querySelector('.modal.in #file').files[0])"
+    )
 
 
 def fill_and_submit_login_form(page, username, password):
@@ -224,7 +237,9 @@ def dismiss_tour_if_present(page):
     # yet, so an instant check can race it and see 'not present' just
     # before it appears.
     try:
-        page.locator('.shepherd-modal-is-visible').wait_for(state='visible', timeout=3000)
+        page.locator('.shepherd-modal-is-visible').wait_for(
+            state='visible', timeout=3000
+        )
     except PlaywrightTimeoutError:
         pass
     else:

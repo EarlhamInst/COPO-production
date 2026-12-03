@@ -1,37 +1,52 @@
-from django.core.management import BaseCommand
-from django.conf import settings
-from Bio import Entrez
-from src.apps.copo_dtol_submission.utils.Dtol_Submission import build_specimen_sample_xml,\
-    build_bundle_sample_xml, update_bundle_sample_xml
-import subprocess
-from common.ena_utils import ena_requests
-from common.utils import helpers
 import os
-from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
+import subprocess
+
+from Bio import Entrez
+from django.conf import settings
+from django.core.management import BaseCommand
+
 import common.dal.sample_da as da
+from common.ena_utils import ena_requests
+from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
+from common.utils import helpers
+from src.apps.copo_dtol_submission.utils.Dtol_Submission import (
+    build_bundle_sample_xml,
+    build_specimen_sample_xml,
+    update_bundle_sample_xml,
+)
 
 
 # The class must be named Command, and subclass BaseCommand
 class Command(BaseCommand):
-    help = "update metadata of samples - " \
+    help = (
+        "update metadata of samples - "
         "provide comma separated biosamples:field:new_value"
+    )
     Entrez.email = settings.PROJECT_SUPPORT_EMAIL
 
     def __init__(self):
-        self.TAXONOMY_FIELDS = ["TAXON_ID", "ORDER_OR_GROUP", "FAMILY", "GENUS",
-                                "SCIENTIFIC_NAME", "COMMON_NAME", "TAXON_REMARKS",
-                                "INFRASPECIFIC_EPITHET"]
+        self.TAXONOMY_FIELDS = [
+            "TAXON_ID",
+            "ORDER_OR_GROUP",
+            "FAMILY",
+            "GENUS",
+            "SCIENTIFIC_NAME",
+            "COMMON_NAME",
+            "TAXON_REMARKS",
+            "INFRASPECIFIC_EPITHET",
+        ]
         self.rankdict = {
             "order": "ORDER_OR_GROUP",
             "family": "FAMILY",
-            "genus":  "GENUS"
+            "genus": "GENUS",
         }
         self.pass_word = helpers.get_env('WEBIN_USER_PASSWORD')
         self.user_token = helpers.get_env('WEBIN_USER').split("@")[0]
         # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
         self.ena_service = helpers.get_env('ENA_SERVICE')
-        self.ena_sample_retrieval = self.ena_service[:-len(
-            'submit/')] + "samples/"  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
+        self.ena_sample_retrieval = (
+            self.ena_service[: -len('submit/')] + "samples/"
+        )  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
 
     def add_arguments(self, parser):
         parser.add_argument('samples', type=str)
@@ -52,19 +67,21 @@ class Command(BaseCommand):
         # retrieve sample from db
         print(type(list(d_updates.keys())))
         print(list(d_updates.keys()))
-        samplesindb = da.Sample().get_by_biosampleAccessions(list(d_updates.keys()))
+        samplesindb = da.Sample().get_by_biosample_accessions(list(d_updates.keys()))
         if len(samplesindb) < len(list(d_updates.keys())):
             print(
-                "**********************************************************************************")
+                "**********************************************************************************"
+            )
             print("one or more samples couldn't be found")
-            found_accessions = [sample.get("biosampleAccession")
-                                for sample in samplesindb]
-            diff = [x for x in list(d_updates.keys())
-                    if x not in found_accessions]
+            found_accessions = [
+                sample.get("biosampleAccession") for sample in samplesindb
+            ]
+            diff = [x for x in list(d_updates.keys()) if x not in found_accessions]
             for element in diff:
                 print(element, "may be a Source")
             print(
-                "**********************************************************************************")
+                "**********************************************************************************"
+            )
         for sample in samplesindb:
             for field in d_updates[sample['biosampleAccession']]:
                 value = d_updates[sample['biosampleAccession']][field]
@@ -81,7 +98,9 @@ class Command(BaseCommand):
             else:
                 source_biosample = ""
             if source_biosample:
-                sourceindb = da.Source().get_by_field("biosampleAccession", source_biosample)
+                sourceindb = da.Source().get_by_field(
+                    "biosampleAccession", source_biosample
+                )
                 assert len(sourceindb) == 1
                 for field in d_updates[sample['biosampleAccession']]:
                     # only update in source fields that are there -ENA submittable- and not organism part
@@ -92,8 +111,7 @@ class Command(BaseCommand):
                         value = d_updates[sample['biosampleAccession']][field]
 
                     # Update source and record change in the 'AuditCollection'
-                    da.Source().update_field(
-                        field, value, sourceindb[0]['_id'])
+                    da.Source().update_field(field, value, sourceindb[0]['_id'])
             # if fields are submitted to ENA update them
             print(d_updates[sample['biosampleAccession']])
             print(list(d_updates[sample['biosampleAccession']].keys()))
@@ -112,12 +130,15 @@ class Command(BaseCommand):
         updatedrecord = da.Sample().get_record(sample)
         # retrieve submitted XML for sample
         url = self.ena_sample_retrieval + updatedrecord['biosampleAccession']
-        registered_sample = ena_requests.get(url, self.user_token, self.pass_word).content
+        registered_sample = ena_requests.get(
+            url, self.user_token, self.pass_word
+        ).content
 
         # self.update_samplexml(registered_sample, updatedrecord['biosampleAccession'])
         build_bundle_sample_xml(str(updatedrecord['_id']))
         update_bundle_sample_xml(
-            [updatedrecord['_id']], "bundle_" + str(updatedrecord['_id']) + ".xml")
+            [updatedrecord['_id']], "bundle_" + str(updatedrecord['_id']) + ".xml"
+        )
         print(updatedrecord['_id'])
         self.modify_sample(updatedrecord['_id'])
 
@@ -126,7 +147,9 @@ class Command(BaseCommand):
         updatedrecord = da.Source().get_record(source)
         # retrieve submitted XML for sample
         url = self.ena_sample_retrieval + updatedrecord['biosampleAccession']
-        registered_source = ena_requests.get(url, self.user_token, self.pass_word).content
+        registered_source = ena_requests.get(
+            url, self.user_token, self.pass_word
+        ).content
 
         # self.update_samplexml(registered_source, updatedrecord['biosampleAccession'])
         build_specimen_sample_xml(updatedrecord)
@@ -136,10 +159,16 @@ class Command(BaseCommand):
         fileis = "bundle_" + str(id) + ".xml"
         xml_files = {'SUBMISSION': 'modifysubmission.xml', 'SAMPLE': fileis}
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
             print(receipt)
         except Exception as e:
-            message = 'API call error ' + "Submitting xml to ENA: " + str(e).replace(self.pass_word, "xxxxxx")
+            message = (
+                'API call error '
+                + "Submitting xml to ENA: "
+                + str(e).replace(self.pass_word, "xxxxxx")
+            )
             print(message)
             return False
 

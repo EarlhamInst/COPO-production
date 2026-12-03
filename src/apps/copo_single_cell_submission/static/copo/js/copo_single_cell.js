@@ -657,7 +657,8 @@ function do_record_task(event) {
   if (task == 'download-singlecell-manifest') {
     $('#download-singlecell-manifest-link').attr(
       'href',
-      '/copo/copo_single_cell/download_manifest/' +
+      $('#schema_url_prefix').val() +
+        'download_manifest/' +
         profile_id +
         '/' +
         schema_name +
@@ -705,7 +706,8 @@ function upload_spreadsheet(file) {
   jQuery
     .ajax({
       url:
-        '/copo/copo_single_cell/parse_singlecell_spreadsheet/' +
+        $('#schema_url_prefix').val() +
+        'parse_singlecell_spreadsheet/' +
         $('#profile_id').val() +
         '/' +
         $('#schema_name').val() +
@@ -774,7 +776,8 @@ function showManifestUploadModal() {
 function save_singlecell_data() {
   $.ajax({
     url:
-      '/copo/copo_single_cell/save_singlecell_records/' +
+      $('#schema_url_prefix').val() +
+      'save_singlecell_records/' +
       $('#profile_id').val() +
       '/' +
       $('#schema_name').val() +

@@ -1,36 +1,42 @@
-import requests
-from lxml import etree as ET
-from common.dal.copo_da import EnaChecklist
-from common.utils.logger import Logger
-import pandas as pd
-import os
+import inspect
 import io
+import json
+import math
+import os
+
+import pandas as pd
+import requests
 from django.conf import settings
+from django_tools.middlewares import threadlocal as ThreadLocal
+from lxml import etree as ET
 from openpyxl.utils.cell import get_column_letter
-from common.utils.manifest_layout import (
-    apply_field_dropdown_menu_options, 
-    apply_manifest_layout, bold_mandatory_header,
-    protect_worksheet, remove_blank_rows, 
-    remove_guide_rows, set_column_width, transpose_df, 
-)
+
+from common.dal.copo_da import EnaChecklist
+from common.dal.profile_da import Profile
+from common.schema_versions.lookup import dtol_lookups as lookup
 from common.utils.helpers import (
-    get_datetime,
-    get_not_deleted_flag,
-    get_env,
-    notify_ena_object_status,
     extract_exact_phrases_from_regex,
+    get_datetime,
+    get_env,
+    get_not_deleted_flag,
+    notify_ena_object_status,
     safe_stringify,
 )
-from django_tools.middlewares import threadlocal as ThreadLocal
-import inspect
-import math
-from common.schema_versions.lookup import dtol_lookups as lookup
+from common.utils.logger import Logger
+from common.utils.manifest_layout import (
+    apply_field_dropdown_menu_options,
+    apply_manifest_layout,
+    bold_mandatory_header,
+    protect_worksheet,
+    remove_blank_rows,
+    remove_guide_rows,
+    set_column_width,
+    transpose_df,
+)
 from common.validators.ena_validators import (
     ena_checklist_validators as required_validators,
 )
 from common.validators.validator import Validator
-import json
-from common.dal.profile_da import Profile
 from src.apps.copo_core.models import ProfileType
 
 l = Logger()
@@ -42,7 +48,7 @@ class ChecklistHandler:
         self.user_token = get_env('WEBIN_USER').split("@")[0]
         self.headers = {'Accept': 'application/xml'}
 
-    def _loadCheckList(self, url):
+    def _load_checklist(self, url):
         with requests.Session() as session:
             session.auth = (self.user_token, self.pass_word)
             try:
@@ -52,13 +58,14 @@ class ChecklistHandler:
                 l.exception(e)
                 return ""
 
-    def _loadChecklist_local(self, file_location):
+    def _load_checklist_local(self, file_location):
         '''
         This is a local file for testing purpose
         '''
         with open(file_location, 'r') as file:
             xmlstr = file.read()
             return xmlstr
+
     r'''
     <CHECKLIST_SET>
     <CHECKLIST accession="ERT000028" checklistType="Sequence">
@@ -160,7 +167,7 @@ class ChecklistHandler:
         </CHECKLIST_SET>
     '''
 
-    def _parseCheckList(self, xmlstr):
+    def _parse_checklist(self, xmlstr):
         xml = xmlstr.encode('utf-8')
         parser = ET.XMLParser(ns_clean=True, recover=True, encoding='utf-8')
         checklist_set = []
@@ -221,9 +228,11 @@ class ChecklistHandler:
                     else:
                         l.debug(f"{primary_id} Field {key} does not have a name")
                         field['label'] = key
-                        
+
                     field['name'] = key
-                    field['description'] = (field_elm.findtext('./DESCRIPTION') or '').strip()
+                    field['description'] = (
+                        field_elm.findtext('./DESCRIPTION') or ''
+                    ).strip()
                     field['example'] = (field_elm.findtext('./EXAMPLE') or '').strip()
                     field['mandatory'] = field_elm.find("./MANDATORY").text.strip()
                     field['multiplicity'] = field_elm.find(
@@ -317,21 +326,26 @@ class ChecklistHandler:
             #    break
         return checklist_set
 
-    def updateCheckList(self):
+    def update_checklist(self):
         urls = [*settings.ENA_CHECKLIST_URL, *settings.COPO_SAMPLE_CHECKLIST_URL]
 
         checklist_set = []
 
         for url in urls:
-            xmlstr = self._loadCheckList(url)
-            checklist_set.extend(self._parseCheckList(xmlstr))
+            if url.startswith('http'):
+                xmlstr = self._load_checklist(url)
+            else:
+                xmlstr = self._load_checklist_local(
+                    os.path.join(settings.BASE_DIR, url)
+                )
+            checklist_set.extend(self._parse_checklist(xmlstr))
 
         """
-        xmlstr = self._loadChecklist_local("sample_checklist_dwc.xml")    
-        checklist_set.extend(self._parseCheckList(xmlstr))
+        xmlstr = self._load_checklist_local(os.path.join(settings.BASE_DIR, "sample_checklist_dwc.xml"))  
+        checklist_set.extend(self._parse_checklist(xmlstr))
 
-        xmlstr = self._loadChecklist_local("sample_checklist_faang.xml")
-        checklist_set.extend(self._parseCheckList(xmlstr))
+        xmlstr = self._load_checklist_local(os.path.join(settings.BASE_DIR, "sample_checklist_faang.xml"))
+        checklist_set.extend(self._parse_checklist(xmlstr))
         """
 
         """
@@ -421,10 +435,13 @@ class EnaCheckListSpreadsheet:
         return list(self.data["File name"])
 
     def get_file_checksums_from_manifest(self):
-        # Paired reads have comma separated file names 
+        # Paired reads have comma separated file names
         # and checksums listed in the same order
         file_checksums = dict()
-        if 'File name' not in self.data.columns or 'File checksum' not in self.data.columns:
+        if (
+            'File name' not in self.data.columns
+            or 'File checksum' not in self.data.columns
+        ):
             return file_checksums
 
         for names, checksums in zip(self.data['File name'], self.data['File checksum']):
@@ -432,7 +449,9 @@ class EnaCheckListSpreadsheet:
             checksums = [x.strip() for x in str(checksums).split(',')]
             for idx, name in enumerate(names):
                 if name:
-                    file_checksums[name] = checksums[idx] if idx < len(checksums) else ''
+                    file_checksums[name] = (
+                        checksums[idx] if idx < len(checksums) else ''
+                    )
         return file_checksums
 
     """ revoked the changes 
@@ -465,7 +484,7 @@ class EnaCheckListSpreadsheet:
             )
     """
 
-    def loadManifest(self, m_format):
+    def load_manifest(self, m_format):
 
         if self.profile_id is not None:
             notify_ena_object_status(
@@ -486,16 +505,20 @@ class EnaCheckListSpreadsheet:
                     is_found = False
                     for sheet in sheetnames:
                         if sheet.startswith(self.checklist_id):
-                            self.data = xl.parse(sheet, keep_default_na=False,
-                                            na_values=lookup.NA_VALS)
-                            
+                            self.data = pd.read_excel(
+                                xl,
+                                sheet_name=sheet,
+                                keep_default_na=False,
+                                na_values=lookup.NA_VALS,
+                            )
+
                             # If present, remove the first three rows from the manifest
-                            # that relate to description, example and separator 
+                            # that relate to description, example and separator
                             self.data = remove_guide_rows(self.data)
-                            
+
                             # Remove blank rows from the dataframe
                             self.data = remove_blank_rows(self.data)
-                            
+
                             is_found = True
                             break
                     if not is_found:
@@ -669,7 +692,7 @@ class ReadChecklistHandler:
         self.user_token = get_env('WEBIN_USER').split("@")[0]
         self.headers = {'Accept': 'application/xml'}
 
-    def _loadCheckList(self, url):
+    def _load_checklist(self, url):
         with requests.Session() as session:
             session.auth = (self.user_token, self.pass_word)
             try:
@@ -679,7 +702,7 @@ class ReadChecklistHandler:
                 l.exception(e)
                 return ""
 
-    def _parseCheckList(self, jsonstr):
+    def _parse_checklist(self, jsonstr):
         dt = get_datetime()
         try:
             checklists_elm = json.loads(jsonstr)
@@ -788,14 +811,14 @@ class ReadChecklistHandler:
             l.exception(e)
             return []
 
-    def updateCheckList(self):
+    def update_checklist(self):
         urls = [
             f"https://{settings.ENA_URL_HOSTNAME}/ena/submit/report/checklists/getReadFields?format=xml"
         ]
         checklist_set = []
         for url in urls:
-            jsonstr = self._loadCheckList(url)
-            checklist_set.extend(self._parseCheckList(jsonstr))
+            jsonstr = self._load_checklist(url)
+            checklist_set.extend(self._parse_checklist(jsonstr))
 
         for checklist in checklist_set:
 
@@ -840,15 +863,17 @@ def write_manifest(
     df.loc[df["mandatory"] != "mandatory", "label"] = df["label"] + " (optional)"
 
     # Transpose label, description, example and an empty row for the manifest layout
-    df_transposed = transpose_df(df, ["label", "description", "example", "empty_column"])
-    
+    df_transposed = transpose_df(
+        df, ["label", "description", "example", "empty_column"]
+    )
+
     version = settings.MANIFEST_VERSION.get(checklist["primary_id"], str())
     if version:
         version = "_v" + version
 
     if samples is not None:
         # Add sample metadata like biosampleAccession and TAXON_ID
-        # after the four guide rows in the manifest which are 
+        # after the four guide rows in the manifest which are
         # field label/column headers, description, example and an empty row
         sample_df = pd.DataFrame.from_records(samples)
         new_column_name = {
@@ -857,9 +882,11 @@ def write_manifest(
             for key, field in checklist["fields"].items()
         }
         sample_df = sample_df.rename(columns=new_column_name)
-        sample_df = sample_df.drop(columns=sample_df.columns.difference(df_transposed.columns))
+        sample_df = sample_df.drop(
+            columns=sample_df.columns.difference(df_transposed.columns)
+        )
 
-        #sample_df = sample_df.rename(columns={"name": "Sample"})
+        # sample_df = sample_df.rename(columns={"name": "Sample"})
         df_transposed = pd.concat([df_transposed, sample_df], axis=0, join="outer")
         df_transposed = df_transposed.astype(object).fillna("")
 
@@ -884,32 +911,36 @@ def write_manifest(
 
         data_validation_column_index = 0
         last_column_letter = get_column_letter(df_transposed.shape[1])
-        
-        for field in checklist["fields"].values():            
+
+        for field in checklist["fields"].values():
             is_mandatory = field["mandatory"] == "mandatory"
             raw_label = safe_stringify(field.get("label", ""))
             name = raw_label if is_mandatory else raw_label + " (optional)"
             description = field.get("description", "")
-            type = field.get("type","TEXT_FIELD")
-            
+            type = field.get("type", "TEXT_FIELD")
+
             if name not in df_transposed.columns:
                 continue
-            
+
             column_index = df_transposed.columns.get_loc(name)
             column_letter = get_column_letter(column_index + 1)
-             
+
             # Bold column header if the field is mandatory
             if is_mandatory:
                 bold_mandatory_header(writer, sheet_name, column_letter)
 
             # Set width of column based on the length of the field description
             set_column_width(writer, sheet_name, df_transposed, name, description)
-            
+
             # Apply data validation for dropdown menu fields where applicable
             if "choice" in field:
-                data_validation_column_letter = get_column_letter(data_validation_column_index + 1)
-                addtl_data_validation = {'show_error': 1 if type == "TEXT_CHOICE_FIELD" else 0}
-                
+                data_validation_column_letter = get_column_letter(
+                    data_validation_column_index + 1
+                )
+                addtl_data_validation = {
+                    'show_error': 1 if type == "TEXT_CHOICE_FIELD" else 0
+                }
+
                 data_validation_column_index = apply_field_dropdown_menu_options(
                     writer,
                     sheet_name,
@@ -918,20 +949,23 @@ def write_manifest(
                     column_letter,
                     data_validation_column_index,
                     data_validation_column_letter,
-                    addtl_data_validation
+                    addtl_data_validation,
                 )
-        
+
         # Format the layout for the manifest
         # If `editable_row_count` is set, only that number of rows below the
         # separator row can be filled in. The rows below are greyed out and locked
         apply_manifest_layout(
-            writer, sheet_name, last_column_letter, editable_row_count=editable_row_count
+            writer,
+            sheet_name,
+            last_column_letter,
+            editable_row_count=editable_row_count,
         )
-        
-        # Add a worksheet called `field_descriptions` to manifest which 
+
+        # Add a worksheet called `field_descriptions` to manifest which
         # show information like  name, label, description, mandatory,
         # multiplicity and the full list of field dropdown menu options etc
-        sheet_name = 'field_descriptions'           
+        sheet_name = 'field_descriptions'
         df.to_excel(writer, sheet_name=sheet_name)
 
         for column in df.columns:
@@ -940,8 +974,10 @@ def write_manifest(
                 df[column].astype(object).fillna('').astype(str).map(len).max(),
                 len(safe_stringify(column)),
             )
-            column_index = df.columns.get_loc(column)+1
-            writer.sheets[sheet_name].set_column(column_index, column_index, column_length)    
+            column_index = df.columns.get_loc(column) + 1
+            writer.sheets[sheet_name].set_column(
+                column_index, column_index, column_length
+            )
 
         # Protect `data_values` worksheet
         protect_worksheet(writer, "data_values", hide=True)

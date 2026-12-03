@@ -8,7 +8,6 @@ import os
 from django.contrib.auth import get_user_model
 from django.core.management import BaseCommand, call_command
 
-
 # Commands that must succeed for the bootstrap to be meaningful. If one of these
 # fails the whole run aborts; any other (seed) step logs its error and continues,
 # so re-running on an already-seeded DB (e.g. superuser already exists) is safe.
@@ -21,15 +20,15 @@ STEPS = [
     ("Make allauth migrations", "makemigrations", ["allauth"]),
     ("Apply migrations", "migrate", []),
     ("Set up groups", "setup_groups", []),
-    ("Set up schemas", "setup_schemas", []),
+    ("Set up form schemas", "setup_form_schemas", []),
     ("Create cache table", "createcachetable", []),
     ("Configure social accounts", "social_accounts", []),
     ("Set up sequencing centres", "setup_sequencing_centres", []),
     ("Set up associated profile types", "setup_associated_profile_types", []),
     ("Set up profile types", "setup_profile_types", []),
     ("Set up news", "setup_news", []),
-     ("Generate standards map", "generate_standards_map", []),
-        ("Build manifest field layout/schema", "build_manifest_field_layout", []),
+    ("Generate standards map", "generate_standards_map", []),
+    ("Build manifest field layout/schema", "build_manifest_field_layout", []),
     ("Create superuser", "createsuperuser", []),  # interactive — prompts on stdin
     # Non-critical: skips with a warning if $COPO_TEST_USER_PASSWORD isn't set,
     # rather than aborting the whole bootstrap over an optional test-only step.
@@ -37,7 +36,7 @@ STEPS = [
         "Create test user",
         "create_test_user",
         ["--password", os.environ.get("COPO_TEST_USER_PASSWORD", "")],
-    )
+    ),
 ]
 
 
@@ -48,11 +47,17 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         total = len(STEPS)
         for index, (label, command_name, command_args) in enumerate(STEPS, start=1):
-            self.stdout.write(self.style.MIGRATE_HEADING(
-                f"\n[{index}/{total}] {label}  (manage.py {command_name} {' '.join(command_args)})".rstrip()
-            ))
+            self.stdout.write(
+                self.style.MIGRATE_HEADING(
+                    f"\n[{index}/{total}] {label}  (manage.py {command_name} {' '.join(command_args)})".rstrip()
+                )
+            )
             if command_name == "createsuperuser" and self._superuser_exists():
-                self.stdout.write(self.style.WARNING("⚠ Create superuser skipped: a superuser already exists"))
+                self.stdout.write(
+                    self.style.WARNING(
+                        "⚠ Create superuser skipped: a superuser already exists"
+                    )
+                )
                 continue
             self._run_step(label, command_name, command_args)
 
@@ -65,7 +70,9 @@ class Command(BaseCommand):
             call_command(command_name, *command_args)
         except Exception as error:
             if command_name in CRITICAL:
-                self.stderr.write(self.style.ERROR(f"✗ {label} failed (critical): {error}"))
+                self.stderr.write(
+                    self.style.ERROR(f"✗ {label} failed (critical): {error}")
+                )
                 raise
             self.stderr.write(self.style.WARNING(f"⚠ {label} skipped: {error}"))
             return

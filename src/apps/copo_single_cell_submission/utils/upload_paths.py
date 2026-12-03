@@ -6,17 +6,19 @@ from src.apps.copo_core.models import Component
 
 
 class UploadFolderNotSetError(Exception):
-    # Raised when a component has not been 
+    # Raised when a component has not been
     # set up with a name for its upload folder.
     pass
 
 
 def get_upload_folders():
-    # Map each schema name to the name of the 
+    # Map each schema name to the name of the
     # upload folder based on the component
     components = (
-        Component.objects.exclude(schema_name__isnull=True).exclude(schema_name='')
-        .exclude(upload_folder__isnull=True).exclude(upload_folder='')
+        Component.objects.exclude(schema_name__isnull=True)
+        .exclude(schema_name='')
+        .exclude(upload_folder__isnull=True)
+        .exclude(upload_folder='')
         .values_list('schema_name', 'upload_folder')
     )
     return dict(components)

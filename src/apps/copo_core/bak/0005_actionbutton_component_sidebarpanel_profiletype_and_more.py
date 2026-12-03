@@ -13,7 +13,15 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ActionButton',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
                 ('name', models.CharField(max_length=100, unique=True)),
                 ('description', models.CharField(max_length=100)),
                 ('icon', models.CharField(max_length=100)),
@@ -34,7 +42,15 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Component',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
                 ('name', models.CharField(max_length=100, unique=True)),
                 ('title', models.CharField(blank=True, max_length=100, null=True)),
                 ('description', models.CharField(max_length=100)),
@@ -48,7 +64,15 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='SidebarPanel',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
                 ('name', models.CharField(max_length=100, unique=True)),
                 ('description', models.CharField(max_length=100)),
                 ('icon', models.CharField(max_length=100)),
@@ -69,10 +93,21 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ProfileType',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
                 ('type', models.CharField(max_length=20, unique=True)),
                 ('description', models.CharField(max_length=100)),
-                ('widget_colour', models.CharField(blank=True, max_length=200, null=True)),
+                (
+                    'widget_colour',
+                    models.CharField(blank=True, max_length=200, null=True),
+                ),
                 ('is_dtol_profile', models.BooleanField(default=False)),
                 ('is_permission_required', models.BooleanField(default=True)),
                 ('components', models.ManyToManyField(to='copo_core.component')),

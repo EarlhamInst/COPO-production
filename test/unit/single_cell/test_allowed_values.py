@@ -39,7 +39,7 @@ def read_enums(tmp_path, allowed_values):
     path = tmp_path / 'schema.xlsx'
     write_schema(path, allowed_values)
     handler = SingleCellSchemasHandler()
-    return handler._parseSchemas('TEST_SCHEMA', handler._loadSchemas(path))['enums']
+    return handler._parse_schemas('TEST_SCHEMA', handler._load_schemas(path))['enums']
 
 
 def test_keeps_options_that_pandas_would_treat_as_missing(tmp_path):

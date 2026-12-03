@@ -1,19 +1,24 @@
-import pymongo
 import re
+
+import pymongo
 from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
-from common.lookup.lookup import PROFILE_TITLE_MIN_LENGTH, PROFILE_DESCRIPTION_MIN_LENGTH
 
 import common.schemas.utils.data_utils as d_utils
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
+from common.lookup.lookup import (
+    PROFILE_DESCRIPTION_MIN_LENGTH,
+    PROFILE_TITLE_MIN_LENGTH,
+)
 from common.utils import helpers
 from common.utils.helpers import get_class
 from common.utils.logger import Logger
-from .copo_base_da import DAComponent, handle_dict
 from src.apps.copo_core.models import ProfileType
 
+from .collections import handle_dict
+from .copo_base_da import DAComponent
 
 logger = Logger()
 
@@ -32,6 +37,7 @@ COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
     'submissionQueue',
     'validationQueue',
 }
+
 
 class ProfileInfo:
     def __init__(self, profile_id=None):
@@ -177,7 +183,6 @@ class Profile(DAComponent):
         new_record = False
         profile_type = auto_fields.get("copo.profile.type", "")
 
-
         rec = {"status": "success", "message": ""}
 
         if not kwargs.get("target_id", str()):
@@ -202,9 +207,11 @@ class Profile(DAComponent):
                     rec["message"] = result.get("message", "")
 
         if rec["status"] == "success":
-            # Retain previous profile record so that a post-save action can restore it 
+            # Retain previous profile record so that a post-save action can restore it
             # if the save has to be undone
-            previous_record = None if new_record else self.get_record(kwargs.get("target_id"))
+            previous_record = (
+                None if new_record else self.get_record(kwargs.get("target_id"))
+            )
             schema = self.get_component_schema(profile_type=type)
             rec = super(Profile, self).save_record(auto_fields, schema=schema, **kwargs)
 
@@ -319,7 +326,7 @@ class Profile(DAComponent):
         return cursor_to_list(p)
 
     def get_profiles_based_on_sample_data(self, projects, manifest_ids):
-        profile_ids = handle_dict["sample"].get_profileID_by_project_and_manifest_id(
+        profile_ids = handle_dict["sample"].get_profile_id_by_project_and_manifest_id(
             projects, manifest_ids
         )
         # Convert string profileID to ObjectId
@@ -405,21 +412,22 @@ class Profile(DAComponent):
         # that still have records for a profile
         condition = {'profile_id': profile_id}
         return [
-            name for name, collection in handle_dict.items()
+            name
+            for name, collection in handle_dict.items()
             if name not in COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION
             and collection.count_documents(condition, limit=1) > 0
         ]
 
     def validate_and_delete(self, profile_id):
         '''Check if any object reference a profile.
-           Profiles can only be deleted if no other database collection, excluding
-           what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
-           has records that are associated with it.
+        Profiles can only be deleted if no other database collection, excluding
+        what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
+        has records that are associated with it.
 
-           Returns feedback for the page: an 'error' status when the profile
-           cannot be deleted, a 'warning' status when it was deleted but its
-           profile type's post-delete action (e.g. removing an EDP profile's
-           Sapio project) did not complete, otherwise a 'success' status.
+        Returns feedback for the page: an 'error' status when the profile
+        cannot be deleted, a 'warning' status when it was deleted but its
+        profile type's post-delete action (e.g. removing an EDP profile's
+        Sapio project) did not complete, otherwise a 'success' status.
         '''
         if self.get_collections_blocking_profile_deletion(profile_id):
             return {'status': 'error', 'message': 'Profile could not be removed.'}
@@ -513,7 +521,10 @@ class Profile(DAComponent):
                 )
                 is_error_found = True
                 break
-            if field == "description" and len(field_value) < PROFILE_DESCRIPTION_MIN_LENGTH:
+            if (
+                field == "description"
+                and len(field_value) < PROFILE_DESCRIPTION_MIN_LENGTH
+            ):
                 local_result["message"] = (
                     f"Profile description must be at least {PROFILE_DESCRIPTION_MIN_LENGTH} characters."
                 )

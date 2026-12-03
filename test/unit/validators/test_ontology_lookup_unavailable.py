@@ -41,7 +41,7 @@ def test_sample_manifest_reports_ols_outage_once():
     )
 
     with mock.patch(
-        'common.validators.ena_validators.ena_checklist_validators.checkOntologyTerm',
+        'common.validators.ena_validators.ena_checklist_validators.check_ontology_term',
         side_effect=UNAVAILABLE,
     ) as check:
         errors, _, flag, _ = validator.validate()
@@ -72,9 +72,9 @@ def test_single_cell_manifest_reports_ols_outage_once():
 
     with mock.patch.object(SingleCellSchemaValidators, 'Sample') as sample, \
             mock.patch.object(
-                SingleCellSchemaValidators, 'checkOntologyTerm', side_effect=UNAVAILABLE
+                SingleCellSchemaValidators, 'check_ontology_term', side_effect=UNAVAILABLE
             ) as check_ontology, \
-            mock.patch.object(SingleCellSchemaValidators, 'checkNCBITaxonTerm') as check_taxon:
+            mock.patch.object(SingleCellSchemaValidators, 'check_ncbi_taxon_term') as check_taxon:
         sample.return_value.get_all_records_columns.return_value = []
         errors, _, flag, _ = validator.validate()
 

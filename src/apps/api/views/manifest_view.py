@@ -1,33 +1,33 @@
 import json
-from jsonpath_ng.ext import parse as jp
-import os
-import numpy as np
 import operator
-import pandas as pd
+import os
 import re
+from io import BytesIO
 
+import numpy as np
+import pandas as pd
 from bson import ObjectId, json_util
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
-from django.urls import reverse, resolve
-from io import BytesIO
+from django.urls import resolve, reverse
+from jsonpath_ng.ext import parse as jp
 from openpyxl.utils import cell
 from rest_framework import status
 
 import common.schema_versions.lookup.dtol_lookups as lkup
 from common.dal.copo_da import DataFile, EnaChecklist
-from common.dal.sample_da import Sample
 from common.dal.profile_da import Profile
+from common.dal.sample_da import Sample
 from common.ena_utils.EnaChecklistHandler import write_manifest as write_ena_manifest
 from common.lookup import lookup as lk
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
+from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
 from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
     SinglecellSchemas,
 )
-from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
 
 
 def copo_manifests(request):
@@ -603,7 +603,10 @@ def prefill_manifest_template(request):
 
 def auto_adjust_excel_column_width(dataframe, pandas_writer, sheet_name):
     for column in dataframe:
-        column_length = max(dataframe[column].astype(object).fillna('').astype(str).map(len).max(), len(column))
+        column_length = max(
+            dataframe[column].astype(object).fillna('').astype(str).map(len).max(),
+            len(column),
+        )
         column_index = dataframe.columns.get_loc(column)
         pandas_writer.sheets[sheet_name].set_column(
             column_index, column_index, column_length
@@ -701,7 +704,8 @@ def apply_dropdown_list(
 ):
     for column_name in dataframe:
         column_length = max(
-            dataframe[column_name].astype(object).fillna('').astype(str).map(len).max(), len(column_name)
+            dataframe[column_name].astype(object).fillna('').astype(str).map(len).max(),
+            len(column_name),
         )
         column_index = dataframe.columns.get_loc(column_name)
 
@@ -1011,7 +1015,9 @@ def generate_manifest_template(manifest_type, manifest_template_path, initial_da
         :, ~metadataEntry_worksheet_dataframe.columns.str.startswith('Unnamed')
     ]
     # Remove NaNs columns
-    metadataEntry_worksheet_dataframe = metadataEntry_worksheet_dataframe.dropna(axis=0, how='all')
+    metadataEntry_worksheet_dataframe = metadataEntry_worksheet_dataframe.dropna(
+        axis=0, how='all'
+    )
 
     # Get column names from the 'Data Validation' worksheet from the blank manifest
     dataValidation_worksheet_dataframe = pd.DataFrame(
@@ -1044,7 +1050,9 @@ def generate_manifest_template(manifest_type, manifest_template_path, initial_da
             :, ~dataValidation_worksheet_dataframe.columns.str.startswith('Unnamed')
         ]
         # Remove NaNs columns
-        dataValidation_worksheet_dataframe = dataValidation_worksheet_dataframe.dropna(axis=0, how='all')
+        dataValidation_worksheet_dataframe = dataValidation_worksheet_dataframe.dropna(
+            axis=0, how='all'
+        )
 
         # Add Data Validation worksheet to the generated manifest
         # worksheet using data from the blank manifest worksheet

@@ -1,26 +1,25 @@
 import json
+
 from bson import ObjectId
 from django.contrib.auth.models import User
+
 import common.lookup.lookup as lkup
-from src.apps.copo_read_submission.utils import ena_read
-from src.apps.copo_sample.utils import copo_sample
-from src.apps.copo_assembly_submission.utils import EnaAssembly
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
-from src.apps.copo_file.utils import CopoFiles as copo_file
-from common.utils import html_tags_utils as htags
-from common.utils.copo_lookup_service import COPOLookup
 from common.dal.copo_base_da import DAComponent
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.schemas.utils import data_utils
 from common.utils import helpers
+from common.utils import html_tags_utils as htags
+from common.utils.copo_lookup_service import COPOLookup
+from src.apps.copo_assembly_submission.utils import EnaAssembly
 from src.apps.copo_barcoding_submission.utils.EnaTaggedSequence import EnaTaggedSequence
-from src.apps.copo_single_cell_submission.utils import copo_single_cell
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
-from src.apps.copo_single_cell_submission.utils.single_cell_utils import (
-    SchemaClassType,
-    get_schema_class,
-)
+from src.apps.copo_file.utils import CopoFiles as copo_file
+from src.apps.copo_read_submission.utils import ena_read
+from src.apps.copo_sample.utils import copo_sample
+from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
+from src.apps.copo_single_cell_submission.utils import copo_single_cell
 from src.apps.ei_edp.utils import edp_utils
 
 
@@ -746,19 +745,19 @@ class BrokerDA:
 
     def do_check_blank_manifest(self):
         profile = Profile().get_record(self.profile_id) or {}
-        
+
         # Checks whether a blank manifest can be downloaded. The Samples page
         # asks the profile's type and the schema pages ask the schema's handler
         # e.g. under EDP profiles, the chosen sample batch must still have samples left.
         if self.component == 'general_sample':
-            feedback = get_profile_type_hooks(profile.get('type')).check_blank_sample_manifest(
-                profile, self.request_dict
-            )
+            feedback = get_profile_type_hooks(
+                profile.get('type')
+            ).check_blank_sample_manifest(profile, self.request_dict)
         else:
             schema_name = self.request_dict.get('schema_name', str())
-            feedback = get_schema_class(schema_name, SchemaClassType.HANDLER)().check_blank_manifest(
-                profile, self.request_dict
-            )
+            feedback = get_schema_class(
+                schema_name, SchemaClassType.HANDLER
+            )().check_blank_manifest(profile, self.request_dict)
 
         self.context['action_feedback'] = feedback
         return self.context
@@ -770,9 +769,9 @@ class BrokerDA:
         # submitted under EDP profiles before a LIMS manifest describing them
         # can be uploaded. The schema's handler decides.
         schema_name = self.request_dict.get('schema_name', str())
-        feedback = get_schema_class(schema_name, SchemaClassType.HANDLER)().check_manifest_upload(
-            profile, self.request_dict
-        )
+        feedback = get_schema_class(
+            schema_name, SchemaClassType.HANDLER
+        )().check_manifest_upload(profile, self.request_dict)
 
         self.context['action_feedback'] = feedback
         return self.context

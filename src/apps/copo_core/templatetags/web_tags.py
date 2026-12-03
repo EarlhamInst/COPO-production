@@ -1,21 +1,16 @@
 import re
-from django import template
-from django.contrib.auth.models import Group
-from django.conf import settings
 from datetime import datetime
-from src.apps.copo_core.models import (
-    Component,
-    SequencingCentre,
-    AssociatedProfileType,
-    ProfileType,
-)
-import re
+
+from django import template
+from django.conf import settings
+from django.contrib.auth.models import Group
 
 import common.schemas.utils.data_utils as d_utils
 from src.apps.copo_core.models import (
-    SequencingCentre,
     AssociatedProfileType,
+    Component,
     ProfileType,
+    SequencingCentre,
 )
 
 register = template.Library()
@@ -150,6 +145,7 @@ def get_profile_type_description(value):
         return f"{profile_type[0].description}"
     return value
 
+
 @register.filter(is_safe=True, name="get_non_nan_value")
 def get_non_nan_value(value):
     if value and str(value).lower() != 'nan':
@@ -176,7 +172,7 @@ def coalesce(d, keys):
     '''
     Returns the first truthy value among keys in a dictionary, 'd'.
     If all are false, an empty string is returned.
-    
+
     Usage in Django template: {{ profile|coalesce:'type,shared_type' }}
     '''
     keys_list = [k.strip() for k in keys.split(',')]

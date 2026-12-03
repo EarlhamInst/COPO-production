@@ -76,8 +76,10 @@ def test_size_probe_treats_a_missing_remote_file_as_nothing_to_resume():
 
 
 def test_size_probe_survives_a_connection_failure():
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS',
-                    side_effect=OSError('timed out')):
+    with mock.patch(
+        'common.ena_utils.generic_helper.ftplib.FTP_TLS',
+        side_effect=OSError('timed out'),
+    ):
         assert _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw') == 0
 
 
@@ -118,8 +120,9 @@ def test_size_probe_uses_a_verified_tls_connection():
     ftp = mock.MagicMock()
     ftp.size.return_value = 10
 
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS',
-                    return_value=ftp) as ftp_tls:
+    with mock.patch(
+        'common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp
+    ) as ftp_tls:
         _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw')
 
     context = ftp_tls.call_args.kwargs['context']

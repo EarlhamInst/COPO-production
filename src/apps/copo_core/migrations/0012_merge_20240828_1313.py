@@ -10,5 +10,4 @@ class Migration(migrations.Migration):
         ('copo_core', '0011_profiletype_post_save_action_and_more'),
     ]
 
-    operations = [
-    ]
+    operations = []

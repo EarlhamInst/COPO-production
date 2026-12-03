@@ -1,3 +1,8 @@
+'''
+Sets up the forms and dropdowns in COPO's own pages, such as the
+profile and publication forms, and lookups like countries and funding bodies.
+'''
+
 import glob
 import json
 import os

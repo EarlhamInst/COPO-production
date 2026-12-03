@@ -41,7 +41,7 @@ STUDY_CELLS = {'Email address': 'E6', 'Sample Return': 'L8', 'Health and Safety'
 FIRST_SUBMITTER_LABEL = 'Submitter Sample Reference'
 # These three are VLOOKUP array formulas into the sample_metadata sheet,
 # which COPO fills from the profile's own ENA samples. COPO reads the upload
-# with data_only=True (EDPSchemaSpreadsheet.loadManifest), i.e. it reads
+# with data_only=True (EDPSchemaSpreadsheet.load_manifest), i.e. it reads
 # Excel's cached formula results -- and a workbook saved by openpyxl has none,
 # so the formulas would read back empty. Resolve them here instead.
 SAMPLE_METADATA_LOOKUPS = {
@@ -218,7 +218,7 @@ def download_lims_manifest(page, profile_id, path, batch_id=None):
     # The blank LIMS manifest of a batch of samples, pre-filled with the
     # batch's samples still to be submitted. A profile with one batch
     # doesn't need the batch to be given.
-    url = f'/copo/copo_single_cell/download_initial_manifest/{profile_id}/EI_EDP/{EDP_CHECKLIST}'
+    url = f'/copo/schemas/download_initial_manifest/{profile_id}/EI_EDP/{EDP_CHECKLIST}'
     if batch_id:
         url += f'?batch_id={batch_id}'
     response = page.request.get(url)
@@ -231,7 +231,7 @@ def upload_lims_manifest(page, profile_id, path):
     # Opens the LIMS page afresh and uploads the manifest. Returns the
     # validation response; the reasons for a rejection only reach the page
     # (#singlecell_info) via the websocket.
-    page.goto(f'/copo/copo_single_cell/view/{profile_id}/EI_EDP/lims_integration')
+    page.goto(f'/copo/schemas/view/{profile_id}/EI_EDP/lims_integration')
     page.wait_for_load_state('networkidle')
     dismiss_tour_if_present(page)
 

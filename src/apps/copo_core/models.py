@@ -1,23 +1,23 @@
 import importlib
 import pkgutil
-
 from datetime import datetime, timedelta
-from django.db import transaction
+
 import pytz
+from asgiref.sync import sync_to_async
 from django.apps import apps
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import JSONField
-from django.db.models.signals import post_save, post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from django_tools.middlewares.threadlocal import get_current_user
-from django.conf import settings
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
-from asgiref.sync import sync_to_async
 from django.utils.translation import gettext_lazy as _
+from django_tools.middlewares.threadlocal import get_current_user
+from rest_framework.authtoken.models import Token
+
 from common.dal.copo_base_da import DataSchemas
 from common.schemas.utils.data_utils import join_with_and
 
@@ -161,9 +161,7 @@ class Banner(models.Model):
 
             if self.expires_at <= timezone.now():
                 raise ValidationError(
-                    {
-                        'expires_at': 'The expiry date and time must be in the future.'
-                    }
+                    {'expires_at': 'The expiry date and time must be in the future.'}
                 )
 
     def deactivate_if_expired(self):
@@ -178,7 +176,7 @@ class ViewLock(models.Model):
     timeLocked = models.DateTimeField()
     timeout = timedelta(seconds=300)
 
-    def lockView(self, url):
+    def lock_view(self, url):
         # method will throw error if lock already exists for url
         self.url = url
         self.user = get_current_user()
@@ -193,7 +191,7 @@ class ViewLock(models.Model):
         self.delete()
         return True
 
-    def unlockView(self, url):
+    def unlock_view(self, url):
         lock = ViewLock.objects.get(url=url)
         if lock:
             lock.delete()
@@ -201,13 +199,13 @@ class ViewLock(models.Model):
         else:
             return False
 
-    def isViewLockedCreate(self, url):
+    def is_view_locked_create(self, url):
         # if this view is locked return True, if not, create lock and return False
         try:
             lock = ViewLock.objects.filter(url=url).get()
         except ViewLock.DoesNotExist as e:
             # view not locked
-            self.lockView(url=url)
+            self.lock_view(url=url)
             return False
         if lock.user == get_current_user():
             # lock is owned by page requester, update timeLocked
@@ -221,7 +219,7 @@ class ViewLock(models.Model):
             ):
                 # lock has expired
                 lock.delete()
-                self.lockView(url=url)
+                self.lock_view(url=url)
                 return False
             else:
                 # view is locked
@@ -379,14 +377,23 @@ class RecordActionButton(models.Model):
         max_length=100,
         blank=True,
         null=True,
-        help_text="Optional tour ID for quick tours"
+        help_text="Optional tour ID for quick tours",
     )
 
     def __str__(self):
         return self.name + " : " + self.title + " : " + self.type
 
     def create_record_action_button(
-        self, name, title, label, type, error_message, icon_class, action, icon_colour, tour_id=None
+        self,
+        name,
+        title,
+        label,
+        type,
+        error_message,
+        icon_class,
+        action,
+        icon_colour,
+        tour_id=None,
     ):
         self.name = name
         self.title = title
@@ -470,7 +477,9 @@ class Component(models.Model):
     schema_name = models.CharField(max_length=100, blank=True, null=True)
     group_name = models.CharField(max_length=100, blank=True, null=True)
     table_id = models.CharField(max_length=100)
-    upload_folder = models.CharField(max_length=100, blank=True, null=True) # Name of folder for local file uploads
+    upload_folder = models.CharField(
+        max_length=100, blank=True, null=True
+    )  # Name of folder for local file uploads
     reverse_url = models.CharField(max_length=100, blank=True, null=True)
     widget_icon = models.CharField(max_length=100, blank=True, null=True)
     widget_icon_class = models.CharField(max_length=100, blank=True, null=True)
@@ -479,6 +488,8 @@ class Component(models.Model):
     recordaction_buttons = models.ManyToManyField(RecordActionButton, blank=True)
     title_buttons = models.ManyToManyField(TitleButton, blank=True)
     tour_config = models.JSONField(default=dict, blank=True)
+    # HTML shown in the "Getting started" section of the component's page
+    description = models.TextField(blank=True, null=True)
 
     def __str__(self):
         return self.name + " : " + self.title
@@ -553,7 +564,7 @@ class ProfileType(models.Model):
         max_length=100,
         blank=True,
         null=True,
-        help_text="Optional tour ID for quick tours"
+        help_text="Optional tour ID for quick tours",
     )
 
     def __str__(self):
@@ -598,6 +609,6 @@ class ProfileType(models.Model):
 
 @receiver([post_save, post_delete], sender=SequencingCentre)
 @receiver([post_save, post_delete], sender=AssociatedProfileType)
-@receiver([post_save,post_delete], sender=ProfileType)
+@receiver([post_save, post_delete], sender=ProfileType)
 def refresh_schema(sender, instance, **kwargs):
     DataSchemas.refresh()
