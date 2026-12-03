@@ -9,7 +9,10 @@ project that has since been deleted).
 
 from unittest import mock
 
-from src.apps.ei_edp.utils.constants import PROFILE_RELATED_ENQ, PROFILE_SAPIO_PROJECT_ID
+from src.apps.ei_edp.utils.constants import (
+    PROFILE_RELATED_ENQ,
+    PROFILE_SAPIO_PROJECT_ID,
+)
 from src.apps.ei_edp.utils.lims.sapio import adapter as sapio_adapter
 from src.apps.ei_edp.utils.lims.sapio.adapter import SapioAdapter
 
@@ -27,15 +30,20 @@ def sync_project(commit_error=None):
     sapio.return_value.dataRecordManager.query_data_records.return_value.result_list = [
         mock.Mock()
     ]
-    sapio.return_value.inst_man.add_existing_record.return_value.get_children_of_type.return_value = []
+    sapio.return_value.inst_man.add_existing_record.return_value.get_children_of_type.return_value = (
+        []
+    )
     rec_man = sapio.return_value.rec_man
     rec_man.store_and_commit.side_effect = commit_error
 
     adapter = SapioAdapter.__new__(SapioAdapter)
-    with mock.patch.object(sapio_adapter, 'Sapio', sapio), \
-            mock.patch.object(sapio_adapter, '_group_samples_by_batch', return_value=[]), \
-            mock.patch.object(SapioAdapter, '_attach_project_to_department'), \
-            mock.patch.object(SapioAdapter, '_sync_plate_well_elements'):
+    with mock.patch.object(sapio_adapter, 'Sapio', sapio), mock.patch.object(
+        sapio_adapter, '_group_samples_by_batch', return_value=[]
+    ), mock.patch.object(
+        SapioAdapter, '_attach_project_to_department'
+    ), mock.patch.object(
+        SapioAdapter, '_sync_plate_well_elements'
+    ):
         result = adapter.sync_project(PROFILE)
     return result, rec_man
 
@@ -58,10 +66,11 @@ def test_successful_project_sync_keeps_committed_changes():
 def test_failed_manifest_submission_discards_pending_changes():
     sapio = mock.Mock()
     adapter = SapioAdapter.__new__(SapioAdapter)
-    with mock.patch.object(sapio_adapter, 'Sapio', sapio), \
-            mock.patch.object(
-                SapioAdapter, '_submit_manifest', side_effect=Exception('Failed to commit changes.')
-            ):
+    with mock.patch.object(sapio_adapter, 'Sapio', sapio), mock.patch.object(
+        SapioAdapter,
+        '_submit_manifest',
+        side_effect=Exception('Failed to commit changes.'),
+    ):
         result = adapter.submit_manifest('PR0001', schemas={}, components={})
 
     assert result['status'] == 'error'

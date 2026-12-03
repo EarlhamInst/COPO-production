@@ -10,5 +10,4 @@ class Migration(migrations.Migration):
         ('copo_core', '0030_banner_expires_at'),
     ]
 
-    operations = [
-    ]
+    operations = []

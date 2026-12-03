@@ -12,7 +12,9 @@ import pandas as pd
 
 from common.validators import helpers
 from common.validators.ena_validators.ena_checklist_validators import OntologyValidator
-from src.apps.copo_single_cell_submission.utils.validator import SingleCellSchemaValidators
+from src.apps.copo_single_cell_submission.utils.validator import (
+    SingleCellSchemaValidators,
+)
 from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
     IncorrectValueValidator,
 )
@@ -24,19 +26,30 @@ def test_sample_manifest_reports_ols_outage_once():
     checklist = {
         'fields': {
             'developmental_stage': {
-                'type': 'ONTOLOGY', 'label': 'Developmental Stage', 'ontology': 'UBERON:0000105',
+                'type': 'ONTOLOGY',
+                'label': 'Developmental Stage',
+                'ontology': 'UBERON:0000105',
             },
             'organism_part': {
-                'type': 'ONTOLOGY', 'label': 'organism part', 'ontology': 'UBERON:0001062',
+                'type': 'ONTOLOGY',
+                'label': 'organism part',
+                'ontology': 'UBERON:0001062',
             },
         }
     }
-    data = pd.DataFrame({
-        'developmental_stage': ['embryo stage', 'adult'],
-        'organism_part': ['apex of heart', 'liver'],
-    })
+    data = pd.DataFrame(
+        {
+            'developmental_stage': ['embryo stage', 'adult'],
+            'organism_part': ['apex of heart', 'liver'],
+        }
+    )
     validator = OntologyValidator(
-        profile_id='profile_id', fields=[], data=data, errors=[], warnings=[], flag=True,
+        profile_id='profile_id',
+        fields=[],
+        data=data,
+        errors=[],
+        warnings=[],
+        flag=True,
         checklist=checklist,
     )
 
@@ -56,25 +69,39 @@ def test_sample_manifest_reports_ols_outage_once():
 def test_single_cell_manifest_reports_ols_outage_once():
     schema = {
         'organism_part': {
-            'term_name': 'organism_part', 'term_label': 'Organism Part', 'term_type': 'ontology',
+            'term_name': 'organism_part',
+            'term_label': 'Organism Part',
+            'term_type': 'ontology',
             'term_reference': 'UBERON:0001062',
         },
         'taxon_id': {
-            'term_name': 'taxon_id', 'term_label': 'Taxon ID', 'term_type': 'ontology',
+            'term_name': 'taxon_id',
+            'term_label': 'Taxon ID',
+            'term_type': 'ontology',
             'term_reference': 'NCBITaxon',
         },
     }
-    data = pd.DataFrame({'organism_part': ['apex of heart', 'liver'], 'taxon_id': ['9606', '10090']})
+    data = pd.DataFrame(
+        {'organism_part': ['apex of heart', 'liver'], 'taxon_id': ['9606', '10090']}
+    )
     validator = IncorrectValueValidator(
-        profile_id='profile_id', fields=[], data=data, errors=[], warnings=[], flag=True,
-        schema=schema, component='sample',
+        profile_id='profile_id',
+        fields=[],
+        data=data,
+        errors=[],
+        warnings=[],
+        flag=True,
+        schema=schema,
+        component='sample',
     )
 
-    with mock.patch.object(SingleCellSchemaValidators, 'Sample') as sample, \
-            mock.patch.object(
-                SingleCellSchemaValidators, 'check_ontology_term', side_effect=UNAVAILABLE
-            ) as check_ontology, \
-            mock.patch.object(SingleCellSchemaValidators, 'check_ncbi_taxon_term') as check_taxon:
+    with mock.patch.object(
+        SingleCellSchemaValidators, 'Sample'
+    ) as sample, mock.patch.object(
+        SingleCellSchemaValidators, 'check_ontology_term', side_effect=UNAVAILABLE
+    ) as check_ontology, mock.patch.object(
+        SingleCellSchemaValidators, 'check_ncbi_taxon_term'
+    ) as check_taxon:
         sample.return_value.get_all_records_columns.return_value = []
         errors, _, flag, _ = validator.validate()
 

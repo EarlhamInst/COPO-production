@@ -1,14 +1,15 @@
-from sapiopylib.rest.User import SapioUser
+from django.conf import settings
 from sapiopylib.rest.DataMgmtService import DataMgmtServer
 from sapiopylib.rest.DataRecordManagerService import DataRecordManager
+from sapiopylib.rest.PicklistService import PicklistManager
+from sapiopylib.rest.User import SapioUser
 from sapiopylib.rest.utils.recordmodel.RecordModelManager import (
-    RecordModelManager,
     RecordModelInstanceManager,
+    RecordModelManager,
     RecordModelRelationshipManager,
 )
-from sapiopylib.rest.PicklistService import PicklistManager
-from django.conf import settings
-from common.utils.helpers import get_not_deleted_flag, get_env
+
+from common.utils.helpers import get_env, get_not_deleted_flag
 from common.utils.logger import Logger
 
 SAPIO_USERNAME = get_env("SAPIO_USERNAME")

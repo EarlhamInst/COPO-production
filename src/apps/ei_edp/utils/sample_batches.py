@@ -36,7 +36,8 @@ from .edp_validation_messages import MESSAGES
 
 def is_premade_library(sample_type):
     return str(sample_type or '').strip().lower() in {
-        premade_sample_type.lower() for premade_sample_type in PREMADE_LIBRARY_SAMPLE_TYPES
+        premade_sample_type.lower()
+        for premade_sample_type in PREMADE_LIBRARY_SAMPLE_TYPES
     }
 
 
@@ -56,16 +57,26 @@ def clean_batch_fields(fields):
     except (TypeError, ValueError):
         no_of_samples = 0
     if no_of_samples < 1:
-        errors.append(MESSAGES['invalid_batch_sample_count'].format(sample_count=raw_sample_count))
+        errors.append(
+            MESSAGES['invalid_batch_sample_count'].format(sample_count=raw_sample_count)
+        )
 
     sample_type = str(fields.get(PROFILE_SAMPLE_TYPE) or '').strip()
     if not sample_type:
-        errors.append(MESSAGES['missing_batch_field'].format(field=BATCH_FIELDS[PROFILE_SAMPLE_TYPE]))
+        errors.append(
+            MESSAGES['missing_batch_field'].format(
+                field=BATCH_FIELDS[PROFILE_SAMPLE_TYPE]
+            )
+        )
 
     # Container types used to be saved in lower case
     container_type = str(fields.get(PROFILE_CONTAINER_TYPE) or '').strip().capitalize()
     if container_type not in CONTAINER_TYPES:
-        errors.append(MESSAGES['missing_batch_field'].format(field=BATCH_FIELDS[PROFILE_CONTAINER_TYPE]))
+        errors.append(
+            MESSAGES['missing_batch_field'].format(
+                field=BATCH_FIELDS[PROFILE_CONTAINER_TYPE]
+            )
+        )
 
     # The library type is hidden for other sample types so, any value left over is dropped
     library_type = ''
@@ -73,12 +84,18 @@ def clean_batch_fields(fields):
         library_type = str(fields.get(PROFILE_LIBRARY_TYPE) or '').strip()
         if not library_type:
             errors.append(
-                MESSAGES['missing_batch_field'].format(field=BATCH_FIELDS[PROFILE_LIBRARY_TYPE])
+                MESSAGES['missing_batch_field'].format(
+                    field=BATCH_FIELDS[PROFILE_LIBRARY_TYPE]
+                )
             )
 
     related_pip = str(fields.get(PROFILE_RELATED_PIP) or '').strip().upper()
     if not related_pip:
-        errors.append(MESSAGES['missing_batch_field'].format(field=BATCH_FIELDS[PROFILE_RELATED_PIP]))
+        errors.append(
+            MESSAGES['missing_batch_field'].format(
+                field=BATCH_FIELDS[PROFILE_RELATED_PIP]
+            )
+        )
     elif not re.match(JIRA_PIP_REGEX, related_pip):
         errors.append(MESSAGES['invalid_batch_pip'].format(pip=related_pip))
 
@@ -126,7 +143,9 @@ def batch_from_profile_fields(profile):
         {
             PROFILE_NO_OF_SAMPLES: no_of_samples,
             PROFILE_SAMPLE_TYPE: sample_type,
-            PROFILE_CONTAINER_TYPE: str(profile.get(PROFILE_CONTAINER_TYPE) or '').strip().capitalize(),
+            PROFILE_CONTAINER_TYPE: str(profile.get(PROFILE_CONTAINER_TYPE) or '')
+            .strip()
+            .capitalize(),
             PROFILE_LIBRARY_TYPE: (
                 str(profile.get(PROFILE_LIBRARY_TYPE) or '').strip()
                 if is_premade_library(sample_type)
@@ -153,7 +172,10 @@ def get_sample_batches(profile):
         # the PIP of batches saved before
         profile_pip = str(profile.get(PROFILE_RELATED_PIP) or '').strip()
         return [
-            {**batch, PROFILE_RELATED_PIP: batch.get(PROFILE_RELATED_PIP) or profile_pip}
+            {
+                **batch,
+                PROFILE_RELATED_PIP: batch.get(PROFILE_RELATED_PIP) or profile_pip,
+            }
             for batch in batches
         ]
     batch = batch_from_profile_fields(profile)
@@ -162,7 +184,11 @@ def get_sample_batches(profile):
 
 def find_batch(profile, batch_id):
     return next(
-        (batch for batch in get_sample_batches(profile) if batch.get(BATCH_ID) == batch_id),
+        (
+            batch
+            for batch in get_sample_batches(profile)
+            if batch.get(BATCH_ID) == batch_id
+        ),
         None,
     )
 
@@ -210,7 +236,10 @@ def find_batch_by_study_id(profile, study_id):
 
 def get_requested_sample_count(profile):
     # The number of samples registered across all of the profile's batches
-    return sum(int(batch.get(PROFILE_NO_OF_SAMPLES) or 0) for batch in get_sample_batches(profile))
+    return sum(
+        int(batch.get(PROFILE_NO_OF_SAMPLES) or 0)
+        for batch in get_sample_batches(profile)
+    )
 
 
 def move_profile_fields_into_batch(profile, profile_collection):

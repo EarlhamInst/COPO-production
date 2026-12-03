@@ -76,12 +76,14 @@ class LIMSAdapter(ABC):
     # ------------------------------------------------------------------ #
     @abstractmethod
     def validate_profile_change(self, profile: Dict[str, Any]) -> Dict[str, str]:
-        # Guard changes to existing profiles before they are saved. Reject 
+        # Guard changes to existing profiles before they are saved. Reject
         # changes if the profiles' LIMS project can no longer be found.
         raise NotImplementedError
 
     @abstractmethod
-    def get_submitted_sample_counts(self, profile: Dict[str, Any]) -> Dict[str, Dict[str, int]]:
+    def get_submitted_sample_counts(
+        self, profile: Dict[str, Any]
+    ) -> Dict[str, Dict[str, int]]:
         '''Count each sample batch's samples
 
         Returns `{batch_id: {"submitted": ..., "total": ...}}` for every
@@ -130,7 +132,9 @@ class LIMSAdapter(ABC):
         '''
         raise NotImplementedError
 
-    def upgrade_project(self, profile: Dict[str, Any], dry_run: bool = True) -> Dict[str, Any]:
+    def upgrade_project(
+        self, profile: Dict[str, Any], dry_run: bool = True
+    ) -> Dict[str, Any]:
         '''Bring an older EDP profile's LIMS project up to date.
 
         Used by the `migrate_edp_profiles` command. Returns

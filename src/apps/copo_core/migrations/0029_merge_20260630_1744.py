@@ -10,5 +10,4 @@ class Migration(migrations.Migration):
         ('copo_core', '0028_increase_profiletype_description_length'),
     ]
 
-    operations = [
-    ]
+    operations = []

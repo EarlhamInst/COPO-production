@@ -10,7 +10,9 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from src.apps.copo_single_cell_submission.utils.validator import SingleCellSchemaValidators
+from src.apps.copo_single_cell_submission.utils.validator import (
+    SingleCellSchemaValidators,
+)
 from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
     IncorrectValueValidator,
 )

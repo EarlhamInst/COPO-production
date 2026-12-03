@@ -172,7 +172,10 @@ def test_well_elements_are_matched_by_plate_and_sample():
 
     data_record_manager = sync([plate, other_plate], page([wrong_plate]))
 
-    assert data_record_manager.query_data_records.call_args.kwargs['value_list'] == [100, 200]
+    assert data_record_manager.query_data_records.call_args.kwargs['value_list'] == [
+        100,
+        200,
+    ]
     assert deleted_well_elements(data_record_manager) == [wrong_plate]
     assert [
         (element['PlateRecordId'], element['AliquotSampleRecordId'])
@@ -204,10 +207,14 @@ def test_dry_run_counts_the_changes_without_making_them():
     plate = FakePlate(100, [sample(1, 'A', '1'), sample(2, 'B', '1')])
     sapio = mock.Mock()
     data_record_manager = sapio.return_value.dataRecordManager
-    data_record_manager.query_data_records.side_effect = [page([well_element(900, 100, 3)])]
+    data_record_manager.query_data_records.side_effect = [
+        page([well_element(900, 100, 3)])
+    ]
 
     with mock.patch.object(sapio_adapter, 'Sapio', sapio):
-        counts = SapioAdapter.__new__(SapioAdapter)._sync_plate_well_elements([plate], dry_run=True)
+        counts = SapioAdapter.__new__(SapioAdapter)._sync_plate_well_elements(
+            [plate], dry_run=True
+        )
 
     assert counts == (2, 1)
     data_record_manager.add_data_records_with_data.assert_not_called()

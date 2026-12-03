@@ -3,31 +3,35 @@ import os
 import time
 
 import openpyxl
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import expect
 
+from common.utils.helpers import get_env
 from test.playwright.e2e.utils.helpers import (
-    open_new_profile_form,
     close_profile_form_if_open,
     dismiss_onboarding_modals,
     dismiss_tour_if_present,
+    open_new_profile_form,
     poll_sample_accession,
     run_django_shell,
     upload_manifest,
 )
 
-from common.utils.helpers import get_env
-
 # Matches FAKE_SAPIO_ADAPTER in src/apps/ei_edp/utils/lims/sapio/fake.py, which
 # isn't imported here since it needs Django settings to be configured
 FAKE_SAPIO_ADAPTER = 'src.apps.ei_edp.utils.lims.sapio.fake.FakeSapioAdapter'
 
-TEST_FILES_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', '..', 'test_files'))
+TEST_FILES_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), '..', '..', '..', 'test_files')
+)
 SAMPLE_MANIFEST = os.path.join(TEST_FILES_DIR, 'COPO_FAANG_manifest_success1.xlsx')
 # Holds only what a customer fills in. Everything EI/Sapio generates per
 # project (Project ID, budget holder, Related ENA, Sample ID, EI sample name,
 # plate and well) changes every run, so the test downloads the manifest COPO
 # pre-fills for this run's profile and copies these answers into it.
-EDP_LIMS_MANIFEST = os.path.join(TEST_FILES_DIR, 'edp_lims_test_manifest_tissue_success1.xlsx')
+EDP_LIMS_MANIFEST = os.path.join(
+    TEST_FILES_DIR, 'edp_lims_test_manifest_tissue_success1.xlsx'
+)
 
 FAANG_SAMPLE_CHECKLIST = 'COPO_FAANG'
 # The EI_EDP schema's checklists_filter maps sample type 'Tissue' to this
@@ -59,14 +63,13 @@ EDP_PROFILE_FIELDS = {
     # A library type e.g. 'Illumina premade library'
     # is only needed for the premade library checklists
     # not the 'Tissue' LIMS manifests which this test uses
-    'library_type': None, 
+    'library_type': None,
     'container_type': 'Plate',
     'no_of_samples': 1,
     'budget_holder': 'copo-playwright-test-user',
     'related_pip': 'PIP-1',
-    
     # The project team's development/test email address (which is set in
-    # docker-compose.playwright.yaml) will receive emails about the 
+    # docker-compose.playwright.yaml) will receive emails about the
     # shared COPO profile which is sent during the tests.
     # COPO skips sending emails when an email is not set up (like during CI). The
     # profile creation will still proceed.
@@ -74,11 +77,17 @@ EDP_PROFILE_FIELDS = {
     'user_email': get_env('PROJECT_TEAM_EMAIL') or 'copo-playwright@example.invalid',
 }
 
+
 def edp_related_enq():
     return f'copo-playwright-test-{int(time.time())}'
 
+
 def header_columns(sheet, row):
-    return {str(cell.value).strip(): cell.column for cell in sheet[row] if cell.value not in (None, '')}
+    return {
+        str(cell.value).strip(): cell.column
+        for cell in sheet[row]
+        if cell.value not in (None, '')
+    }
 
 
 def find_header_row(sheet):
@@ -97,7 +106,9 @@ def manifest_sample_ids(path):
     ]
 
 
-def build_lims_manifest(downloaded_path, patched_path, accession, submitter_reference=None):
+def build_lims_manifest(
+    downloaded_path, patched_path, accession, submitter_reference=None
+):
     # Fills the one sample row of a downloaded manifest with the answers file.
     # Returns (sapio_sample_id, expected) where expected maps each schema
     # label to the value this manifest submits for it.
@@ -130,11 +141,14 @@ def build_lims_manifest(downloaded_path, patched_path, accession, submitter_refe
 
     sapio_sample_id = sample_sheet.cell(data_row, columns['Sample ID']).value
     assert sapio_sample_id, 'Downloaded manifest has no pre-filled Sapio Sample ID'
-    assert sample_sheet.cell(data_row + 1, columns['Sample ID']).value in (None, ''), (
-        'Downloaded manifest has more than one sample row; the answers file describes one'
-    )
+    assert sample_sheet.cell(data_row + 1, columns['Sample ID']).value in (
+        None,
+        '',
+    ), 'Downloaded manifest has more than one sample row; the answers file describes one'
 
-    reference = answer_sheet.cell(answer_row, answer_columns[FIRST_SUBMITTER_LABEL]).value
+    reference = answer_sheet.cell(
+        answer_row, answer_columns[FIRST_SUBMITTER_LABEL]
+    ).value
     metadata_sheet = downloaded['sample_metadata']
     metadata_header = [cell.value for cell in metadata_sheet[1]]
     metadata = {
@@ -170,7 +184,9 @@ def build_lims_manifest(downloaded_path, patched_path, accession, submitter_refe
         for label, answer_column in header_columns(answer_index_sheet, 1).items():
             if label in ('Project ID', 'Sample ID'):
                 continue
-            index_sheet.cell(2, index_columns[label]).value = answer_index_sheet.cell(2, answer_column).value
+            index_sheet.cell(2, index_columns[label]).value = answer_index_sheet.cell(
+                2, answer_column
+            ).value
         index_sheet.cell(2, index_columns['Sample ID']).value = sapio_sample_id
 
     downloaded.save(patched_path)
@@ -195,7 +211,9 @@ def submit_sample_to_ena(page, profile_id):
     except AssertionError as error:
         # parse_sample_spreadsheet answers a failed validation with an empty
         # 400; the reasons only reach the page via the websocket.
-        raise AssertionError(f"Sample manifest rejected: {page.locator('#sample_info').inner_text()}") from error
+        raise AssertionError(
+            f"Sample manifest rejected: {page.locator('#sample_info').inner_text()}"
+        ) from error
     page.click('#save_sample_button')
 
     page.wait_for_timeout(1000)
@@ -205,7 +223,9 @@ def submit_sample_to_ena(page, profile_id):
     # A fresh test user has no ENA credentials of its own, so COPO offers
     # its default; with valid credentials the submission just proceeds.
     try:
-        page.locator('#repo_cred_modal .cred-modal-default').wait_for(state='visible', timeout=5000)
+        page.locator('#repo_cred_modal .cred-modal-default').wait_for(
+            state='visible', timeout=5000
+        )
     except PlaywrightTimeoutError:
         pass
     else:
@@ -250,7 +270,9 @@ def upload_lims_manifest(page, profile_id, path):
     page.click('.new-singlecell-spreadsheet-template')
     page.wait_for_load_state('networkidle')
     page.wait_for_timeout(1000)
-    with page.expect_response(lambda r: 'parse_singlecell_spreadsheet' in r.url, timeout=120000) as response_info:
+    with page.expect_response(
+        lambda r: 'parse_singlecell_spreadsheet' in r.url, timeout=120000
+    ) as response_info:
         upload_manifest(page, str(path))
     return response_info.value
 
@@ -288,11 +310,19 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
             }''',
             study_id,
         )
-        assert selected_count == 1, f'Expected one study row for {study_id}, found {selected_count}'
-    with page.expect_response(lambda r: 'copo_forms' in r.url, timeout=120000) as response_info:
-        page.click(".copo-dt[data-action='submit_singlecell_sapio'][data-table='singlecell_table_study']")
+        assert (
+            selected_count == 1
+        ), f'Expected one study row for {study_id}, found {selected_count}'
+    with page.expect_response(
+        lambda r: 'copo_forms' in r.url, timeout=120000
+    ) as response_info:
+        page.click(
+            ".copo-dt[data-action='submit_singlecell_sapio'][data-table='singlecell_table_study']"
+        )
     response = response_info.value
-    assert response.status == 200, f'submit_singlecell_sapio request failed: {response.status} {response.text()[:500]}'
+    assert (
+        response.status == 200
+    ), f'submit_singlecell_sapio request failed: {response.status} {response.text()[:500]}'
     return response.json().get('action_feedback', {})
 
 
@@ -316,16 +346,24 @@ def poll_sapio_study_status(profile_id, study_id, timeout=60, interval=5):
     status = ''
     while time.time() < deadline:
         marker_line = next(
-            (line for line in run_django_shell(code).splitlines() if line.startswith('POLL_RESULT:')),
+            (
+                line
+                for line in run_django_shell(code).splitlines()
+                if line.startswith('POLL_RESULT:')
+            ),
             'POLL_RESULT:||',
         )
-        status, accession, error = marker_line[len('POLL_RESULT:'):].split('|', 2)
+        status, accession, error = marker_line[len('POLL_RESULT:') :].split('|', 2)
         if status == 'accepted' and accession:
             return accession
         if status == 'rejected' or error:
-            raise AssertionError(f'Sapio submission recorded as failed: status={status!r} error={error!r}')
+            raise AssertionError(
+                f'Sapio submission recorded as failed: status={status!r} error={error!r}'
+            )
         time.sleep(interval)
-    raise AssertionError(f'Sapio submission status never recorded (last status={status!r})')
+    raise AssertionError(
+        f'Sapio submission status never recorded (last status={status!r})'
+    )
 
 
 def copo_sample_ids(profile_id):
@@ -336,8 +374,17 @@ def copo_sample_ids(profile_id):
         "ids = [str(s.get('sample_id', '')) for r in records for s in r.get('components', {}).get('sample', [])]\n"
         "print('SAMPLE_IDS:' + ','.join(ids))\n"
     )
-    marker_line = next(line for line in run_django_shell(code).splitlines() if line.startswith('SAMPLE_IDS:'))
-    return [sample_id for sample_id in marker_line[len('SAMPLE_IDS:'):].split(',') if sample_id]
+    marker_line = next(
+        line
+        for line in run_django_shell(code).splitlines()
+        if line.startswith('SAMPLE_IDS:')
+    )
+    return [
+        sample_id
+        for sample_id in marker_line[len('SAMPLE_IDS:') :].split(',')
+        if sample_id
+    ]
+
 
 def create_edp_profile(
     page,
@@ -404,7 +451,9 @@ def create_edp_profile(
     # sits in the card's hidden 'View more details' popover content, so
     # read it with text_content() rather than waiting for it to be visible.
     profile_id = profile_card.locator('.row-title span').first.get_attribute('id')
-    sapio_project_id = (page.locator(f'#sapio_project_id_{profile_id}').text_content() or '').strip()
+    sapio_project_id = (
+        page.locator(f'#sapio_project_id_{profile_id}').text_content() or ''
+    ).strip()
     return profile_card, profile_id, sapio_project_id
 
 
@@ -445,7 +494,8 @@ def add_edp_sample_batch(page, title, **batch_fields):
     open_edp_sample_batches(page, title)
     fill_sample_batch_form(page, **batch_fields)
     with page.expect_response(
-        lambda r: 'sample_batches' in r.url and r.request.method == 'POST', timeout=120000
+        lambda r: 'sample_batches' in r.url and r.request.method == 'POST',
+        timeout=120000,
     ) as response_info:
         page.click('#btnSaveSampleBatch')
     return response_info.value.json()
@@ -459,9 +509,9 @@ def using_fake_sapio():
 
 
 def read_sapio_project(project_id, project_fields=(), sample_fields=()):
-    # Reads directly from Sapio and not from COPO's copy in Mongo database, 
-    # so that a test can confirm what actually was recorded/saved in the LIMS. 
-    # Uses the adapter's sample loader so 'samples under this 
+    # Reads directly from Sapio and not from COPO's copy in Mongo database,
+    # so that a test can confirm what actually was recorded/saved in the LIMS.
+    # Uses the adapter's sample loader so 'samples under this
     # project' means exactly what COPO means by it when submitting.
     #
     # Returns {'exists': bool, 'project': {field: value}, 'samples': [{field: value}, ...]}.
@@ -474,9 +524,11 @@ def read_sapio_project(project_id, project_fields=(), sample_fields=()):
             "print('SAPIO_RESULT:' + json.dumps(result, default=str))\n"
         )
         marker_line = next(
-            line for line in run_django_shell(code).splitlines() if line.startswith('SAPIO_RESULT:')
+            line
+            for line in run_django_shell(code).splitlines()
+            if line.startswith('SAPIO_RESULT:')
         )
-        return json.loads(marker_line[len('SAPIO_RESULT:'):])
+        return json.loads(marker_line[len('SAPIO_RESULT:') :])
 
     code = (
         'import json\n'
@@ -496,6 +548,8 @@ def read_sapio_project(project_id, project_fields=(), sample_fields=()):
         "print('SAPIO_RESULT:' + json.dumps(result, default=str))\n"
     )
     marker_line = next(
-        line for line in run_django_shell(code).splitlines() if line.startswith('SAPIO_RESULT:')
+        line
+        for line in run_django_shell(code).splitlines()
+        if line.startswith('SAPIO_RESULT:')
     )
-    return json.loads(marker_line[len('SAPIO_RESULT:'):])
+    return json.loads(marker_line[len('SAPIO_RESULT:') :])
