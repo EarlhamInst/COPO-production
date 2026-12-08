@@ -66,7 +66,14 @@ l = Logger()
 
 def get_sapio_sample_type_options():
     # Sample-type choices for the profile form dropdown, sourced from the LIMS.
-    return get_lims_adapter().get_sample_type_options()
+    # Filter out/exclude pre-made library sample types which are `Pre-made library` 
+    # and `Pre-made library pool`
+    all_sample_types = get_lims_adapter().get_sample_type_options()
+    return [
+        sample_type
+        for sample_type in all_sample_types
+        if sample_type not in PREMADE_LIBRARY_SAMPLE_TYPES
+    ]
 
 
 def _add_to_edp_django_group(user_ids, action='add'):
