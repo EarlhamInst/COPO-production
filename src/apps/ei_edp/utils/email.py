@@ -1,5 +1,7 @@
 import re
+import tempfile
 from html import escape
+from pathlib import Path
 
 from django.conf import settings
 from django.urls import reverse
@@ -48,10 +50,17 @@ class Email:
                 <p>Best regards,</p>
                 <p>Collaborative OPen Omics (COPO) Project Team</p>
                 '''
-                self._send(user["email"], subj, msg)
+                self._send(user['email'], subj, msg)
 
     def notify_lims_manifest_submitted(
-        self, profile, batch_name, study_id, sample_count, result
+        self,
+        profile,
+        batch_name,
+        study_id,
+        sample_count,
+        result,
+        manifest=None,
+        manifest_file_name=None,
     ):
         recipient = settings.EDP_PROJECT_TEAM_EMAIL
         if not recipient:
@@ -81,14 +90,26 @@ class Email:
             <p>Dear Project Management team,</p>
             <br>
             <p>A laboratory information management system (LIMS) manifest has been submitted 
-            from the Collaborative OPen Omics (COPO) platform to Sapio.</p>
+            from the Collaborative OPen Omics (COPO) platform to Sapio. Please find the attached 
+            manifest for your reference.</p>
             <table>{table}</table>
             <br><br>
             <p>Best regards,</p>
             <p>Collaborative OPen Omics (COPO) Project Team</p>
         '''
 
-        self._send(recipient, subj, msg)
+        if not manifest:
+            self._send(recipient, subj, msg)
+            return
+
+        # The manifest is attached under its file name so, it is written to
+        # a temporary directory that is removed once the email has been sent
+        with tempfile.TemporaryDirectory() as directory:
+            attachment_path = Path(directory) / (
+                manifest_file_name or f'lims_manifest_{study_id}.xlsx'
+            )
+            attachment_path.write_bytes(manifest)
+            self._send(recipient, subj, msg, attachment_path=str(attachment_path))
 
     def _get_submitter(self):
         request = ThreadLocal.get_current_request()
@@ -98,9 +119,15 @@ class Email:
         name = f'{user.first_name} {user.last_name}'.strip()
         return f'{name} ({user.email})' if name else user.email
 
-    def _send(self, email, subj, msg):
+    def _send(self, email, subj, msg, attachment_path=None):
         try:
-            sent = CopoEmail().send(to=[email], sub=subj, content=msg, html=True)
+            sent = CopoEmail().send(
+                to=[email],
+                sub=subj,
+                content=msg,
+                html=True,
+                attachment_path=attachment_path,
+            )
         except Exception as error:
             logger.exception(error)
             logger.error(f"Failed to send the email '{subj}' to {email}")

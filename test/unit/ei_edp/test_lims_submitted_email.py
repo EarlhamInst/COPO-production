@@ -219,7 +219,7 @@ def test_an_email_failure_does_not_change_the_submission_result():
     with mock.patch.object(edp_utils, 'l'), mock.patch.object(
         edp_utils.Email, 'notify_lims_manifest_submitted', side_effect=RuntimeError
     ):
-        returned = edp_utils.notify_lims_manifest_submitted(
+        returned = edp_utils.send_lims_manifest_submitted_email(
             PROFILE, BATCH, STUDY_ID, SCHEMAS, COMPONENTS, result
         )
 

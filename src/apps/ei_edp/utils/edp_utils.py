@@ -684,7 +684,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
     )
 
     if status != 'error':
-        notify_lims_manifest_submitted(
+        send_lims_manifest_submitted_email(
             profile, batch, study_id, schemas, record_components, result
         )
     return result
@@ -731,7 +731,7 @@ def build_submitted_lims_manifest(schemas, components):
     return content.getvalue()
 
 
-def notify_lims_manifest_submitted(
+def send_lims_manifest_submitted_email(
     profile, batch, study_id, schemas, components, result
 ):
     # Emails `EDP_PROJECT_TEAM_EMAIL` that a LIMS manifest has been
