@@ -62,7 +62,7 @@ from ...constants import (
     TERM_ACCESS,
     TERM_NAME,
 )
-from ...edp_validation_messages import MESSAGES
+from ...validation_messages import MESSAGES
 from ...sample_batches import get_sample_batches
 from ..base import LIMSAdapter
 from .adapter import (

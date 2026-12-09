@@ -41,7 +41,7 @@ from .constants import (
     SAMPLES_SOURCE_NEW,
     SAMPLES_SOURCES,
 )
-from .edp_validation_messages import MESSAGES
+from .validation_messages import MESSAGES
 
 
 def is_premade_library(sample_type):

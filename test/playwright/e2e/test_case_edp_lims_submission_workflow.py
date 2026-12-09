@@ -56,7 +56,7 @@ def _sapio_field_mapping(expected):
         'import json\n'
         'from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas\n'
         'from src.apps.ei_edp.utils.lims.sapio.adapter import _to_sapio_value\n'
-        f"expected = json.loads({json.dumps(expected, default=str)!r})\n"
+        f'expected = json.loads({json.dumps(expected, default=str)!r})\n'
         f"schema = SinglecellSchemas().get_schema(schema_name='EI_EDP', target_id={EDP_CHECKLIST!r})\n"
         'fields = []\n'
         "for component in ('study', 'sample'):\n"

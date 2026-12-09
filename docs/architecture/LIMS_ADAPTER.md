@@ -74,7 +74,7 @@ src/apps/ei_edp/utils/lims/
 └── sapio/             # the Sapio plugin - self-contained
     ├── __init__.py    # exposes SapioAdapter
     ├── adapter.py     # SapioAdapter: all sapiopylib business logic
-    └── datamanager.py # Sapio client (auth/transport): the `Sapio` connection class
+    └── data_manager.py # Sapio client (auth/transport): the `Sapio` connection class
 ```
 
 The directory encodes the architecture: the **top level is the contract every
@@ -82,7 +82,7 @@ LIMS shares**; each **subfolder is one vendor's implementation**. A second LIMS
 is a sibling folder (`lims/benchling/…`) plus a one-line settings change - no
 edits to neutral code.
 
-Within `sapio/`, `datamanager.py` (the connection/transport layer - reads
+Within `sapio/`, `data_manager.py` (the connection/transport layer - reads
 `SAPIO_*` env vars, builds a `SapioUser`, exposes the `sapiopylib` managers) is
 deliberately kept separate from `adapter.py` (the business operations). The
 adapter depends on the client; swapping auth or mocking for tests touches only
@@ -134,7 +134,7 @@ profile) - only the LIMS project/sample sync moved into the adapter.
 1. Create a package `src/apps/ei_edp/utils/lims/<yourlims>/`.
 2. Add `adapter.py` with a `class YourAdapter(LIMSAdapter)` implementing all
    seven methods. Keep any client/transport code in a sibling module (mirror
-   `sapio/datamanager.py`).
+   `sapio/data_manager.py`).
 3. Do all COPO-term ↔ LIMS-field translation inside the adapter. Return records
    keyed by COPO `term_name`; return `{"status": ...}` dicts from the
    status-returning methods.

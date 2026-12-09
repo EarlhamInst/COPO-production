@@ -7,6 +7,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
 from common.utils.helpers import get_env
+from src.apps.ei_edp.utils.constants import WORKSHEET_SAMPLE_METADATA
 from test.playwright.e2e.utils.helpers import (
     close_profile_form_if_open,
     dismiss_onboarding_modals,
@@ -48,7 +49,7 @@ FIRST_SUBMITTER_LABEL = 'Submitter Sample Reference'
 # with samples from ENA (or the BioSamples linked to a batch of existing samples)
 # from a profile
 BIOSAMPLE_ACCESSION_LABEL = 'Biosample Accession'
-# These two fields are VLOOKUP array formulas into the 
+# These two fields are VLOOKUP array formulas into the
 # `sample_metadata` sheet, keyed by the chosen accession.
 SAMPLE_METADATA_LOOKUPS = {
     'NCBI Taxon ID': 'taxon_id',
@@ -147,7 +148,7 @@ def build_lims_manifest(
         '',
     ), 'Downloaded manifest has more than one sample row; the answers file describes one'
 
-    metadata_sheet = downloaded['sample_metadata']
+    metadata_sheet = downloaded[WORKSHEET_SAMPLE_METADATA]
     metadata_header = [cell.value for cell in metadata_sheet[1]]
     metadata = {
         values[0]: dict(zip(metadata_header, values))
@@ -155,7 +156,7 @@ def build_lims_manifest(
         if values[0]
     }
     assert accession in metadata, (
-        f'BioSample {accession!r} is missing from the downloaded sample_metadata sheet '
+        f'BioSample {accession!r} is missing from the downloaded "{WORKSHEET_SAMPLE_METADATA}" sheet '
         f'(found {sorted(metadata)})'
     )
 
@@ -531,7 +532,7 @@ def read_sapio_project(project_id, project_fields=(), sample_fields=()):
     code = (
         'import json\n'
         'from src.apps.ei_edp.utils.lims.sapio.adapter import SapioAdapter\n'
-        'from src.apps.ei_edp.utils.lims.sapio.datamanager import Sapio\n'
+        'from src.apps.ei_edp.utils.lims.sapio.data_manager import Sapio\n'
         f'project_id = {project_id!r}\n'
         'records = Sapio().dataRecordManager.query_data_records(\n'
         "    data_type_name='Project', data_field_name='C_ProjectIdentifier', value_list=[project_id]\n"

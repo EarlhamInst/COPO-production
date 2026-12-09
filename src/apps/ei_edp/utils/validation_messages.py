@@ -22,7 +22,7 @@ MESSAGES = {
     'batch_count_below_linked': (
         '{linked_sample_count} BioSamples have already been linked to this batch so, '
         'the number of samples cannot be set lower than {linked_sample_count}. '
-        "Unlink the BioSamples that are no longer needed with <strong>Link existing samples</strong> "
+        'Unlink the BioSamples that are no longer needed with <strong>Link existing samples</strong> '
         "from the profile's options first."
     ),
     'batch_not_found': 'The sample batch could not be found on this profile. Please refresh the page and try again.',
@@ -54,12 +54,13 @@ MESSAGES = {
         'Please register the first batch of samples to create the profile.'
     ),
     'existing_samples_batch_no_upload': (
-        "The samples of this batch are already registered with ENA so, they are linked "
-        "to the batch rather than uploaded. Please choose <strong>Link existing samples</strong> "
+        'The samples of this batch are already registered with ENA so, they are linked '
+        'to the batch rather than uploaded. Please choose <strong>Link existing samples</strong> '
         "from the profile's options."
     ),
+    'incorrect_project_id': 'Incorrect project ID: {study_id}',
     'invalid_biosample_accession': (
-        "<strong>{accession}</strong> is not a BioSample accession. "
+        '<strong>{accession}</strong> is not a BioSample accession. '
         'A BioSample accession looks like SAMEA1234567, SAMN12345678 or SAMD00012345.'
     ),
     'invalid_batch_sample_count': (
@@ -73,6 +74,7 @@ MESSAGES = {
         'Only EDP managers can register or change samples. Please contact the EDP project manager (PM).'
     ),
     'invalid_batch_pip': "<strong>JIRA PIP</strong> must be in the format PIP-1234, got '{pip}'.",
+    'invalid_worksheet_in_manifest': 'Invalid worksheet found in the manifest: {sheet_name}',
     # Shown in the manifest's lookup columns (Excel formula text: no double quotes, max 255 characters)
     'lookup_missing_biosample_accession': (
         'Select a BioSample accession in this row to fill in this value'
@@ -86,6 +88,7 @@ MESSAGES = {
     'lookup_unknown_submitter_sample_reference': (
         'Submitter Sample Reference not found. Select one from the dropdown menu'
     ),
+    'missing_project_id': 'Missing project ID in the manifest!',
     'missing_sapio_project': (
         'This profile has no Sapio project associated with it. '
         'Save the profile again to retry the project synchronisation to Sapio.'
@@ -165,6 +168,7 @@ MESSAGES = {
     ),
     'sapio_project_not_found': 'Sapio project {project_id} not found.',
     'sapio_project_update_failed': 'Profile has been saved but it failed to be updated in Sapio.',
+    'sapio_project_upgrade_failed': 'Sapio project {project_id} could not be upgraded: {error}',
     'sapio_sample_batch_failure': 'The sample batches could not be loaded from Sapio.',
     'sapio_sample_delete_failed': 'Failed to delete samples from project in Sapio. Please contact the COPO team.',
     'sapio_sample_missing_plate_assignment': 'Not all samples have been assigned to a plate in Sapio. Please contact the COPO team',

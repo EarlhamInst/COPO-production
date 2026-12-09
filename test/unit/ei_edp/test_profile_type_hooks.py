@@ -17,7 +17,7 @@ from src.apps.copo_core.profile_type_hooks import (
     get_profile_type_hooks,
 )
 from src.apps.ei_edp.utils import edp_utils
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.profile_type_hooks import EDPProfileTypeHooks
 
 SUCCESS = {'status': 'success', 'message': ''}

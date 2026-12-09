@@ -46,7 +46,7 @@ from .constants import (
     SAMPLES_SOURCE_NEW,
     STUDY_ID,
 )
-from .edp_validation_messages import MESSAGES
+from .validation_messages import MESSAGES
 from .EDPSchemaHandler import get_pending_batch_samples
 from .email import Email
 from .lims import get_lims_adapter

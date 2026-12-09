@@ -17,8 +17,8 @@ import pytest
 from common.ena_utils.EnaChecklistHandler import write_manifest
 from common.utils.manifest_layout import DATA_START_ROW
 from src.apps.copo_core import broker_da as broker_module
-from src.apps.ei_edp.utils import edp_utils, edp_validators
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils import edp_utils, validators
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 PROFILE_ID = 'profile1'
 
@@ -174,15 +174,15 @@ def validate_upload(sample_names, existing_sample_names=(), samples_left_to_uplo
     }
     data = pd.DataFrame({'sample': list(sample_names)})
     profile = {'_id': PROFILE_ID, 'type': 'ei_edp'}
-    with mock.patch.object(edp_validators, 'Sample') as sample_da, mock.patch.object(
-        edp_validators,
+    with mock.patch.object(validators, 'Sample') as sample_da, mock.patch.object(
+        validators,
         'get_samples_left_to_upload',
         return_value=samples_left_to_upload,
     ) as get_samples_left_to_upload:
         distinct = sample_da.return_value.get_collection_handle.return_value.distinct
         distinct.return_value = list(existing_sample_names)
         # The profile is passed to every validator by `EnaCheckListSpreadsheet`
-        errors, _, flag, _ = edp_validators.SampleCountValidator(
+        errors, _, flag, _ = validators.SampleCountValidator(
             profile_id=PROFILE_ID,
             profile=profile,
             fields=None,
@@ -398,10 +398,10 @@ BATCHES = [
 
 
 def test_manifest_is_checked_against_its_own_batch():
-    validator = edp_validators.SampleCountValidator.for_batch('b2')
+    validator = validators.SampleCountValidator.for_batch('b2')
 
     assert validator.batch_id == 'b2'
-    assert edp_validators.SampleCountValidator.batch_id is None
+    assert validators.SampleCountValidator.batch_id is None
 
 
 @pytest.mark.parametrize(

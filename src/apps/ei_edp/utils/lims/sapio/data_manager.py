@@ -12,11 +12,11 @@ from sapiopylib.rest.utils.recordmodel.RecordModelManager import (
 from common.utils.helpers import get_env, get_not_deleted_flag
 from common.utils.logger import Logger
 
-SAPIO_USERNAME = get_env("SAPIO_USERNAME")
-SAPIO_PASSWORD = get_env("SAPIO_PASSWORD")
+SAPIO_USERNAME = get_env('SAPIO_USERNAME')
+SAPIO_PASSWORD = get_env('SAPIO_PASSWORD')
 SAPIO_API_URL = settings.SAPIO_API_URL
-SAPIO_API_TOKEN = get_env("SAPIO_API_TOKEN")
-SAPIO_USE_API_USER = str(get_env("SAPIO_USE_API_USER")).lower() == "true"
+SAPIO_API_TOKEN = get_env('SAPIO_API_TOKEN')
+SAPIO_USE_API_USER = str(get_env('SAPIO_USE_API_USER')).lower() == 'true'
 
 l = Logger()
 

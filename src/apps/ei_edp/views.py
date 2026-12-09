@@ -6,7 +6,7 @@ from src.apps.copo_core.views import web_page_access_checker
 
 from .utils import edp_utils, linked_samples as linked_samples_utils
 from .utils.constants import BATCH_FIELDS, BATCH_ID
-from .utils.edp_validation_messages import MESSAGES
+from .utils.validation_messages import MESSAGES
 from .utils.lims import LIMSUnavailable
 
 l = Logger()

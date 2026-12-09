@@ -113,6 +113,11 @@ APPLICABLE_REGULATIONS = 'applicable_regulations'
 # in a LIMS manifest that must have a value filled in
 EDP_PROJECT_STUDY_FIELDS = [USER_EMAIL, SAMPLE_RETURN, HEALTH_SAFETY]
 
+# -- Worksheets in LIMS manifests --
+WORKSHEET_HOW_TO_COMPLETE = 'How to complete the manifest'
+WORKSHEET_SAMPLE_METADATA = 'sample_metadata'
+REQUIRED_LIMS_MANIFEST_WORKSHEETS = [WORKSHEET_HOW_TO_COMPLETE, WORKSHEET_SAMPLE_METADATA]
+
 # -- Project-level metadata keys returned by a LIMS adapter --
 LIMS_HEALTH_AND_SAFETY = 'health_and_safety'
 LIMS_SAMPLE_RETURN = 'sample_return'

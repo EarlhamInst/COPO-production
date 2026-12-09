@@ -3,7 +3,7 @@ from common.utils import helpers
 from common.validators.validator import Validator
 
 from .edp_utils import get_samples_left_to_upload
-from .edp_validation_messages import MESSAGES
+from .validation_messages import MESSAGES
 
 # Label of the sample manifest column that holds each sample's name
 SAMPLE_NAME_LABEL = 'Sample'

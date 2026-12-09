@@ -17,9 +17,10 @@ import requests
 from bson import ObjectId
 from openpyxl import Workbook, load_workbook
 
-from src.apps.ei_edp.utils import EDPSchemaHandler as edp_module
-from src.apps.ei_edp.utils import edp_utils, linked_samples
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils import EDPSchemaHandler as edp_module, edp_utils
+from src.apps.ei_edp.utils import linked_samples
+from src.apps.ei_edp.utils.constants import WORKSHEET_SAMPLE_METADATA
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 PROFILE_OID = ObjectId()
 PROFILE_ID = str(PROFILE_OID)
@@ -491,7 +492,7 @@ def test_lims_samples_choose_their_biosample_by_accession_from_a_dropdown_menu()
          {'sample_id': 'S2', 'submitter_sample_reference': ''}],
     )
 
-    sample_metadata = list(workbook['sample_metadata'].values)
+    sample_metadata = list(workbook[WORKSHEET_SAMPLE_METADATA].values)
     assert sample_metadata == [
         ('biosampleAccession', 'sample_name', 'taxon_id', 'scientific_name'),
         ('SAMEA1', 'leaf1', '4565', 'Triticum aestivum'),
@@ -503,7 +504,7 @@ def test_lims_samples_choose_their_biosample_by_accession_from_a_dropdown_menu()
     (dropdown,) = [
         dv for dv in sheet.data_validations.dataValidation if dv.type == 'list'
     ]
-    assert dropdown.formula1 == 'sample_metadata!$A$2:$A$1000'
+    assert dropdown.formula1 == f'{WORKSHEET_SAMPLE_METADATA}!$A$2:$A$1000'
     assert str(dropdown.sqref) == f'E{title_row + 1}:E1000'
     assert sheet[f'E{title_row + 1}'].protection.locked is False
     # The submitter sample reference is entered freely, not chosen
@@ -511,5 +512,5 @@ def test_lims_samples_choose_their_biosample_by_accession_from_a_dropdown_menu()
     # The taxon ID and scientific name are looked up by the accession
     taxon_formula = sheet[f'C{title_row + 1}'].value
     assert f'E{title_row + 1}:E{title_row + 2}' in taxon_formula.text
-    assert 'sample_metadata!$A:$D,3,FALSE' in taxon_formula.text
-    assert 'sample_metadata!$A:$D,4,FALSE' in sheet[f'D{title_row + 1}'].value.text
+    assert f'{WORKSHEET_SAMPLE_METADATA}!$A:$D,3,FALSE' in taxon_formula.text
+    assert f'{WORKSHEET_SAMPLE_METADATA}!$A:$D,4,FALSE' in sheet[f'D{title_row + 1}'].value.text

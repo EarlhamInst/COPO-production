@@ -30,7 +30,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
 from ..constants import BATCH_ID, PROFILE_SAPIO_PROJECT_ID
-from ..edp_validation_messages import MESSAGES
+from ..validation_messages import MESSAGES
 from ..sample_batches import get_sample_batches
 
 
@@ -47,7 +47,7 @@ class LIMSUnavailable(Exception):
         self.lims_name = lims_name
         self.operation = operation
         self.detail = detail
-        super().__init__(f"{lims_name} LIMS error while {operation}: {detail}")
+        super().__init__(f'{lims_name} LIMS error while {operation}: {detail}')
 
 
 class LIMSAdapter(ABC):
@@ -142,7 +142,7 @@ class LIMSAdapter(ABC):
         any counts of what was (or, for a dry run, would be) changed. The
         default does nothing, for LIMSs that have nothing to upgrade.
         '''
-        return {"status": "success", "message": "", "batch_sample_record_ids": {}}
+        return {'status': 'success', 'message': '', 'batch_sample_record_ids': {}}
 
     # ------------------------------------------------------------------ #
     # Manifest - generation (read) and ingestion (write)
@@ -212,26 +212,26 @@ class NullLIMSAdapter(LIMSAdapter):
         return []
 
     def validate_profile_change(self, profile):
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def get_submitted_sample_counts(self, profile):
         return {
-            batch[BATCH_ID]: {"submitted": 0, "total": 0}
+            batch[BATCH_ID]: {'submitted': 0, 'total': 0}
             for batch in get_sample_batches(profile)
         }
 
     def delete_samples(self, record_ids):
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def sync_project(self, profile):
         return {
-            "status": "success",
-            "project_id": profile.get(PROFILE_SAPIO_PROJECT_ID, ""),
-            "batch_sample_record_ids": {},
+            'status': 'success',
+            'project_id': profile.get(PROFILE_SAPIO_PROJECT_ID, ''),
+            'batch_sample_record_ids': {},
         }
 
     def delete_project(self, project_id):
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def get_project_samples(self, project_id, schemas):
         return []
@@ -244,6 +244,6 @@ class NullLIMSAdapter(LIMSAdapter):
 
     def submit_manifest(self, project_id, schemas, components):
         return {
-            "status": "success",
-            "message": MESSAGES['no_lims_configured'],
+            'status': 'success',
+            'message': MESSAGES['no_lims_configured'],
         }

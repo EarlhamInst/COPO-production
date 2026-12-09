@@ -21,7 +21,7 @@ import pandas as pd
 import pytest
 
 from src.apps.ei_edp.utils import EDPSchemaHandler as edp_module
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.EDPSchemaHandler import (
     EDPSchemaHandler,
     EDPSchemaSpreadsheet,

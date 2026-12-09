@@ -45,7 +45,7 @@ from .constants import (
     SCIENTIFIC_NAME,
     TAXON_ID,
 )
-from .edp_validation_messages import MESSAGES
+from .validation_messages import MESSAGES
 from .sample_batches import (
     find_batch,
     get_linked_samples,

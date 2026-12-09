@@ -22,7 +22,7 @@ from bson import ObjectId
 
 from src.apps.ei_edp.utils import edp_utils
 from src.apps.ei_edp.utils import email as email_module
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.email import Email
 
 PROFILE = {'_id': ObjectId(), 'title': 'Customer project', 'user_id': 1}

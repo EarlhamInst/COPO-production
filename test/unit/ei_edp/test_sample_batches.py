@@ -14,7 +14,7 @@ import pytest
 from bson import ObjectId
 
 from src.apps.ei_edp.utils import edp_utils, sample_batches
-from src.apps.ei_edp.utils.edp_validation_messages import MESSAGES
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.lims.sapio import adapter as sapio_adapter
 from src.apps.ei_edp.utils.lims.sapio.adapter import (
     SapioAdapter,

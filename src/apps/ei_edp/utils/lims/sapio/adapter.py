@@ -81,10 +81,10 @@ from ...constants import (
     TERM_ACCESS,
     TERM_NAME,
 )
-from ...edp_validation_messages import MESSAGES
+from ...validation_messages import MESSAGES
 from ...sample_batches import get_sample_batches
 from ..base import LIMSAdapter, LIMSUnavailable
-from .datamanager import Sapio
+from .data_manager import Sapio
 
 l = Logger()
 
@@ -99,28 +99,28 @@ PLATE_WELLS = len(PLATE_ROWS) * PLATE_COLUMNS
 
 
 def _describe_error(error: Exception) -> str:
-    """One-line summary of a Sapio request failure: status + URL, never the body.
+    '''One-line summary of a Sapio request failure: status + URL, never the body.
 
-    Deliberately avoids ``str(error)``: a Sapio ``SapioServerException`` stringifies
+    Deliberately avoids `str(error)`: a Sapio `SapioServerException` stringifies
     to the full response body - a large JSON blob containing a Java stack trace.
-    We dig out the underlying ``requests`` Response (directly, or via the
-    ``client_error`` that ``SapioServerException`` wraps) and report only the
+    We dig out the underlying `requests` Response (directly, or via the
+    `client_error` that `SapioServerException` wraps) and report only the
     HTTP status, reason and URL. Falls back to the attempted request URL for
     connection errors, then to the bare exception class name.
-    """
-    response = getattr(error, "response", None)
+    '''
+    response = getattr(error, 'response', None)
     if response is None:
         # sapiopylib SapioServerException wraps the real requests error here
-        wrapped = getattr(error, "client_error", None)
-        response = getattr(wrapped, "response", None)
-    if response is not None and getattr(response, "status_code", None):
-        reason = (getattr(response, "reason", "") or "").strip()
+        wrapped = getattr(error, 'client_error', None)
+        response = getattr(wrapped, 'response', None)
+    if response is not None and getattr(response, 'status_code', None):
+        reason = (getattr(response, 'reason', '') or '').strip()
         return (
-            f"HTTP {response.status_code} {reason}".rstrip() + f" from {response.url}"
+            f'HTTP {response.status_code} {reason}'.rstrip() + f' from {response.url}'
         )
-    request = getattr(error, "request", None)
-    if request is not None and getattr(request, "url", None):
-        return f"could not reach {request.url}"
+    request = getattr(error, 'request', None)
+    if request is not None and getattr(request, 'url', None):
+        return f'could not reach {request.url}'
     return type(error).__name__
 
 
@@ -135,7 +135,7 @@ def _is_blank(value):
 def _to_sapio_value(term_name, value):
     # Swap a LIMS manifest value for the value that Sapio expects
     # if the field has one listed in `COPO_TO_SAPIO_VALUES`.
-    # Values typed into a `suggested_enum`` dropdown menu can list more
+    # Values typed into a `suggested_enum` dropdown menu can list more
     # than one answer separated by semicolons (e.g. 'UK-GDPR; CITES')
     # so, each answer is swapped separately and any duplicates
     # are removed (e.g. 'UK-GDPR; EU-GDPR' becomes 'GDPR').
@@ -221,13 +221,13 @@ class SapioAdapter(LIMSAdapter):
         # required for a valid submission, so a LIMS failure must abort the form
         # build (see LIMSUnavailable) rather than yield a partial form.
         try:
-            config = Sapio().picklistManager.get_picklist("Exemplar Sample Types")
+            config = Sapio().picklistManager.get_picklist('Exemplar Sample Types')
         except Exception as error:
-            l.error(f"Sapio get_sample_type_options failed: {error}")
+            l.error(f'Sapio get_sample_type_options failed: {error}')
             raise LIMSUnavailable(
-                "Sapio", "loading the Sample Types picklist", _describe_error(error)
+                'Sapio', 'loading the Sample Types picklist', _describe_error(error)
             ) from error
-        return [{"value": s, "label": s} for s in config.entry_list]
+        return [{'value': s, 'label': s} for s in config.entry_list]
 
     # ------------------------------------------------------------------ #
     # Project lifecycle
@@ -247,25 +247,25 @@ class SapioAdapter(LIMSAdapter):
         return Sapio().inst_man.add_existing_record(project_records[0])
 
     def validate_profile_change(self, profile: Dict[str, Any]) -> Dict[str, str]:
-        sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
+        sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
         if not sapio_project_id:
-            return {"status": "success"}
+            return {'status': 'success'}
 
         if not self._load_project(sapio_project_id):
             return {
-                "status": "error",
-                "message": MESSAGES['sapio_project_not_found'].format(
+                'status': 'error',
+                'message': MESSAGES['sapio_project_not_found'].format(
                     project_id=sapio_project_id
                 ),
             }
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def get_submitted_sample_counts(
         self, profile: Dict[str, Any]
     ) -> Dict[str, Dict[str, int]]:
         # Samples that have a customer's name associated with them have been
         # submitted, so the batch they belong to can no longer be changed
-        sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
+        sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
         batches = get_sample_batches(profile)
         project = self._load_project(sapio_project_id) if sapio_project_id else None
         samples_under_project: List[PyRecordModel] = []
@@ -289,7 +289,7 @@ class SapioAdapter(LIMSAdapter):
 
     def delete_samples(self, record_ids: List[int]) -> Dict[str, str]:
         if not record_ids:
-            return {"status": "success"}
+            return {'status': 'success'}
         try:
             records = []
             page_criteria = None
@@ -308,12 +308,12 @@ class SapioAdapter(LIMSAdapter):
             )
         except Exception as e:
             l.exception(e)
-            l.error(f"Failed to delete sapio samples {record_ids}. Error: {e}")
+            l.error(f'Failed to delete sapio samples {record_ids}. Error: {e}')
             return {
-                "status": "warning",
-                "message": MESSAGES['sapio_sample_delete_failed'],
+                'status': 'warning',
+                'message': MESSAGES['sapio_sample_delete_failed'],
             }
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def _resize_batch(
         self,
@@ -350,11 +350,11 @@ class SapioAdapter(LIMSAdapter):
                 )
             except SapioServerException as e:
                 body = (
-                    getattr(getattr(e.client_error, "response", None), "text", "") or ""
+                    getattr(getattr(e.client_error, 'response', None), 'text', '') or ''
                 )
-                if "Duplicate values exist on fields that must be unique" in body:
+                if 'Duplicate values exist on fields that must be unique' in body:
                     l.error(
-                        f"Sapio sample ID duplication when creating samples: {body}"
+                        f'Sapio sample ID duplication when creating samples: {body}'
                     )
                     raise _SapioSyncWarning(
                         MESSAGES['sapio_duplicate_sample_ids']
@@ -381,7 +381,7 @@ class SapioAdapter(LIMSAdapter):
         if excess > 0:
             raise Exception(
                 f"The number of samples in batch '{batch.get(BATCH_ID)}' cannot be decreased "
-                "because customer samples are already associated with it."
+                'because customer samples are already associated with it.'
             )
 
         if samples_to_remove:
@@ -618,7 +618,7 @@ class SapioAdapter(LIMSAdapter):
         # The project ID might be minted below on first save.
         # Returned in all paths (including partial failure) so the caller can
         # persist it and avoid creating a duplicate project on retry.
-        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
+        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
         # Returned so that the caller can link each batch to its samples and,
         # if the sync fails, remove the samples it created
         batch_sample_record_ids: Dict[str, List[int]] = {}
@@ -626,10 +626,10 @@ class SapioAdapter(LIMSAdapter):
 
         # ProjectName is Required in Sapio; use related_enq with fallback to profile title.
         project_name = (
-            profile.get(PROFILE_RELATED_ENQ) or profile.get(PROFILE_TITLE) or ""
+            profile.get(PROFILE_RELATED_ENQ) or profile.get(PROFILE_TITLE) or ''
         )
         if not project_name:
-            return {"status": "success", "project_id": project_id}
+            return {'status': 'success', 'project_id': project_id}
         project_record = None
         try:
             if not project_id:
@@ -638,7 +638,7 @@ class SapioAdapter(LIMSAdapter):
                 # C_ProjectIdentifier is auto-generated by Sapio and used as our foreign key.
                 project_fields = {
                     SAPIO_PROJECT_NAME: project_name,
-                    SAPIO_PROJECT_DESC: profile.get(PROFILE_DESCRIPTION) or "",
+                    SAPIO_PROJECT_DESC: profile.get(PROFILE_DESCRIPTION) or '',
                 }
                 if profile.get(PROFILE_BUDGET_HOLDER):
                     project_fields[SAPIO_BUDGET_HOLDER] = profile[PROFILE_BUDGET_HOLDER]
@@ -692,7 +692,7 @@ class SapioAdapter(LIMSAdapter):
                 project_record = project_records[0]
                 project_record.set_field_value(SAPIO_PROJECT_NAME, project_name)
                 project_record.set_field_value(
-                    SAPIO_PROJECT_DESC, profile.get(PROFILE_DESCRIPTION) or ""
+                    SAPIO_PROJECT_DESC, profile.get(PROFILE_DESCRIPTION) or ''
                 )
                 if profile.get(PROFILE_BUDGET_HOLDER):
                     project_record.set_field_value(
@@ -775,12 +775,12 @@ class SapioAdapter(LIMSAdapter):
             )
 
             if samples_left_unplated:
-                l.error("Not all samples have been assigned to plates!")
+                l.error('Not all samples have been assigned to plates!')
                 return {
-                    "status": "warning",
-                    "project_id": project_id,
-                    "message": MESSAGES['sapio_sample_missing_plate_assignment'],
-                    "created_sample_record_ids": created_sample_record_ids,
+                    'status': 'warning',
+                    'project_id': project_id,
+                    'message': MESSAGES['sapio_sample_missing_plate_assignment'],
+                    'created_sample_record_ids': created_sample_record_ids,
                 }
 
         except _SapioSyncWarning as warning:
@@ -789,31 +789,31 @@ class SapioAdapter(LIMSAdapter):
                 f"Failed to sync sapio project {project_id} for profile id: {profile['_id']}. {warning}"
             )
             return {
-                "status": "warning",
-                "project_id": project_id,
-                "message": str(warning),
-                "created_sample_record_ids": created_sample_record_ids,
+                'status': 'warning',
+                'project_id': project_id,
+                'message': str(warning),
+                'created_sample_record_ids': created_sample_record_ids,
             }
         except Exception as e:
             _discard_pending_changes()
             l.exception(e)
             l.error(
-                "Failed to create or update sapio project for profile id: "
-                + str(profile["_id"])
-                + " Error: "
+                'Failed to create or update sapio project for profile id: '
+                + str(profile['_id'])
+                + ' Error: '
                 + str(e)
             )
             return {
-                "status": "warning",
-                "project_id": project_id,
-                "message": MESSAGES['sapio_project_update_failed'],
-                "created_sample_record_ids": created_sample_record_ids,
+                'status': 'warning',
+                'project_id': project_id,
+                'message': MESSAGES['sapio_project_update_failed'],
+                'created_sample_record_ids': created_sample_record_ids,
             }
 
         return {
-            "status": "success",
-            "project_id": project_id,
-            "batch_sample_record_ids": batch_sample_record_ids,
+            'status': 'success',
+            'project_id': project_id,
+            'batch_sample_record_ids': batch_sample_record_ids,
         }
 
     def delete_project(self, project_id: str) -> Dict[str, str]:
@@ -833,16 +833,16 @@ class SapioAdapter(LIMSAdapter):
         except Exception as e:
             l.exception(e)
             l.error(
-                "Failed to delete sapio project "
+                'Failed to delete sapio project '
                 + str(project_id)
-                + " Error: "
+                + ' Error: '
                 + str(e)
             )
             return {
-                "status": "warning",
-                "message": MESSAGES['sapio_project_delete_failed'],
+                'status': 'warning',
+                'message': MESSAGES['sapio_project_delete_failed'],
             }
-        return {"status": "success"}
+        return {'status': 'success'}
 
     def upgrade_project(self, profile: Dict[str, Any], dry_run=True) -> Dict[str, Any]:
         '''Bring an older EDP profile's Sapio project up to date.
@@ -860,7 +860,7 @@ class SapioAdapter(LIMSAdapter):
         4. Plate colours: plated samples without a 'PlateDesignerWellElement'
            get one so that they show as coloured wells in Sapio's Plate View.
         '''
-        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
+        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
         try:
             project = self._load_project(project_id) if project_id else None
             if not project:
@@ -915,27 +915,27 @@ class SapioAdapter(LIMSAdapter):
             l.exception(error)
             return {
                 'status': 'error',
-                'message': f'Sapio project {project_id} could not be upgraded: {_describe_error(error)}',
+                'message': MESSAGES['sapio_project_upgrade_failed'].format(project_id=project_id, error=_describe_error(error)),
             }
 
     # ------------------------------------------------------------------ #
     # Manifest
     # ------------------------------------------------------------------ #
     def _sample_field_map(self, schemas: Dict[str, Any]) -> Dict[str, str]:
-        """Map COPO term_name → Sapio field for the sample component.
+        '''Map COPO term_name → Sapio field for the sample component.
 
         Built from the `sapio_name` schema column ("Object:Field"), keeping only
         fields whose object is `Sample`.
-        """
+        '''
         sapio_column_map = {}
-        sample_schema = schemas.get("sample", [])
+        sample_schema = schemas.get('sample', [])
         for field in sample_schema:
             sapio_name = field.get(SAPIO_NAME)
             # sapio_name can be NaN (a float) when the schema cell is blank - guard on
             # str, not truthiness, since NaN is truthy and ":" in <float> raises.
-            if isinstance(sapio_name, str) and ":" in sapio_name:
-                sapio_object = sapio_name.split(":")[0]
-                sapio_field = sapio_name.split(":")[1]
+            if isinstance(sapio_name, str) and ':' in sapio_name:
+                sapio_object = sapio_name.split(':')[0]
+                sapio_field = sapio_name.split(':')[1]
                 if sapio_object.lower() == SAPIO_SAMPLE_DATA_TYPE.lower():
                     sapio_column_map[field[TERM_NAME]] = sapio_field
         return sapio_column_map
@@ -951,7 +951,7 @@ class SapioAdapter(LIMSAdapter):
             .result_list
         )
         if not project_records or len(project_records) == 0:
-            l.error(f"Sapio Project {project_id} not found.")
+            l.error(f'Sapio Project {project_id} not found.')
             return []
         project_record = project_records[0]
         project: PyRecordModel = Sapio().inst_man.add_existing_record(project_record)
@@ -981,7 +981,7 @@ class SapioAdapter(LIMSAdapter):
     def get_batch_samples(
         self, profile: Dict[str, Any], batch_id: str, schemas: Dict[str, Any]
     ) -> List[Dict[str, Any]]:
-        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, "")
+        project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
         samples_under_project = (
             self._load_project_samples(project_id) if project_id else []
         )
@@ -1003,7 +1003,7 @@ class SapioAdapter(LIMSAdapter):
             .result_list
         )
         if not project_records or len(project_records) == 0:
-            l.error(f"Sapio Project {project_id} not found.")
+            l.error(f'Sapio Project {project_id} not found.')
             return {}
         project_record = project_records[0]
         project: PyRecordModel = Sapio().inst_man.add_existing_record(project_record)
@@ -1123,8 +1123,8 @@ class SapioAdapter(LIMSAdapter):
         )
         if not project_records or len(project_records) == 0:
             return {
-                "status": "error",
-                "message": MESSAGES['sapio_project_not_found'].format(
+                'status': 'error',
+                'message': MESSAGES['sapio_project_not_found'].format(
                     project_id=project_id
                 ),
             }
@@ -1150,27 +1150,27 @@ class SapioAdapter(LIMSAdapter):
             sapio_component_mapping_df = component_schema_df[
                 (
                     ~pd.isna(component_schema_df[SAPIO_NAME])
-                    & (component_schema_df[SAPIO_NAME].str.contains(":"))
-                    & (component_schema_df[TERM_ACCESS] != "protected")
+                    & (component_schema_df[SAPIO_NAME].str.contains(':'))
+                    & (component_schema_df[TERM_ACCESS] != 'protected')
                 )
             ][[TERM_NAME, SAPIO_NAME]]
             sapio_mapping_df = pd.concat(
                 [sapio_mapping_df, sapio_component_mapping_df], ignore_index=True
             )
 
-        sapio_mapping_df["sapio_object"] = sapio_mapping_df[SAPIO_NAME].apply(
-            lambda x: x.split(":")[0]
+        sapio_mapping_df['sapio_object'] = sapio_mapping_df[SAPIO_NAME].apply(
+            lambda x: x.split(':')[0]
         )
-        sapio_mapping_df["sapio_field"] = sapio_mapping_df[SAPIO_NAME].apply(
-            lambda x: x.split(":")[1]
+        sapio_mapping_df['sapio_field'] = sapio_mapping_df[SAPIO_NAME].apply(
+            lambda x: x.split(':')[1]
         )
         sapio_mapping_df = sapio_mapping_df.drop(columns=[SAPIO_NAME])
 
         # Convert to {DataType: {term_name: sapio_field}} dict for O(1) lookups below
         sapio_object_dict = {}
-        for c, sapio_object_df in sapio_mapping_df.groupby("sapio_object", sort=False):
+        for c, sapio_object_df in sapio_mapping_df.groupby('sapio_object', sort=False):
             sapio_object_df = sapio_object_df.set_index(TERM_NAME)
-            sapio_object_dict[c] = sapio_object_df["sapio_field"].to_dict()
+            sapio_object_dict[c] = sapio_object_df['sapio_field'].to_dict()
 
         project_sapio_mapping = sapio_object_dict.get(SAPIO_PROJECT_DATA_TYPE, {})
         sample_sapio_mapping = sapio_object_dict.get(SAPIO_SAMPLE_DATA_TYPE, {})
@@ -1231,32 +1231,32 @@ class SapioAdapter(LIMSAdapter):
                         lambda value, column=column: _to_sapio_value(column, value)
                     )
 
-            if component_name == "study":
+            if component_name == 'study':
                 # Study fields map to the Sapio Project record, and some also propagate to all samples
                 for index, row in component_data_df.iterrows():
                     for column in component_data_df.columns:
-                        sapio_field = project_sapio_mapping.get(column, "")
+                        sapio_field = project_sapio_mapping.get(column, '')
                         if sapio_field:
                             project.set_field_value(sapio_field, row[column])
-                        sapio_field = sample_sapio_mapping.get(column, "")
+                        sapio_field = sample_sapio_mapping.get(column, '')
                         if sapio_field:
                             for sapio_sample in samples_under_project:
                                 sapio_sample.set_field_value(sapio_field, row[column])
 
-            if component_name == "sample":
+            if component_name == 'sample':
                 # Sample fields are matched by SampleId to the specific Sapio Sample record
                 for index, row in component_data_df.iterrows():
-                    sapio_sample_id = row.get(SAMPLE_ID, "")
+                    sapio_sample_id = row.get(SAMPLE_ID, '')
                     sapio_sample = samples_under_project_map.get(sapio_sample_id, None)
                     if not sapio_sample:
                         l.error(
-                            f"Sample with Sample ID {sapio_sample_id} not found in Sapio Project {project_id}. Skipping..."
+                            f'Sample with Sample ID {sapio_sample_id} not found in Sapio Project {project_id}. Skipping...'
                         )
                         skipped_samples.append(str(sapio_sample_id))
 
                         continue
                     for column in component_data_df.columns:
-                        sapio_field = sample_sapio_mapping.get(column, "")
+                        sapio_field = sample_sapio_mapping.get(column, '')
                         if sapio_field:
                             sapio_sample.set_field_value(sapio_field, row[column])
 
@@ -1297,10 +1297,10 @@ class SapioAdapter(LIMSAdapter):
             }
 
         return {
-            "status": "success",
-            "message": MESSAGES['sapio_manifest_submitted'].format(
+            'status': 'success',
+            'message': MESSAGES['sapio_manifest_submitted'].format(
                 project_id=project_id
             ),
-            "record_id": project.record_id,
-            "skipped_samples": [],
+            'record_id': project.record_id,
+            'skipped_samples': [],
         }

@@ -39,6 +39,7 @@ from .constants import (
     PROFILE_BUDGET_HOLDER,
     PROFILE_RELATED_PIP,
     PROFILE_SAPIO_PROJECT_ID,
+    REQUIRED_LIMS_MANIFEST_WORKSHEETS,
     SAMPLE_ID,
     SAMPLE_RETURN,
     SCIENTIFIC_NAME,
@@ -52,8 +53,9 @@ from .constants import (
     TERM_NAME,
     TERM_TYPE,
     USER_EMAIL,
+    WORKSHEET_SAMPLE_METADATA,
 )
-from .edp_validation_messages import MESSAGES
+from .validation_messages import MESSAGES
 from .lims import get_lims_adapter
 from .sample_batches import (
     find_batch,
@@ -219,12 +221,12 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         checklist_id=None,
         singlecell=None,
         file_path=None,
-        format="xlsx",
+        format='xlsx',
         request=None,
     ):
-        schema_name = singlecell_schema["name"]
-        schemas = singlecell_schema["schemas"]
-        checklists = singlecell_schema["checklists"]
+        schema_name = singlecell_schema['name']
+        schemas = singlecell_schema['schemas']
+        checklists = singlecell_schema['checklists']
         # component_names = singlecell_schema["components"]
 
         profile = Profile().get_record(profile_id)
@@ -259,7 +261,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         )
 
         # Cell formats
-        alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
+        alignment = Alignment(wrap_text=True, vertical='center', horizontal='center')
         font = Font(bold=True)
         bolder = Border(
             left=Side(style='medium'),
@@ -267,59 +269,59 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             top=Side(style='medium'),
             bottom=Side(style='medium'),
         )
-        mandatory_style = NamedStyle(name="mandatory_style")
+        mandatory_style = NamedStyle(name='mandatory_style')
         mandatory_style.font = font
-        mandatory_style.fill = PatternFill(fgColor="A6C875", fill_type="solid")
+        mandatory_style.fill = PatternFill(fgColor='A6C875', fill_type='solid')
         mandatory_style.alignment = alignment
         mandatory_style.border = bolder
-        optional_style = NamedStyle(name="optional_style")
+        optional_style = NamedStyle(name='optional_style')
         optional_style.font = font
-        optional_style.fill = PatternFill(fgColor="90D5FF", fill_type="solid")
+        optional_style.fill = PatternFill(fgColor='90D5FF', fill_type='solid')
         optional_style.alignment = alignment
         optional_style.border = bolder
-        protected_style = NamedStyle(name="protected_style")
+        protected_style = NamedStyle(name='protected_style')
         protected_style.font = font
-        protected_style.fill = PatternFill(fgColor="D3D3D3", fill_type="solid")
+        protected_style.fill = PatternFill(fgColor='D3D3D3', fill_type='solid')
         protected_style.alignment = alignment
         protected_style.border = bolder
-        component_title_style = NamedStyle(name="component_title_style")
+        component_title_style = NamedStyle(name='component_title_style')
         component_title_style.font = Font(bold=True, size=16)
         component_title_style.alignment = Alignment(
-            horizontal="center", vertical="center"
+            horizontal='center', vertical='center'
         )
         component_title_style.border = bolder
-        component_title_style.fill = PatternFill(fgColor="FFBF00", fill_type="solid")
+        component_title_style.fill = PatternFill(fgColor='FFBF00', fill_type='solid')
 
         version = settings.MANIFEST_VERSION.get(schema_name, str())
         if version:
-            version = "_v" + version
+            version = '_v' + version
 
         # openpyxl can only open a local file so, a template that is read
         # from the COPO-schemas repository is downloaded first
         template = settings.COPO_SCHEMA_TEMPLATE_URL[EDP_SCHEMA_NAME]['url']
-        if template.startswith(("http://", "https://")):
+        if template.startswith(('http://', 'https://')):
             response = requests.get(template, timeout=30)
             response.raise_for_status()
             template = BytesIO(response.content)
         workbook = load_workbook(template)
-        worksheet_sample = workbook["sample"]
+        worksheet_sample = workbook['sample']
 
-        worksheet_sample["C4"] = profile.get(PROFILE_BUDGET_HOLDER, "")
+        worksheet_sample['C4'] = profile.get(PROFILE_BUDGET_HOLDER, '')
         # The batch's study ID tells its LIMS manifest apart from other batches'
-        worksheet_sample["C5"] = get_batch_study_id(profile, batch_id)
+        worksheet_sample['C5'] = get_batch_study_id(profile, batch_id)
         # The batch's Jira PIP is only for reference. It is not stored in Sapio on manifest upload.
-        worksheet_sample["F5"] = (find_batch(profile, batch_id) or {}).get(
-            PROFILE_RELATED_PIP, ""
+        worksheet_sample['F5'] = (find_batch(profile, batch_id) or {}).get(
+            PROFILE_RELATED_PIP, ''
         )
 
         if lims_project_metadata:
-            worksheet_sample["L9"] = lims_project_metadata.get(LIMS_HEALTH_AND_SAFETY)
-            worksheet_sample["L9"].protection = Protection(locked=False)
+            worksheet_sample['L9'] = lims_project_metadata.get(LIMS_HEALTH_AND_SAFETY)
+            worksheet_sample['L9'].protection = Protection(locked=False)
             if LIMS_SAMPLE_RETURN in lims_project_metadata:
-                worksheet_sample["L8"] = lims_project_metadata.get(LIMS_SAMPLE_RETURN)
-                worksheet_sample["L8"].protection = Protection(locked=False)
+                worksheet_sample['L8'] = lims_project_metadata.get(LIMS_SAMPLE_RETURN)
+                worksheet_sample['L8'].protection = Protection(locked=False)
 
-        worksheet_helper = workbook["How to complete the manifest"]
+        worksheet_helper = workbook['How to complete the manifest']
         worksheet_helper.protection.sheet = True
 
         for checklist in checklists.keys():
@@ -331,7 +333,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                 file_path = os.path.join(
                     settings.MANIFEST_PATH,
                     settings.MANIFEST_FILE_NAME.format(
-                        schema_name + "_" + checklist, version
+                        schema_name + '_' + checklist, version
                     ),
                 )
 
@@ -342,7 +344,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
                 if singlecell is not None:
                     component_data_df = pd.DataFrame.from_records(
-                        singlecell["components"].get(component_name, [])
+                        singlecell['components'].get(component_name, [])
                     )
 
                 worksheet_helper_current_row += 1
@@ -358,8 +360,8 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
                 # pandas 3 refuses to fill a float64 column with "" (raises
                 # TypeError); cast to object first so blank cells fill cleanly.
-                component_schema_df = component_schema_df.astype(object).fillna("")
-                if component_name == "sample":
+                component_schema_df = component_schema_df.astype(object).fillna('')
+                if component_name == 'sample':
                     # Users choose each LIMS sample's BioSample from a dropdown menu
                     # so, the `biosampleAccession` column is not protected even
                     # if the schema says it is. Several LIMS samples can be from
@@ -367,17 +369,17 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                     component_schema_df.loc[
                         component_schema_df[TERM_NAME] == BIOSAMPLE_ACCESSION,
                         TERM_ACCESS,
-                    ] = ""
+                    ] = ''
                 component_schema_df[CHOICE] = component_schema_df[
-                    component_schema_df[TERM_TYPE].isin(["enum", "suggested_enum"])
+                    component_schema_df[TERM_TYPE].isin(['enum', 'suggested_enum'])
                 ][TERM_NAME].apply(
-                    lambda x: singlecell_schema.get("enums", []).get(x, [])
+                    lambda x: singlecell_schema.get('enums', []).get(x, [])
                 )
 
                 cell_component_title = worksheet_helper.cell(
                     row=worksheet_helper_current_row, column=1
                 )
-                cell_component_title.value = component_name.upper() + " DETAILS"
+                cell_component_title.value = component_name.upper() + ' DETAILS'
                 cell_component_title.style = component_title_style
                 cell_component_title_blank = worksheet_helper.cell(
                     row=worksheet_helper_current_row, column=2
@@ -388,7 +390,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
                 for _, field in component_schema_df.iterrows():
 
-                    if field[TERM_ACCESS] == "protected":
+                    if field[TERM_ACCESS] == 'protected':
                         continue
 
                     label = field[TERM_LABEL]
@@ -399,13 +401,13 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                     )
                     cell.value = label
                     cell.alignment = Alignment(
-                        wrap_text=True, vertical="top", horizontal="left"
+                        wrap_text=True, vertical='top', horizontal='left'
                     )
-                    if field[schema_checklist] == "M":
+                    if field[schema_checklist] == 'M':
                         cell.style = mandatory_style
-                    elif field[schema_checklist] == "O":
+                    elif field[schema_checklist] == 'O':
                         cell.style = optional_style
-                    if field[TERM_ACCESS] == "protected":
+                    if field[TERM_ACCESS] == 'protected':
                         cell.style = protected_style
 
                     cell_desc = worksheet_helper.cell(
@@ -413,20 +415,20 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                     )
                     cell_desc.value = description
                     cell_desc.alignment = Alignment(
-                        wrap_text=True, vertical="top", horizontal="left"
+                        wrap_text=True, vertical='top', horizontal='left'
                     )
                     cell_desc.border = bolder
 
                     worksheet_helper_current_row += 1
 
-                if component_name == "sample":
+                if component_name == 'sample':
                     sapio_component_data_df = pd.DataFrame.from_records(
                         lims_sample_records
                     )
 
                     # The BioSamples that the LIMS samples can be from, listed in
                     # the dropdown menu of the `biosampleAccession` column
-                    worksheet_sample = workbook.create_sheet("sample_metadata")
+                    worksheet_sample = workbook.create_sheet(WORKSHEET_SAMPLE_METADATA)
                     worksheet_sample.protection.sheet = True
                     worksheet_sample.append(SAMPLE_METADATA_COLUMNS)
                     for biosample in get_manifest_biosamples(
@@ -440,21 +442,21 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                 # Individual libraries have one index per sample so, the `Sample ID`
                 # is prefilled with a row for each LIMS sample. For a pool of libraries,
                 # the user overwrites it with the `Sample ID` of the pool.
-                if component_name == "index" and component_data_df.empty:
+                if component_name == 'index' and component_data_df.empty:
                     component_data_df = pd.DataFrame(
                         {
                             SAMPLE_ID: [
-                                record.get(SAMPLE_ID, "")
+                                record.get(SAMPLE_ID, '')
                                 for record in lims_sample_records
                             ]
                         }
                     )
 
-                if component_name == "study":
+                if component_name == 'study':
                     continue
 
                 title_row = 1
-                if component_name == "sample":
+                if component_name == 'sample':
                     worksheet = workbook[component_name]
                     title_row = 28
                 else:
@@ -470,7 +472,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                 key_column_letter = (
                     get_column_letter(term_names.index(BIOSAMPLE_ACCESSION) + 1)
                     if BIOSAMPLE_ACCESSION in term_names
-                    else ""
+                    else ''
                 )
                 for _, field in component_schema_df.iterrows():
                     column_index += 1
@@ -479,20 +481,20 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                     cell.value = name
                     description = field.get(TERM_DESCRIPTION, name)
                     if description:
-                        comment = Comment(field.get(TERM_DESCRIPTION, name), "COPO")
+                        comment = Comment(field.get(TERM_DESCRIPTION, name), 'COPO')
                         cell.comment = comment
-                    if field[checklist] == "M":
+                    if field[checklist] == 'M':
                         cell.style = mandatory_style
-                    elif field[checklist] == "O":
+                    elif field[checklist] == 'O':
                         cell.style = optional_style
-                    if field[TERM_ACCESS] == "protected":
+                    if field[TERM_ACCESS] == 'protected':
                         cell.style = protected_style
                         if title_row > 1:
                             cell_highlight = worksheet.cell(
                                 row=title_row - 1, column=column_index
                             )
                             cell_highlight.fill = protected_style.fill
-                    elif field[TERM_ACCESS] == "hidden":
+                    elif field[TERM_ACCESS] == 'hidden':
                         worksheet.column_dimensions[
                             get_column_letter(column_index)
                         ].hidden = True
@@ -503,7 +505,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                         # same rows as the data validations
                         unprotected_row_count = (
                             len(lims_sample_records)
-                            if component_name == "sample"
+                            if component_name == 'sample'
                             else 1000 - title_row
                         )
                         for i in range(1, unprotected_row_count + 1):
@@ -516,26 +518,26 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                         get_column_letter(column_index)
                     ].width = 17.83
 
-                    type = field.get(TERM_TYPE, "string")
+                    type = field.get(TERM_TYPE, 'string')
                     formula1 = None
                     is_biosample_key = (
-                        component_name == "sample"
+                        component_name == 'sample'
                         and field[TERM_NAME] == BIOSAMPLE_ACCESSION
                     )
-                    if type in ["enum", "suggested_enum"] or is_biosample_key:
+                    if type in ['enum', 'suggested_enum'] or is_biosample_key:
                         # Create a data-validation object with list validation
                         if is_biosample_key:
                             # The BioSamples listed in the `sample_metadata` worksheet
-                            formula1 = 'sample_metadata!$A$2:$A$1000'
+                            formula1 = f'{WORKSHEET_SAMPLE_METADATA}!$A$2:$A$1000'
 
                         else:
                             options = field[CHOICE]
                             if options:
-                                formula1 = '"' + ",".join(options) + '"'
+                                formula1 = '"' + ','.join(options) + '"'
 
                         if formula1:
                             dv = DataValidation(
-                                type="list",
+                                type='list',
                                 formula1=formula1,
                                 allow_blank=True,
                                 # prompt = description if description else "",
@@ -549,7 +551,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                             )
                             worksheet.add_data_validation(dv)
                             dv.add(cell_start_end)
-                    elif type == "string":
+                    elif type == 'string':
                         length = field[TERM_LENGTH]
                         if length and int(length) > 0:
                             cell_start_end = '%s%d:%s%d' % (
@@ -559,11 +561,11 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                                 1000,
                             )
                             dv = DataValidation(
-                                type="textLength",
-                                operator="lessThanOrEqual",
+                                type='textLength',
+                                operator='lessThanOrEqual',
                                 formula1=str(length),
                                 allow_blank=True,
-                                prompt="Please input the value with length less than or equal to "
+                                prompt='Please input the value with length less than or equal to '
                                 + str(length),
                                 # TBC stop on error
                             )
@@ -575,7 +577,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                     # by the BioSample chosen in each row
                     lookup_mapping = (
                         SAMPLE_METADATA_LOOKUP_COLUMNS
-                        if component_name == "sample" and key_column_letter
+                        if component_name == 'sample' and key_column_letter
                         else {}
                     )
 
@@ -586,31 +588,31 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                         if field[TERM_NAME] in lookup_mapping:
                             continue
                         cell = worksheet.cell(row=data_row_index, column=column_index)
-                        cell.value = row.get(field[TERM_NAME], "")
+                        cell.value = row.get(field[TERM_NAME], '')
 
                     if field[TERM_NAME] in lookup_mapping:
                         column_letter = get_column_letter(column_index)
                         # Exact-match VLOOKUP keyed on the BioSample accession column
                         lookup_index = lookup_mapping[field[TERM_NAME]]
-                        key_range = f"{key_column_letter}{title_row + 1}:{key_column_letter}{data_row_index}"
-                        worksheet[f"{column_letter}{title_row + 1}"] = ArrayFormula(
-                            f"{column_letter}{title_row + 1}:{column_letter}{data_row_index}",
+                        key_range = f'{key_column_letter}{title_row + 1}:{key_column_letter}{data_row_index}'
+                        worksheet[f'{column_letter}{title_row + 1}'] = ArrayFormula(
+                            f'{column_letter}{title_row + 1}:{column_letter}{data_row_index}',
                             # An appropriate error message is shown to users when a
                             # BioSample accession is missing or unknown
                             # rather than the default and automatic value `#N/A`
                             # NB: Double quotes must be used in spreadsheet formulas not single quotes.
                             f'=IF({key_range}="","{MESSAGES["lookup_missing_biosample_accession"]}",'
-                            f'IFERROR(VLOOKUP({key_range},sample_metadata!$A:$D,{lookup_index},FALSE),'
+                            f'IFERROR(VLOOKUP({key_range},{WORKSHEET_SAMPLE_METADATA}!$A:$D,{lookup_index},FALSE),'
                             f'"{MESSAGES["lookup_unknown_biosample_accession"]}"))',
                         )
 
         # Move the `sample_metadata` worksheet to the end
-        if 'sample_metadata' in workbook.sheetnames:
+        if WORKSHEET_SAMPLE_METADATA in workbook.sheetnames:
             workbook.move_sheet(
-                'sample_metadata',
+                WORKSHEET_SAMPLE_METADATA,
                 offset=len(workbook.sheetnames)
                 - 1
-                - workbook.sheetnames.index('sample_metadata'),
+                - workbook.sheetnames.index(WORKSHEET_SAMPLE_METADATA),
             )
 
         # The `openpyxl` library cannot evaluate formulas so the spreadsheet application
@@ -687,35 +689,35 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
         self.data = {}
         if self.profile_id is not None:
             notify_singlecell_status(
-                data={"profile_id": self.profile_id},
-                msg="Loading...",
-                action="info",
+                data={'profile_id': self.profile_id},
+                msg='Loading...',
+                action='info',
                 html_id=self.component_info,
                 checklist_id=self.checklist_id,
             )
             workbook = load_workbook(self.file, data_only=True)
             profile = Profile().get_record(self.profile_id)
-            sample_ws = workbook["sample"]
-            study_id = str(sample_ws["C5"].value or '').strip()
+            sample_ws = workbook['sample']
+            study_id = str(sample_ws['C5'].value or '').strip()
             batch = find_batch_by_study_id(profile, study_id)
             sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, '')
-            if sample_ws["E6"].value:
-                emails = str(sample_ws["E6"].value).strip()
+            if sample_ws['E6'].value:
+                emails = str(sample_ws['E6'].value).strip()
             else:
-                emails = ""
-            is_returned = sample_ws["L8"].value
-            health_safety = sample_ws["L9"].value
+                emails = ''
+            is_returned = sample_ws['L8'].value
+            health_safety = sample_ws['L9'].value
 
             # The study ID must be one of the profile's batches' study IDs
             if not batch:
                 notify_singlecell_status(
-                    data={"profile_id": self.profile_id},
+                    data={'profile_id': self.profile_id},
                     msg=(
-                        f'Incorrect project ID: {study_id}'
+                        MESSAGES['incorrect_project_id'].format(study_id=study_id)
                         if study_id
-                        else 'Missing project ID in the manifest!'
+                        else MESSAGES['missing_project_id']
                     ),
-                    action="error",
+                    action='error',
                     html_id=self.component_info,
                     checklist_id=self.checklist_id,
                 )
@@ -730,23 +732,23 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                 }
             ]
             study_df = pd.DataFrame.from_records(study_dict)
-            self.data["study"] = study_df
-            self.new_data["study"] = study_df
+            self.data['study'] = study_df
+            self.new_data['study'] = study_df
 
             for sheetname in workbook.sheetnames:
-                if sheetname in ["How to complete the manifest", "sample_metadata"]:
+                if sheetname in REQUIRED_LIMS_MANIFEST_WORKSHEETS:
                     continue
                 if sheetname not in self.schemas:
                     notify_singlecell_status(
-                        data={"profile_id": self.profile_id},
-                        msg="Incorrect worksheet in the file: " + sheetname,
-                        action="error",
+                        data={'profile_id': self.profile_id},
+                        msg=MESSAGES['invalid_worksheet_in_manifest'].format(sheet_name=sheetname),
+                        action='error',
                         html_id=self.component_info,
                         checklist_id=self.checklist_id,
                     )
                     return False
                 component_ws = workbook[sheetname]
-                if sheetname == "sample":
+                if sheetname == 'sample':
                     component_data = self._get_ws_rows(component_ws, min_row=28)
                 else:
                     component_data = self._get_ws_rows(component_ws, min_row=1)
@@ -759,11 +761,11 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                 }
                 # The rows link to the study row by the batch's study ID, which
                 # is the Sapio project ID only for the profile's first batch
-                component_df["Project ID"] = study_id
+                component_df['Project ID'] = study_id
                 component_df = component_df.loc[
                     :, ~component_df.columns.str.contains('^Unnamed')
                 ]
-                component_df = component_df.astype(object).fillna("")
+                component_df = component_df.astype(object).fillna('')
 
                 # The lookup columns might show a prompt instead of a value when the
                 # `biosampleAccession` field is missing a value or it is unknown
@@ -787,7 +789,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
             # again to update their details in the LIMS. Each row is matched
             # to its LIMS sample by `Sample ID` but, the `Submitter Sample Reference`
             # that marked the sample as submitted must not change
-            sample_df = self.new_data.get("sample")
+            sample_df = self.new_data.get('sample')
             if sample_df is not None and {SAMPLE_ID, SUBMITTER_SAMPLE_REFERENCE} <= set(
                 sample_df.columns
             ):
@@ -807,11 +809,11 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                 )
                 if changed_references:
                     notify_singlecell_status(
-                        data={"profile_id": self.profile_id},
+                        data={'profile_id': self.profile_id},
                         msg=MESSAGES['submitter_sample_reference_changed'].format(
-                            sample_ids=", ".join(changed_references)
+                            sample_ids=', '.join(changed_references)
                         ),
-                        action="error",
+                        action='error',
                         html_id=self.component_info,
                         checklist_id=self.checklist_id,
                     )
@@ -842,7 +844,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                         checklist_id=self.checklist_id,
                     )
                     return False
-            """
+            '''
             if "index" in workbook.sheetnames:
                 index_ws = workbook["index"]
                 index_data = self._get_ws_rows(index_ws, min_row=1)
@@ -857,7 +859,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                 index_df = index_df.astype(object).fillna("")
                 self.data["index"] = index_df
                 self.new_data["index"] = index_df.rename(columns=new_column_name)
-            """
+            '''
         return True
 
     def _get_ws_rows(self, worksheet, min_row=1):

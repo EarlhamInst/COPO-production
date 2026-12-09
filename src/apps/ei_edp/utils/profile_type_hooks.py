@@ -17,8 +17,8 @@ from .constants import (
     PROFILE_SAPIO_PROJECT_ID,
     SAMPLE_BATCH_ID,
 )
-from .edp_validation_messages import MESSAGES
-from .edp_validators import SampleCountValidator
+from .validation_messages import MESSAGES
+from .validators import SampleCountValidator
 from .linked_samples import get_profile_linked_samples
 from .sample_batches import (
     find_batch,
