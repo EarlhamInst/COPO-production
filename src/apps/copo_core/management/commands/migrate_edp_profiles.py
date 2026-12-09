@@ -291,7 +291,7 @@ class Command(BaseCommand):
             ],
         )
         changes.notes.append(
-            f"placeholder Jira PIP {DEFAULT_JIRA_PIP} given to "
+            f'placeholder Jira PIP {DEFAULT_JIRA_PIP} given to '
             + ', '.join(f'batch {number}' for number in numbers)
         )
 
@@ -372,7 +372,7 @@ class Command(BaseCommand):
             changes.notes.append(
                 'batches linked to their Sapio samples: '
                 + ', '.join(
-                    f"batch {number}: {len(batch[BATCH_LIMS_SAMPLE_RECORD_IDS])} sample(s)"
+                    f'batch {number}: {len(batch[BATCH_LIMS_SAMPLE_RECORD_IDS])} sample(s)'
                     for number, batch in enumerate(linked_batches, start=1)
                 )
             )
