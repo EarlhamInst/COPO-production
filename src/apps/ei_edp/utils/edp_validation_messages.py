@@ -149,7 +149,7 @@ MESSAGES = {
     'sapio_duplicate_sample_ids': (
         'Profile has been saved but, the sample creation in Sapio failed '
         'because the generated sample ID(s) already exist.\n'
-        'Please contact COPO team to check the Sapio sample ID counter.'
+        'Please contact the COPO team to check the Sapio sample ID counter.'
     ),
     'sapio_manifest_samples_skipped': (
         'EDP data was submitted to Sapio project {project_id} but the '

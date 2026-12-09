@@ -305,17 +305,26 @@ def test_biosamples_are_unlinked():
 # --- Listing the COPO samples that can be linked ---
 
 
-def test_the_profiles_own_samples_are_listed_before_those_of_other_profiles():
+def test_samples_are_listed_by_this_the_users_other_and_shared_profiles():
     profile = profile_with(existing_batch())
-    other_profile = {'_id': OTHER_PROFILE_OID, 'title': 'Another profile'}
+    other_profile = {
+        '_id': OTHER_PROFILE_OID, 'title': 'Another profile', 'user_id': USER_ID
+    }
+    shared_profile = {
+        '_id': ObjectId(), 'title': 'Shared profile', 'user_id': USER_ID + 1
+    }
     samples = [
         {'_id': ObjectId(), 'profile_id': str(OTHER_PROFILE_OID), 'name': 'b',
          'biosampleAccession': 'SAMEA2', 'TAXON_ID': '9606', 'SCIENTIFIC_NAME': 'Homo sapiens'},
         {'_id': ObjectId(), 'profile_id': PROFILE_ID, 'name': 'a',
          'biosampleAccession': 'SAMEA1', 'taxon_id': '4565', 'scientific_name': 'Triticum aestivum'},
+        {'_id': ObjectId(), 'profile_id': str(shared_profile['_id']), 'name': 'c',
+         'biosampleAccession': 'SAMEA3', 'taxon_id': '4565', 'scientific_name': 'Triticum aestivum'},
     ]
     with mock.patch.object(
-        linked_samples, 'get_accessible_profiles', return_value=[profile, other_profile]
+        linked_samples,
+        'get_accessible_profiles',
+        return_value=[profile, other_profile, shared_profile],
     ), mock.patch.object(linked_samples, 'Sample') as sample_da:
         sample_da.return_value.get_collection_handle.return_value.find.return_value.sort.return_value = samples
         listed = linked_samples.list_linkable_copo_samples(profile, USER_ID)
@@ -325,6 +334,10 @@ def test_the_profiles_own_samples_are_listed_before_those_of_other_profiles():
     # Samples of other profile types name these fields in upper case
     assert (other['taxon_id'], other['scientific_name']) == ('9606', 'Homo sapiens')
     assert other['profile_title'] == 'Another profile'
+    # Profiles that other users have shared with the user are listed apart
+    (shared,) = listed['shared_profiles']
+    assert shared['biosampleAccession'] == 'SAMEA3'
+    assert shared['profile_title'] == 'Shared profile'
 
 
 # --- Batches of existing samples elsewhere ---

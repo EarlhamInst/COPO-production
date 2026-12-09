@@ -41,6 +41,7 @@ from .constants import (
     PROFILE_NO_OF_SAMPLES,
     PROFILE_SAMPLE_BATCHES,
     PROFILE_TITLE,
+    PROFILE_USER_ID,
     SCIENTIFIC_NAME,
     TAXON_ID,
 )
@@ -181,23 +182,39 @@ def _find_copo_samples(profiles, sample_ids=None):
 def list_linkable_copo_samples(profile, user_id):
     '''COPO samples with a BioSample accession that a user can link to a batch.
 
-    Returns `{'this_profile': [...], 'other_profiles': [...]}` so that the
-    profile's own samples can be listed first. Each sample has its ID,
-    accession, name, taxon ID, scientific name and profile.
+    Returns `{'this_profile': [...], 'other_profiles': [...],
+    'shared_profiles': [...]}` so that the profile's own samples can be listed
+    first, then those of the user's other profiles and then those of profiles
+    that other users have shared with them. Each sample has its ID, accession,
+    name, taxon ID, scientific name and profile.
     '''
     profile_id = str(profile['_id'])
     profiles = get_accessible_profiles(user_id)
     if profile_id not in {str(p['_id']) for p in profiles}:
         profiles.append(profile)
+    owned_profile_ids = {
+        str(p['_id']) for p in profiles if str(p.get(PROFILE_USER_ID)) == str(user_id)
+    }
+
+    def by_profile_and_name(samples):
+        return sorted(
+            samples,
+            key=lambda s: (s['profile_title'].lower(), s[LINKED_SAMPLE_NAME].lower()),
+        )
 
     samples = _find_copo_samples(profiles)
+    other_samples = [s for s in samples if s[LINKED_SOURCE_PROFILE_ID] != profile_id]
     return {
         'this_profile': [
             s for s in samples if s[LINKED_SOURCE_PROFILE_ID] == profile_id
         ],
-        'other_profiles': sorted(
-            (s for s in samples if s[LINKED_SOURCE_PROFILE_ID] != profile_id),
-            key=lambda s: (s['profile_title'].lower(), s[LINKED_SAMPLE_NAME].lower()),
+        'other_profiles': by_profile_and_name(
+            s for s in other_samples if s[LINKED_SOURCE_PROFILE_ID] in owned_profile_ids
+        ),
+        'shared_profiles': by_profile_and_name(
+            s
+            for s in other_samples
+            if s[LINKED_SOURCE_PROFILE_ID] not in owned_profile_ids
         ),
     }
 

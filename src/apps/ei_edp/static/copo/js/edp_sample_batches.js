@@ -663,6 +663,7 @@ function buildCopoSamplesSelect(copoSamples) {
   };
   addGroup('This profile', copoSamples.this_profile, false);
   addGroup('Your other profiles', copoSamples.other_profiles, true);
+  addGroup('Profiles shared with you', copoSamples.shared_profiles || [], true);
   return $select;
 }
 
