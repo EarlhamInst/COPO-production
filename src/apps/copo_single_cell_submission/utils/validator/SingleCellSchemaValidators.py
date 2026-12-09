@@ -34,7 +34,7 @@ from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
     get_sequence_annotation_file_error,
 )
 from src.apps.ei_edp.utils.constants import EDP_PROJECT_STUDY_FIELDS
-from src.apps.ei_edp.utils.edp_validation_messages import (
+from src.apps.ei_edp.utils.validation_messages import (
     MESSAGES as EDP_PROJECT_MESSAGES,
 )
 

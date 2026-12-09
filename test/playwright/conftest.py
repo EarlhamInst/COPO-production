@@ -107,7 +107,7 @@ def sapio_test_instance():
         )
     try:
         run_django_shell(
-            "from src.apps.ei_edp.utils.lims.sapio.datamanager import Sapio\n"
+            "from src.apps.ei_edp.utils.lims.sapio.data_manager import Sapio\n"
             "Sapio().dataRecordManager.query_data_records("
             "data_type_name='Project', data_field_name='C_ProjectIdentifier', value_list=['PLAYWRIGHT_PROBE'])\n"
         )
