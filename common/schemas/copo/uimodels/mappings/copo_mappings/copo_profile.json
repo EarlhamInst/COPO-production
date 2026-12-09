@@ -347,7 +347,7 @@
       "help_tip": "Choose a type of sample from the available options",
       "required": "true",
       "default_value": "",
-      "placeholder": "Select sample type",
+      "placeholder": "Select a sample type",
       "control_meta": {},
       "versions": [
         "ei_edp"
@@ -370,14 +370,15 @@
           "function": "get_sapio_sample_type_options",
           "provider": "src.apps.ei_edp.utils.edp_utils"
         }
-      }
+      },
+      "error_message": "Please fill in 'Sample type'"
     },
     {
       "help_tip": "Choose a type of library from the available options",
       "required": "false",
       "default_value": "",
       "control_meta": {},
-      "placeholder": "Select library type",
+      "placeholder": "Select a library type",
       "versions": [
         "ei_edp"
       ],
@@ -402,7 +403,8 @@
           "value": "PacBio premade library",
           "label": "PacBio premade library"
         }
-      ]
+      ],
+      "error_message": "Please fill in 'Library type'"
     },
     {
       "help_tip": "Please input the number of samples",
@@ -423,7 +425,8 @@
       "id": "copo.profile.no_of_samples",
       "type": "integer",
       "show_in_table": true,
-      "control": "text"
+      "control": "text",
+      "error_message": "'Number of samples' must be a whole number of 1 or more"
     },
     {
       "help_tip": "Please input related ENQs",
@@ -451,6 +454,7 @@
       "required": "true",
       "default_value": "",
       "control_meta": {},
+      "placeholder": "PIP-1234",
       "versions": [
         "ei_edp"
       ],
@@ -466,7 +470,39 @@
       "type": "string",
       "show_in_table": true,
       "control": "text",
-      "regex": "^PIP-[0-9]+$"
+      "regex": "^PIP-[0-9]+$",
+      "error_message": "'Jira PIP' must be in the format PIP-1234"
+    },
+    {
+      "help_tip": "Choose 'Yes' if the samples of this batch have already been registered with European Nucleotide Archive (ENA), are public and have BioSample accessions. \n\nThey will then be linked to the sample batch rather than uploaded and submitted to ENA again.",
+      "required": "false",
+      "default_value": "new",
+      "control_meta": {},
+      "versions": [
+        "ei_edp"
+      ],
+      "specifications": [
+        "ei_edp"
+      ],
+      "ref": "",
+      "deprecated": false,
+      "hidden": "false",
+      "label": "Are the samples already registered with ENA?",
+      "show_in_form": false,
+      "id": "copo.profile.samples_source",
+      "type": "string",
+      "show_in_table": false,
+      "control": "select",
+      "option_values": [
+        {
+          "value": "new",
+          "label": "No - upload and submit the samples in COPO"
+        },
+        {
+          "value": "existing",
+          "label": "Yes - link samples that have BioSample accessions"
+        }
+      ]
     },
     {
       "help_tip": "Please input the name of the budget holder",
@@ -493,7 +529,7 @@
       "help_tip": "Choose a type of container from the available options",
       "required": "true",
       "default_value": "plate",
-      "placeholder": "Select container type",
+      "placeholder": "Select a container type",
       "control_meta": {},
       "versions": [
         "ei_edp"
@@ -519,7 +555,8 @@
           "value": "Plate",
           "label": "Plate"
         }
-      ]
+      ],
+      "error_message": "Please fill in 'Container type'"
     },
     {
       "help_tip": "",
@@ -544,7 +581,7 @@
       "readonly": "true"
     },
     {
-      "help_tip": "Please provide a valid email address. Separate multiple email addresses with a semicolon (;).",
+      "help_tip": "Please enter a valid email address for the user(s) whom you would like to share this profile with. Separate multiple email addresses using a semicolon (;).\n\nThe user will then be able to access the shared profile and submit additional items.",
       "required": "true",
       "default_value": "",
       "control_meta": {},
@@ -563,7 +600,8 @@
       "type": "string",
       "show_in_table": true,
       "control": "textarea",
-      "regex": "^(?!.*\\.{2,})(?!.*-{2,})[\\w.+'-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(\\s*;\\s*[\\w.+'-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})*\\s*;?\\s*$"
+      "regex": "^(?!.*\\.{2,})(?!.*-{2,})[\\w.+'-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(\\s*;\\s*[\\w.+'-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})*\\s*;?\\s*$",
+      "error_message": "Enter valid email address(es) of the user(s) you wish to share this profile with. Separate multiple email addresses with a semicolon (;)."
     },
     {
       "help_tip": "",
