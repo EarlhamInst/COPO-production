@@ -2709,6 +2709,8 @@ function form_label_ctrl(formElem) {
     }
 
     if (helpTip) {
+      // Replace newlines (\n) with <br> for HTML display
+      helpTip = helpTip.replace(/\n/g, '<br>');
       var item = $('<i/>', {
         style: 'margin-left: 5px;',
         class: 'ui grey icon info circle copo-tooltip',

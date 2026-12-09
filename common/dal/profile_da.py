@@ -550,9 +550,8 @@ class Profile(DAComponent):
             if f.get("type", "string") == "string":
                 regex = f.get("regex", str())
                 if regex and field_value and not re.match(regex, field_value):
-                    local_result["message"] = (
-                        f"{label} : Invalid value. It should be in the format {regex}"
-                    )
+                    error_message = f.get("error_message") or f"{label}: Invalid value. It should be in the format {regex}"
+                    local_result["message"] = error_message
                     is_error_found = True
                     break
 
