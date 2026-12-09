@@ -1,6 +1,7 @@
 import operator
 import uuid
 from functools import reduce
+from io import BytesIO
 
 from bson import ObjectId
 from django.contrib.auth.models import Group
@@ -70,7 +71,7 @@ l = Logger()
 
 def get_sapio_sample_type_options():
     # Sample-type choices for the profile form dropdown, sourced from the LIMS.
-    # Filter out/exclude pre-made library sample types which are `Pre-made library` 
+    # Filter out/exclude pre-made library sample types which are `Pre-made library`
     # and `Pre-made library pool`
     all_sample_types = get_lims_adapter().get_sample_type_options()
     return [
@@ -160,7 +161,7 @@ def _share_profile(profile, email_obj):
     '''
     current_user = helpers.get_current_user()
 
-    user_email = profile.get(PROFILE_USER_EMAIL, "")
+    user_email = profile.get(PROFILE_USER_EMAIL, '')
     if user_email:
         emails = [
             email.strip()
@@ -170,15 +171,15 @@ def _share_profile(profile, email_obj):
 
         # Ensure a COPO group exists for this profile (used to control access)
         group_id = None
-        groups = CopoGroup().get_group_by_profile(profile_id=profile["_id"])
+        groups = CopoGroup().get_group_by_profile(profile_id=profile['_id'])
         if not groups:
             group_id = CopoGroup().create_group_for_profile(
-                profile_id=profile["_id"],
+                profile_id=profile['_id'],
                 group_name=profile[PROFILE_TITLE],
                 owner_id=profile[PROFILE_USER_ID],
             )
         else:
-            group_id = groups[0]["_id"]
+            group_id = groups[0]['_id']
         current_shared_users = CopoGroup().get_users_for_group_info(group_id=group_id)
 
         # Case-insensitivity is considered in email addresses provided
@@ -186,7 +187,7 @@ def _share_profile(profile, email_obj):
 
         # Users currently in the group who are no longer in the email list should be removed
         incorrect_shared_user_ids = [
-            str(user["id"])
+            str(user['id'])
             for user in current_shared_users
             if (user.get('email') or '').lower() not in emails_in_lowercase
         ]
@@ -257,9 +258,9 @@ def _share_profile(profile, email_obj):
                 if email.lower() not in invited_emails
             }
             Profile().get_collection_handle().update_one(
-                {"_id": profile["_id"]},
+                {'_id': profile['_id']},
                 {
-                    "$set": {
+                    '$set': {
                         PROFILE_USER_EMAIL_TOKEN: {
                             **invited_tokens,
                             **new_user_email_tokens,
@@ -302,7 +303,7 @@ def _undo_new_profile(profile, project_id):
 
 
 def post_save_edp_profile(profile, new_record=False, previous_record=None):
-    """Sync the saved EDP profile to the LIMS, then share it by email.
+    '''Sync the saved EDP profile to the LIMS, then share it by email.
 
     1. A new profile's first batch (saved on the profile by the form) is moved
        into the profile's `sample_batches` list. So are the batch fields of
@@ -318,15 +319,15 @@ def post_save_edp_profile(profile, new_record=False, previous_record=None):
 
     3. COPO profile sharing - each newly added user email address is added to
        the COPO group for this profile and emailed.
-    """
+    '''
     move_profile_fields_into_batch(profile, Profile().get_collection_handle())
 
     # The adapter returns the (possibly newly minted) project id, which is
     # persisted on the profile so subsequent saves update rather than recreate.
     result = get_lims_adapter().sync_project(profile)
-    project_id = result.get("project_id", "")
+    project_id = result.get('project_id', '')
 
-    if result.get("status") != "success":
+    if result.get('status') != 'success':
         if new_record:
             return _undo_new_profile(profile, project_id)
         if previous_record:
@@ -342,15 +343,15 @@ def post_save_edp_profile(profile, new_record=False, previous_record=None):
             'message': result.get('message', ''),
         }
 
-    if project_id and project_id != profile.get(PROFILE_SAPIO_PROJECT_ID, ""):
+    if project_id and project_id != profile.get(PROFILE_SAPIO_PROJECT_ID, ''):
         profile[PROFILE_SAPIO_PROJECT_ID] = project_id
         Profile().get_collection_handle().update_one(
-            {"_id": profile["_id"]}, {"$set": {PROFILE_SAPIO_PROJECT_ID: project_id}}
+            {'_id': profile['_id']}, {'$set': {PROFILE_SAPIO_PROJECT_ID: project_id}}
         )
     _save_batch_record_ids(profile, result.get('batch_sample_record_ids') or {})
 
     email_obj = Email()
-    if profile.get(PROFILE_USER_EMAIL, ""):
+    if profile.get(PROFILE_USER_EMAIL, ''):
         _share_profile(profile, email_obj)
 
     messages = []
@@ -373,7 +374,7 @@ def post_save_edp_profile(profile, new_record=False, previous_record=None):
     if messages:
         return {'status': status, 'message': ' '.join(messages)}
 
-    return {"status": "success"}
+    return {'status': 'success'}
 
 
 def _get_edp_profile(profile_id):
@@ -591,14 +592,14 @@ def update_sample_batch(profile_id, batch_id, fields):
 
 
 def post_delete_edp_profile(profile):
-    """Delete the linked Sapio Project when an EDP profile is deleted in COPO.
+    '''Delete the linked Sapio Project when an EDP profile is deleted in COPO.
 
     Uses recursive_delete=True so Sapio cleans up all child records
     (Samples, Plates, etc.) along with the Project.
-    """
-    if profile.get(PROFILE_SAPIO_PROJECT_ID, ""):
+    '''
+    if profile.get(PROFILE_SAPIO_PROJECT_ID, ''):
         return get_lims_adapter().delete_project(profile[PROFILE_SAPIO_PROJECT_ID])
-    return {"status": "success"}
+    return {'status': 'success'}
 
 
 def submit_lims_manifest_to_sapio(profile_id, study_id):
@@ -617,8 +618,8 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
 
     if not profile:
         return {
-            "status": "error",
-            "message": MESSAGES['profile_not_found'].format(
+            'status': 'error',
+            'message': MESSAGES['profile_not_found'].format(
                 profile_id=profile_id, profile_title=profile_title
             ),
         }
@@ -628,27 +629,28 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
     records = (
         Singlecell()
         .get_collection_handle()
-        .find_one({"profile_id": profile_id, STUDY_ID: study_id})
+        .find_one({'profile_id': profile_id, STUDY_ID: study_id})
     )
     if not records:
         return {
-            "status": "error",
-            "message": MESSAGES['submission_not_found'].format(
+            'status': 'error',
+            'message': MESSAGES['submission_not_found'].format(
                 profile_id=profile_id, profile_title=profile_title, study_id=study_id
             ),
         }
 
-    record_components = records.get("components", {})
+    record_components = records.get('components', {})
     schemas = SinglecellSchemas().get_schema(
-        schema_name=records["schema_name"], target_id=records["checklist_id"]
+        schema_name=records['schema_name'], target_id=records['checklist_id']
     )
 
     # Each batch has its own LIMS manifest, told apart by its study ID, but
     # they all go to the profile's LIMS project
-    if not find_batch_by_study_id(profile, study_id):
+    batch = find_batch_by_study_id(profile, study_id)
+    if not batch:
         return {
-            "status": "error",
-            "message": MESSAGES['submission_not_found'].format(
+            'status': 'error',
+            'message': MESSAGES['submission_not_found'].format(
                 profile_id=profile_id, profile_title=profile_title, study_id=study_id
             ),
         }
@@ -680,7 +682,82 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         repository='sapio',
         status_column_value=status_column_value,
     )
+
+    if status != 'error':
+        notify_lims_manifest_submitted(
+            profile, batch, study_id, schemas, record_components, result
+        )
     return result
+
+
+def build_submitted_lims_manifest(schemas, components):
+    '''The submitted LIMS manifest as an Excel workbook (bytes).
+
+    The uploaded file isn't kept so, the workbook is built from the manifest
+    data that was submitted: one sheet per component with a row of field
+    labels and then a row for each record, in the schema's field order.
+    '''
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    for component_name, fields in schemas.items():
+        records = components.get(component_name) or []
+        if not records:
+            continue
+        sheet = workbook.create_sheet(title=component_name[:31])
+        sheet.append(
+            [field.get('term_label') or field['term_name'] for field in fields]
+        )
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+        for record in records:
+            sheet.append(
+                [
+                    (
+                        ''
+                        if record.get(field['term_name']) is None
+                        else str(record.get(field['term_name']))
+                    )
+                    for field in fields
+                ]
+            )
+    if not workbook.worksheets:
+        workbook.create_sheet(title='manifest')
+
+    content = BytesIO()
+    workbook.save(content)
+    return content.getvalue()
+
+
+def notify_lims_manifest_submitted(
+    profile, batch, study_id, schemas, components, result
+):
+    # Emails `EDP_PROJECT_TEAM_EMAIL` that a LIMS manifest has been
+    # submitted. The manifest is in Sapio by now so, an email that fails to
+    # send is only logged and the submission is still reported as it went.
+    try:
+        number = next(
+            (
+                index
+                for index, profile_batch in enumerate(get_sample_batches(profile), 1)
+                if profile_batch[BATCH_ID] == batch[BATCH_ID]
+            ),
+            0,
+        )
+        Email().notify_lims_manifest_submitted(
+            profile,
+            batch_name=get_batch_name(batch, number),
+            study_id=study_id,
+            sample_count=len(components.get('sample') or []),
+            result=result,
+            manifest=build_submitted_lims_manifest(schemas, components),
+            manifest_file_name=f'lims_manifest_{study_id}.xlsx',
+        )
+    except Exception as error:
+        l.exception(error)
+        l.error('Failed to email that a LIMS manifest was submitted')
 
 
 def check_lims_blank_manifest(profile, batch_id=''):
@@ -772,6 +849,21 @@ def get_upload_batch_id(profile, batch_id=''):
     return resolve_batch_id(profile, batch_id)
 
 
+def get_batch_name(batch, number):
+    # e.g. 'Batch 2: 96 x Pre-made library, PacBio premade library (Plate) - PIP-1234'
+    library_type = (
+        f', {batch[PROFILE_LIBRARY_TYPE]}' if batch.get(PROFILE_LIBRARY_TYPE) else ''
+    )
+    related_pip = (
+        f' - {batch[PROFILE_RELATED_PIP]}' if batch.get(PROFILE_RELATED_PIP) else ''
+    )
+    return (
+        f'Batch {number}: {int(batch.get(PROFILE_NO_OF_SAMPLES) or 0)} x '
+        f"{batch.get(PROFILE_SAMPLE_TYPE, '')}{library_type} "
+        f"({batch.get(PROFILE_CONTAINER_TYPE, '')}){related_pip}"
+    )
+
+
 def describe_upload_batches(profile):
     # The batches offered on the Samples and LIMS manifest pages with the
     # number of samples left to upload for each. Only COPO is read, not the LIMS.
@@ -783,14 +875,6 @@ def describe_upload_batches(profile):
         samples_left = max(
             no_of_samples - uploaded_counts[batch[BATCH_ID]]['uploaded'], 0
         )
-        library_type = (
-            f", {batch[PROFILE_LIBRARY_TYPE]}"
-            if batch.get(PROFILE_LIBRARY_TYPE)
-            else ''
-        )
-        related_pip = (
-            f" - {batch[PROFILE_RELATED_PIP]}" if batch.get(PROFILE_RELATED_PIP) else ''
-        )
         is_existing = is_existing_samples_batch(batch)
         if is_existing:
             samples_left = 0
@@ -800,10 +884,7 @@ def describe_upload_batches(profile):
                 'samples_left': samples_left,
                 'is_existing_samples': is_existing,
                 'linked_sample_count': len(get_linked_samples(batch)),
-                'name': (
-                    f"Batch {number}: {no_of_samples} x {batch.get(PROFILE_SAMPLE_TYPE, '')}{library_type} "
-                    f"({batch.get(PROFILE_CONTAINER_TYPE, '')}){related_pip}"
-                ),
+                'name': get_batch_name(batch, number),
             }
         )
     return described_batches
@@ -849,7 +930,10 @@ def check_blank_sample_manifest(profile, batch_id=None):
         return {'status': 'success', 'message': ''}
 
     if batch_id and is_existing_samples_batch(find_batch(profile, batch_id) or {}):
-        return {'status': 'error', 'message': MESSAGES['existing_samples_batch_no_upload']}
+        return {
+            'status': 'error',
+            'message': MESSAGES['existing_samples_batch_no_upload'],
+        }
 
     if not get_samples_left_to_upload(profile, batch_id):
         return {'status': 'warning', 'message': MESSAGES['all_samples_uploaded']}
@@ -960,7 +1044,7 @@ def check_edp_samples_submitted(profile):
 
 
 def join_shared_edp_profile(profile, token):
-    """Allow a customer to join an EDP profile they've been invited to.
+    '''Allow a customer to join an EDP profile they've been invited to.
 
     Called from the join_shared_profile view when a user follows the token link
     sent by Email.notify_shared_profile_to_non_existent_user.
@@ -972,31 +1056,31 @@ def join_shared_edp_profile(profile, token):
     In addition, if the customer is not already a member of the 'ei_edp_users' group,
     the customer is added to it so that the EDP profile can be accessed in the
     profile type dropdown menu.
-    """
+    '''
     type = profile[PROFILE_TYPE]
     if type != EDP_PROFILE_TYPE:
         return {
-            "status": "error",
-            "message": MESSAGES['not_edp_profile'].format(
+            'status': 'error',
+            'message': MESSAGES['not_edp_profile'].format(
                 profile_title=profile[PROFILE_TITLE]
             ),
         }
     user = helpers.get_current_user()
     if user.id == profile[PROFILE_USER_ID]:
-        return {"status": "error", "message": MESSAGES['profile_owner_cannot_join']}
+        return {'status': 'error', 'message': MESSAGES['profile_owner_cannot_join']}
 
     if user.email == '' or user.email is None:
         # New user with no email - resolve their address from the invite token
-        email = profile.get(PROFILE_USER_EMAIL_TOKEN, {}).get(token, "")
+        email = profile.get(PROFILE_USER_EMAIL_TOKEN, {}).get(token, '')
         if not email:
             return {
-                "status": "error",
-                "message": MESSAGES['user_not_authorised_to_join'],
+                'status': 'error',
+                'message': MESSAGES['user_not_authorised_to_join'],
             }
         user.email = email
         user.save()
 
-    user_email = profile.get(PROFILE_USER_EMAIL, "")
+    user_email = profile.get(PROFILE_USER_EMAIL, '')
     if user_email:
         emails = [
             email.strip()
@@ -1005,15 +1089,15 @@ def join_shared_edp_profile(profile, token):
         ]
 
         if user.email.lower() in {email.lower() for email in emails}:
-            groups = CopoGroup().get_group_by_profile(profile_id=profile["_id"])
+            groups = CopoGroup().get_group_by_profile(profile_id=profile['_id'])
             if not groups:
                 group_id = CopoGroup().create_group_for_profile(
-                    profile_id=profile["_id"],
+                    profile_id=profile['_id'],
                     group_name=profile[PROFILE_TITLE],
                     owner_id=profile[PROFILE_USER_ID],
                 )
             else:
-                group_id = groups[0]["_id"]
+                group_id = groups[0]['_id']
 
             # Add user to the shared profile group
             CopoGroup().add_user_to_group(group_id=group_id, user_id=str(user.id))
@@ -1021,10 +1105,10 @@ def join_shared_edp_profile(profile, token):
             # Add user to the 'ei_edp_users' Django group by ID
             _add_to_edp_django_group([user.id])
 
-            return {"status": "success"}
+            return {'status': 'success'}
         return {
-            "status": "error",
-            "message": MESSAGES['customer_not_authorised_to_join'].format(
+            'status': 'error',
+            'message': MESSAGES['customer_not_authorised_to_join'].format(
                 email=user.email
             ),
         }

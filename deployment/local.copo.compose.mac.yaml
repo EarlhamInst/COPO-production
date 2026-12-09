@@ -125,6 +125,7 @@ services:
       - MAIL_USERNAME=eidata@nbi.ac.uk
       - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
       - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
+      - EDP_PROJECT_TEAM_EMAIL=chris.watkins@earlham.ac.uk # Replace with projects@earlham.ac.uk
       - ALLOWED_HOSTS=
       - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
       - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
