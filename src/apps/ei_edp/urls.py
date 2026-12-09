@@ -15,4 +15,9 @@ urlpatterns = [
         views.sample_batches,
         name='sample_batches',
     ),
+    re_path(
+        r'^(?P<profile_id>[a-z0-9]+)/linked_samples',
+        views.linked_samples,
+        name='linked_samples',
+    ),
 ]

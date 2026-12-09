@@ -100,6 +100,15 @@ class ProfileTypeHooks:
         # Whether the selected samples can be submitted
         return SUCCESS
 
+    # --- Manifest validation ---
+
+    def get_linked_biosamples(self, profile):
+        '''A manifest's BioSample accessions are checked against the samples 
+        submitted under the profile. Each biosample listed is accepted and its
+        `taxon_id` and `scientific_name` are checked.
+        '''
+        return []
+
 
 def get_profile_type_hooks(profile_type):
     hooks_class_path = PROFILE_TYPE_HOOKS.get(str(profile_type or '').lower().strip())

@@ -43,15 +43,16 @@ STUDY_CELLS = {'Email address': 'E6', 'Sample Return': 'L8', 'Health and Safety'
 # The sample sheet's EI-only block (Sample ID ... Project ID) ends where this
 # column starts; every column from here rightwards is the customer's.
 FIRST_SUBMITTER_LABEL = 'Submitter Sample Reference'
-# These three are VLOOKUP array formulas into the sample_metadata sheet,
-# which COPO fills from the profile's own ENA samples. COPO reads the upload
-# with data_only=True (EDPSchemaSpreadsheet.load_manifest), i.e. it reads
-# Excel's cached formula results -- and a workbook saved by openpyxl has none,
-# so the formulas would read back empty. Resolve them here instead.
+# Each LIMS sample chooses its BioSample from a dropdown menu of the
+# accessions in the `sample_metadata` sheet which is automatically filled
+# with samples from ENA (or the BioSamples linked to a batch of existing samples)
+# from a profile
+BIOSAMPLE_ACCESSION_LABEL = 'Biosample Accession'
+# These two fields are VLOOKUP array formulas into the 
+# `sample_metadata` sheet, keyed by the chosen accession.
 SAMPLE_METADATA_LOOKUPS = {
     'NCBI Taxon ID': 'taxon_id',
     'Scientific Name (Latin)': 'scientific_name',
-    'Biosample Accession': 'biosampleAccession',
 }
 
 # EDP profile form values agreed for the Sapio test instance. The Related ENQ
@@ -146,9 +147,6 @@ def build_lims_manifest(
         '',
     ), 'Downloaded manifest has more than one sample row; the answers file describes one'
 
-    reference = answer_sheet.cell(
-        answer_row, answer_columns[FIRST_SUBMITTER_LABEL]
-    ).value
     metadata_sheet = downloaded['sample_metadata']
     metadata_header = [cell.value for cell in metadata_sheet[1]]
     metadata = {
@@ -156,19 +154,19 @@ def build_lims_manifest(
         for values in metadata_sheet.iter_rows(min_row=2, values_only=True)
         if values[0]
     }
-    assert reference in metadata, (
-        f'Sample {reference!r} is missing from the downloaded sample_metadata sheet '
-        f"(found {sorted(metadata)}); the ENA sample's name must match the manifest's "
-        f'Submitter Sample Reference'
+    assert accession in metadata, (
+        f'BioSample {accession!r} is missing from the downloaded sample_metadata sheet '
+        f'(found {sorted(metadata)})'
     )
-    assert metadata[reference]['biosampleAccession'] == accession
 
     first_submitter_column = columns[FIRST_SUBMITTER_LABEL]
     for label, column in columns.items():
         if column < first_submitter_column:
             continue
-        if label in SAMPLE_METADATA_LOOKUPS:
-            value = metadata[reference][SAMPLE_METADATA_LOOKUPS[label]]
+        if label == BIOSAMPLE_ACCESSION_LABEL:
+            value = accession
+        elif label in SAMPLE_METADATA_LOOKUPS:
+            value = metadata[accession][SAMPLE_METADATA_LOOKUPS[label]]
         elif label == FIRST_SUBMITTER_LABEL and submitter_reference:
             value = submitter_reference
         else:

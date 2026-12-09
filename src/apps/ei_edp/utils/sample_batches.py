@@ -6,6 +6,11 @@ number of samples, sample type, container type and library type so, a profile
 sample type. Each batch also has its own Jira PIP, which is only shown in COPO
 and written to the batch's LIMS manifest. A batch can be edited until any of
 its samples have been submitted.
+
+A batch's samples are either new, uploaded and submitted to ENA in COPO, or
+existing ones that already have BioSample accessions. The BioSamples of a batch
+of existing samples are linked to the batch (see `BATCH_LINKED_SAMPLES`)
+instead of being uploaded so, nothing is submitted to ENA for them.
 '''
 
 import re
@@ -19,6 +24,7 @@ from .constants import (
     BATCH_FIELDS,
     BATCH_ID,
     BATCH_LIMS_SAMPLE_RECORD_IDS,
+    BATCH_LINKED_SAMPLES,
     BATCH_SAMPLE_FIELDS,
     CONTAINER_TYPES,
     JIRA_PIP_REGEX,
@@ -29,7 +35,11 @@ from .constants import (
     PROFILE_RELATED_PIP,
     PROFILE_SAMPLE_BATCHES,
     PROFILE_SAMPLE_TYPE,
+    PROFILE_SAMPLES_SOURCE,
     PROFILE_SAPIO_PROJECT_ID,
+    SAMPLES_SOURCE_EXISTING,
+    SAMPLES_SOURCE_NEW,
+    SAMPLES_SOURCES,
 )
 from .edp_validation_messages import MESSAGES
 
@@ -39,6 +49,23 @@ def is_premade_library(sample_type):
         premade_sample_type.lower()
         for premade_sample_type in PREMADE_LIBRARY_SAMPLE_TYPES
     }
+
+
+def clean_samples_source(value):
+    # Batches saved before a batch could be of existing samples are of new samples
+    value = str(value or '').strip().lower()
+    return value if value in SAMPLES_SOURCES else SAMPLES_SOURCE_NEW
+
+
+def is_existing_samples_batch(batch):
+    return clean_samples_source(batch.get(PROFILE_SAMPLES_SOURCE)) == (
+        SAMPLES_SOURCE_EXISTING
+    )
+
+
+def get_linked_samples(batch):
+    # The BioSamples linked to a batch of existing samples
+    return list(batch.get(BATCH_LINKED_SAMPLES) or [])
 
 
 def clean_batch_fields(fields):
@@ -99,12 +126,21 @@ def clean_batch_fields(fields):
     elif not re.match(JIRA_PIP_REGEX, related_pip):
         errors.append(MESSAGES['invalid_batch_pip'].format(pip=related_pip))
 
+    raw_samples_source = str(fields.get(PROFILE_SAMPLES_SOURCE) or '').strip().lower()
+    if raw_samples_source and raw_samples_source not in SAMPLES_SOURCES:
+        errors.append(
+            MESSAGES['missing_batch_field'].format(
+                field=BATCH_FIELDS[PROFILE_SAMPLES_SOURCE]
+            )
+        )
+
     cleaned_fields = {
         PROFILE_NO_OF_SAMPLES: no_of_samples,
         PROFILE_SAMPLE_TYPE: sample_type,
         PROFILE_CONTAINER_TYPE: container_type,
         PROFILE_LIBRARY_TYPE: library_type,
         PROFILE_RELATED_PIP: related_pip,
+        PROFILE_SAMPLES_SOURCE: clean_samples_source(raw_samples_source),
     }
     return cleaned_fields, errors
 
@@ -115,6 +151,7 @@ def new_batch(cleaned_fields):
         BATCH_ID: uuid.uuid4().hex,
         **cleaned_fields,
         BATCH_LIMS_SAMPLE_RECORD_IDS: [],
+        BATCH_LINKED_SAMPLES: [],
         BATCH_DATE_CREATED: now,
         BATCH_DATE_MODIFIED: now,
     }
@@ -152,6 +189,9 @@ def batch_from_profile_fields(profile):
                 else ''
             ),
             PROFILE_RELATED_PIP: str(profile.get(PROFILE_RELATED_PIP) or '').strip(),
+            PROFILE_SAMPLES_SOURCE: clean_samples_source(
+                profile.get(PROFILE_SAMPLES_SOURCE)
+            ),
         }
     )
     batch[BATCH_LIMS_SAMPLE_RECORD_IDS] = None
@@ -175,6 +215,9 @@ def get_sample_batches(profile):
             {
                 **batch,
                 PROFILE_RELATED_PIP: batch.get(PROFILE_RELATED_PIP) or profile_pip,
+                PROFILE_SAMPLES_SOURCE: clean_samples_source(
+                    batch.get(PROFILE_SAMPLES_SOURCE)
+                ),
             }
             for batch in batches
         ]

@@ -254,6 +254,11 @@
   border-bottom: 3px solid #ddd;
 }
 
+/* Make the text in <strong></strong> tags uppercase */
+.sample-batch-message strong {
+  text-transform: uppercase;
+}
+
 /* The list of batches scrolls on its own (up/down and sideways) so that
    the form below it stays in view however many batches there are.
    'overflow-y' is repeated since Bootstrap hides it on small screens. */

@@ -225,6 +225,18 @@ class Command(BaseCommand):
             tour_id="register_samples_record_button",
         )
 
+        link_existing_samples = RecordActionButton().create_record_action_button(
+            name="link_existing_samples",
+            title="Link existing samples",
+            label="Link existing samples",
+            type="single",
+            error_message="",
+            icon_class="fa fa-link",
+            action="link_existing_samples",
+            icon_colour="teal",
+            tour_id="link_existing_samples_record_button",
+        )
+
         releasestudy = RecordActionButton().create_record_action_button(
             name="releasestudy",
             title="Publish study",
@@ -1094,7 +1106,7 @@ class Command(BaseCommand):
         dtol.action_buttons.set([releasestudy])
         genomics.action_buttons.set([releasestudy])
         biodata.action_buttons.set([])
-        edp.action_buttons.set([register_samples])
+        edp.action_buttons.set([register_samples, link_existing_samples])
         self.stdout.write(
             self.style.SUCCESS(f'Assigned action buttons to profile types\n\n')
         )

@@ -148,7 +148,9 @@ def test_lims_page_offers_each_batch_its_own_checklists():
     ]
 
     filter_values = handler.get_checklist_filter_values(PROFILE)
-    assert filter_values == [{**batch, 'related_pip': ''} for batch in BATCHES]
+    assert filter_values == [
+        {**batch, 'related_pip': '', 'samples_source': 'new'} for batch in BATCHES
+    ]
 
     with mock.patch.object(
         edp_utils, 'describe_upload_batches', return_value=described_batches
@@ -205,7 +207,10 @@ def test_card_shows_the_sapio_project_links_each_batchs_jira_pip_and_says_whethe
             'url': 'https://earlham-institute.atlassian.net/browse/PIP-13',
         },
     ]
-    assert card['data_attributes'] == {'has-sample-batches': 'true'}
+    assert card['data_attributes'] == {
+        'has-sample-batches': 'true',
+        'has-existing-samples-batches': 'false',
+    }
 
 
 def test_card_of_a_profile_with_one_batch_says_jira_pip():
@@ -260,13 +265,22 @@ def test_card_counts_batch_fields_that_have_not_been_moved_into_a_batch():
 
     card = EDPProfileTypeHooks().get_profile_card(loaded_profile)
 
-    assert card['data_attributes'] == {'has-sample-batches': 'true'}
+    assert card['data_attributes'] == {
+        'has-sample-batches': 'true',
+        'has-existing-samples-batches': 'false',
+    }
 
 
 def test_card_of_a_profile_without_a_pip_or_batches():
     card = EDPProfileTypeHooks().get_profile_card({'id': 'p1', 'type': 'ei_edp'})
 
-    assert card == {'details': [], 'data_attributes': {'has-sample-batches': 'false'}}
+    assert card == {
+        'details': [],
+        'data_attributes': {
+            'has-sample-batches': 'false',
+            'has-existing-samples-batches': 'false',
+        },
+    }
 
 
 # --- EDP: who can create EDP profiles ---

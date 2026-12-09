@@ -29,6 +29,10 @@ PROFILE_LIBRARY_TYPE = 'library_type'
 PROFILE_USER_EMAIL = 'user_email'
 PROFILE_USER_EMAIL_TOKEN = 'user_email_token'
 PROFILE_SAMPLE_BATCHES = 'sample_batches'
+PROFILE_SAMPLES_SOURCE = 'samples_source'
+SAMPLES_SOURCE_NEW = 'new'
+SAMPLES_SOURCE_EXISTING = 'existing'
+SAMPLES_SOURCES = (SAMPLES_SOURCE_NEW, SAMPLES_SOURCE_EXISTING)
 
 # -- Sample batches --
 # Each time samples are registered under an EDP profile, a batch is added to
@@ -50,9 +54,29 @@ BATCH_FIELDS = {
     PROFILE_CONTAINER_TYPE: 'Container type',
     PROFILE_LIBRARY_TYPE: 'Library type',
     PROFILE_RELATED_PIP: 'Jira PIP',
+    PROFILE_SAMPLES_SOURCE: 'Samples already registered with ENA',
 }
-# The batch fields that describe its samples i.e. all but the Jira PIP
-BATCH_SAMPLE_FIELDS = [field for field in BATCH_FIELDS if field != PROFILE_RELATED_PIP]
+# The batch fields that describe its samples i.e. all but the Jira PIP and
+# where the samples come from
+BATCH_SAMPLE_FIELDS = [
+    field
+    for field in BATCH_FIELDS
+    if field not in (PROFILE_RELATED_PIP, PROFILE_SAMPLES_SOURCE)
+]
+
+# -- Samples linked to a batch --
+# A batch of existing samples lists the BioSamples that its LIMS samples are
+# from. Each is copied from a sample submitted in COPO (in this or another profile that the
+# user can access) or looked up in ENA by its accession. They are never
+# submitted to ENA from COPO. One BioSample can be used by several LIMS samples.
+BATCH_LINKED_SAMPLES = 'linked_samples'
+LINKED_SAMPLE_SOURCE = 'source'
+LINKED_SOURCE_COPO = 'copo'
+LINKED_SOURCE_ENA = 'ena'
+LINKED_SOURCE_SAMPLE_ID = 'source_sample_id'
+LINKED_SOURCE_PROFILE_ID = 'source_profile_id'
+LINKED_DATE_LINKED = 'date_linked'
+BIOSAMPLE_ACCESSION_REGEX = r'^SAM(EA|EG|N|D)[0-9]+$'
 # Field on COPO sample records that names the batch the sample was uploaded
 # for. Samples uploaded before batches existed have none and belong to the
 # profile's first batch.

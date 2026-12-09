@@ -34,6 +34,7 @@ from .constants import (
     PROFILE_RELATED_PIP,
     PROFILE_SAMPLE_BATCHES,
     PROFILE_SAMPLE_TYPE,
+    PROFILE_SAMPLES_SOURCE,
     PROFILE_SAPIO_PROJECT_ID,
     PROFILE_TITLE,
     PROFILE_TYPE,
@@ -41,6 +42,8 @@ from .constants import (
     PROFILE_USER_EMAIL_TOKEN,
     PROFILE_USER_ID,
     SAMPLE_BATCH_ID,
+    SAMPLES_SOURCE_EXISTING,
+    SAMPLES_SOURCE_NEW,
     STUDY_ID,
 )
 from .edp_validation_messages import MESSAGES
@@ -51,8 +54,9 @@ from .sample_batches import (
     clean_batch_fields,
     find_batch,
     find_batch_by_study_id,
-    get_requested_sample_count,
+    get_linked_samples,
     get_sample_batches,
+    is_existing_samples_batch,
     move_profile_fields_into_batch,
     new_batch,
     resolve_batch_id,
@@ -448,14 +452,22 @@ def get_sample_batch_form_options():
             'label': schema_field.get('label') or fallback_label,
             'required': str(schema_field.get('required', '')).strip().lower() == 'true',
             'help_tip': schema_field.get('help_tip', ''),
+            'placeholder': schema_field.get('placeholder') or '',
+            'regex': schema_field.get('regex') or '',
+            'error_message': schema_field.get('error_message') or '',
+            'default_value': schema_field.get('default_value') or '',
         }
 
     return {
         'fields': fields,
-        'labels': {field: details['label'] for field, details in fields.items()},
         'sample_type_options': get_sapio_sample_type_options(),
         'container_type_options': listed_options(PROFILE_CONTAINER_TYPE),
         'library_type_options': listed_options(PROFILE_LIBRARY_TYPE),
+        'samples_source_options': listed_options(PROFILE_SAMPLES_SOURCE)
+        or [
+            {'value': SAMPLES_SOURCE_NEW, 'label': 'No'},
+            {'value': SAMPLES_SOURCE_EXISTING, 'label': 'Yes'},
+        ],
         # The library type field is only shown for these sample types
         'premade_library_sample_types': list(PREMADE_LIBRARY_SAMPLE_TYPES),
     }
@@ -500,6 +512,7 @@ def describe_sample_batches(profile_id):
                 ),
                 'submitted_sample_count': submitted_sample_count,
                 'locked': bool(submitted_sample_count),
+                'linked_sample_count': len(get_linked_samples(batch)),
             }
         )
     return described_batches
@@ -540,6 +553,23 @@ def update_sample_batch(profile_id, batch_id, fields):
     uploaded_sample_count = (
         count_copo_batch_samples(profile).get(batch_id, {}).get('uploaded', 0)
     )
+    linked_sample_count = len(get_linked_samples(batch))
+
+    # Uploaded samples would be left out of a batch of existing samples
+    # and linked BioSamples out of a batch of new samples
+    if cleaned_fields[PROFILE_SAMPLES_SOURCE] != batch.get(PROFILE_SAMPLES_SOURCE) and (
+        uploaded_sample_count or linked_sample_count
+    ):
+        return {'status': 'error', 'message': MESSAGES['batch_samples_source_locked']}
+
+    if cleaned_fields[PROFILE_NO_OF_SAMPLES] < linked_sample_count:
+        return {
+            'status': 'error',
+            'message': MESSAGES['batch_count_below_linked'].format(
+                linked_sample_count=linked_sample_count
+            ),
+        }
+
     if cleaned_fields[PROFILE_NO_OF_SAMPLES] < uploaded_sample_count:
         return {
             'status': 'error',
@@ -669,6 +699,12 @@ def check_lims_blank_manifest(profile, batch_id=''):
     if not batch_id:
         return {'status': 'error', 'message': MESSAGES['select_sample_batch']}
 
+    # The LIMS samples of a batch of existing samples are from the BioSamples
+    # linked to it so, some must be linked first
+    batch = find_batch(profile, batch_id)
+    if is_existing_samples_batch(batch) and not get_linked_samples(batch):
+        return {'status': 'warning', 'message': MESSAGES['no_linked_samples']}
+
     schemas = (
         SinglecellSchemas()
         .get_collection_handle()
@@ -712,12 +748,17 @@ def get_samples_left_to_upload(profile, batch_id=None):
     # less those that have already been uploaded
     if batch_id:
         batch = find_batch(profile, batch_id)
-        if not batch:
+        # The samples of a batch of existing samples are linked, not uploaded
+        if not batch or is_existing_samples_batch(batch):
             return 0
         requested_sample_count = int(batch.get(PROFILE_NO_OF_SAMPLES) or 0)
         query = _batch_sample_query(profile, batch_id)
     else:
-        requested_sample_count = get_requested_sample_count(profile)
+        requested_sample_count = sum(
+            int(batch.get(PROFILE_NO_OF_SAMPLES) or 0)
+            for batch in get_sample_batches(profile)
+            if not is_existing_samples_batch(batch)
+        )
         query = {
             'profile_id': str(profile['_id']),
             'deleted': helpers.get_not_deleted_flag(),
@@ -750,10 +791,15 @@ def describe_upload_batches(profile):
         related_pip = (
             f" - {batch[PROFILE_RELATED_PIP]}" if batch.get(PROFILE_RELATED_PIP) else ''
         )
+        is_existing = is_existing_samples_batch(batch)
+        if is_existing:
+            samples_left = 0
         described_batches.append(
             {
                 BATCH_ID: batch[BATCH_ID],
                 'samples_left': samples_left,
+                'is_existing_samples': is_existing,
+                'linked_sample_count': len(get_linked_samples(batch)),
                 'name': (
                     f"Batch {number}: {no_of_samples} x {batch.get(PROFILE_SAMPLE_TYPE, '')}{library_type} "
                     f"({batch.get(PROFILE_CONTAINER_TYPE, '')}){related_pip}"
@@ -801,6 +847,9 @@ def check_blank_sample_manifest(profile, batch_id=None):
     # Otherwise, the blank manifest is downloaded.
     if profile.get(PROFILE_TYPE) != EDP_PROFILE_TYPE:
         return {'status': 'success', 'message': ''}
+
+    if batch_id and is_existing_samples_batch(find_batch(profile, batch_id) or {}):
+        return {'status': 'error', 'message': MESSAGES['existing_samples_batch_no_upload']}
 
     if not get_samples_left_to_upload(profile, batch_id):
         return {'status': 'warning', 'message': MESSAGES['all_samples_uploaded']}
@@ -886,7 +935,11 @@ def check_edp_samples_submitted(profile):
     # manifest or upload a LIMS manifest before any samples have been
     # submitted under an EDP profile since a LIMS manifest describes
     # those samples.
+    # BioSamples linked to a batch of existing samples count as submitted.
     # Otherwise, the user can proceed with the download or upload.
+    if any(get_linked_samples(batch) for batch in get_sample_batches(profile)):
+        return {'status': 'success', 'message': ''}
+
     profile_id = str(profile['_id'])
     submitted_samples = (
         Sample()

@@ -19,7 +19,12 @@ from .constants import (
 )
 from .edp_validation_messages import MESSAGES
 from .edp_validators import SampleCountValidator
-from .sample_batches import get_sample_batches
+from .linked_samples import get_profile_linked_samples
+from .sample_batches import (
+    find_batch,
+    get_sample_batches,
+    is_existing_samples_batch,
+)
 
 # The request parameter that carries the chosen batch
 BATCH_PARAM = 'batch_id'
@@ -122,8 +127,16 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
         return {
             'details': details,
             # The 'Register samples' button reads 'Add more samples'
-            # once the profile has a batch (see edp_sample_batches.js)
-            'data_attributes': {'has-sample-batches': 'true' if batches else 'false'},
+            # once the profile has a batch and, 'Link existing samples' is only
+            # offered for a batch of existing samples (see edp_sample_batches.js)
+            'data_attributes': {
+                'has-sample-batches': 'true' if batches else 'false',
+                'has-existing-samples-batches': (
+                    'true'
+                    if any(is_existing_samples_batch(batch) for batch in batches)
+                    else 'false'
+                ),
+            },
         }
 
     def get_sample_page_context(self, profile):
@@ -138,7 +151,11 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
             'manifest_group': get_batch_manifest_group(
                 described_batches,
                 'The batch of samples that a manifest is for',
-                lambda batch: f"{batch['name']} - {batch['samples_left']} left to upload",
+                lambda batch: (
+                    f"{batch['name']} - already registered with ENA (link its samples instead)"
+                    if batch.get('is_existing_samples')
+                    else f"{batch['name']} - {batch['samples_left']} left to upload"
+                ),
                 default_batch_id,
             ),
         }
@@ -169,6 +186,13 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
                 'new_sample_fields': {},
                 'error': MESSAGES['select_sample_batch'],
             }
+        # The samples of a batch of existing samples are linked, not uploaded
+        if is_existing_samples_batch(find_batch(profile, batch_id) or {}):
+            return {
+                'validators': [],
+                'new_sample_fields': {},
+                'error': MESSAGES['existing_samples_batch_no_upload'],
+            }
         return {
             'validators': [SampleCountValidator.for_batch(batch_id)],
             'new_sample_fields': {SAMPLE_BATCH_ID: batch_id},
@@ -177,3 +201,7 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
 
     def check_sample_submission(self, profile, sample_ids):
         return edp_utils.check_sample_submission(profile=profile, sample_ids=sample_ids)
+
+    def get_linked_biosamples(self, profile):
+        # BioSamples linked to the profile's batches of existing samples
+        return get_profile_linked_samples(profile)

@@ -64,6 +64,7 @@ def test_valid_fields_are_tidied_up():
         'container_type': 'Plate',
         'library_type': '',
         'related_pip': 'PIP-12',
+        'samples_source': 'new',
     }
 
 
@@ -168,8 +169,10 @@ def test_profile_fields_are_moved_into_a_batch():
         'container_type': '',
         'library_type': '',
         'related_pip': '',
+        'samples_source': '',
     }
     assert update['$set']['sample_batches'][0]['sample_type'] == 'Tissue'
+    assert update['$set']['sample_batches'][0]['samples_source'] == 'new'
     assert update['$set']['sample_batches'][0]['related_pip'] == 'PIP-1'
     assert 'sample_type' not in profile
     assert 'related_pip' not in profile
@@ -729,6 +732,9 @@ def test_dialog_field_labels_come_from_the_profile_schema():
             'label': 'Number of samples',
             'required': 'true',
             'help_tip': 'Please input the number of samples',
+            'placeholder': 'e.g. 96',
+            'regex': '^[1-9][0-9]*$',
+            'error_message': "'Number of samples' must be a whole number of 1 or more",
         },
         {
             'id': 'copo.profile.library_type',
@@ -748,17 +754,25 @@ def test_dialog_field_labels_come_from_the_profile_schema():
         'label': 'Number of samples',
         'required': True,
         'help_tip': 'Please input the number of samples',
+        'placeholder': 'e.g. 96',
+        'regex': '^[1-9][0-9]*$',
+        'error_message': "'Number of samples' must be a whole number of 1 or more",
+        'default_value': '',
     }
     assert options['fields']['library_type']['required'] is False
     assert options['fields']['sample_type']['required'] is True
-    assert options['labels']['sample_type'] == 'Kind of sample'
+    assert options['fields']['sample_type']['label'] == 'Kind of sample'
     # A field missing from the schema falls back to its hard-coded label
     assert options['fields']['container_type'] == {
         'label': 'Container type',
         'required': False,
         'help_tip': '',
+        'placeholder': '',
+        'regex': '',
+        'error_message': '',
+        'default_value': '',
     }
-    assert options['labels']['container_type'] == 'Container type'
+    assert options['fields']['container_type']['label'] == 'Container type'
 
 
 def test_dialog_lists_batches_with_their_lock(batches):
