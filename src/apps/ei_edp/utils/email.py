@@ -29,23 +29,33 @@ class Email:
     def notify_shared_profile_to_non_existent_user(self, profile, user_email_token):
         subj = "COPO Profile Shared with You"
         uri = self._get_uri()
-        if settings.ENVIRONMENT_TYPE != "prod":
-            subj = f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - {subj}'
 
         if profile and user_email_token:
             for token, email in user_email_token.items():
-                msg = f"<h4>COPO Profile Shared with You</h4><p>A COPO profile named '{profile.get(PROFILE_TITLE, "")}' has been shared with you. Please use the link below to create your COPO account and access the profile.</p><p><a href='{uri}{reverse("copo:join_shared_profile", kwargs={"profile_id":str(profile["_id"]), "token":token})}'>Create an account on COPO</a></p>"
+                msg = f'''
+                <p>A COPO profile entitled '{profile.get(PROFILE_TITLE, "")}' has been shared with you. 
+                Please use the link below to create your COPO account and access the profile.</p>
+                <p><a href='{uri}{reverse("copo:join_shared_profile", kwargs={"profile_id":str(profile["_id"]), "token":token})}'>Create an account on COPO</a></p>
+                <br><br>
+                <p>Best regards,</p>
+                <p>Collaborative OPen Omics (COPO) Project Team</p>
+                '''
                 self._send(email, subj, msg)
 
     def notify_shared_profile_to_existing_user(self, profile, users):
         subj = "COPO Profile Shared with You"
         # uri = self._get_uri()
-        if settings.ENVIRONMENT_TYPE != "prod":
-            subj = f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - {subj}'
 
         if profile and users:
             for user in users:
-                msg = f"Dear {user["first_name"]}, <h4>COPO Profile Shared with You</h4><p>A COPO profile named '{profile.get(PROFILE_TITLE, '')}' has been shared with you. Please log in to your COPO account to access the profile.</p>"
+                msg = f'''
+                <p>Dear {user['first_name']},</p>
+                <p>A COPO profile entitled '{profile.get(PROFILE_TITLE, '')}' has been shared with you. 
+                Please log in to your COPO account to access the profile.</p>
+                <br><br>
+                <p>Best regards,</p>
+                <p>Collaborative OPen Omics (COPO) Project Team</p>
+                '''
                 self._send(user["email"], subj, msg)
 
     def _send(self, email, subj, msg):
