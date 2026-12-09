@@ -311,7 +311,7 @@ class SapioAdapter(LIMSAdapter):
             l.error(f"Failed to delete sapio samples {record_ids}. Error: {e}")
             return {
                 "status": "warning",
-                "message": MESSAGES['sapio_project_update_failed'],
+                "message": MESSAGES['sapio_sample_delete_failed'],
             }
         return {"status": "success"}
 
@@ -779,7 +779,7 @@ class SapioAdapter(LIMSAdapter):
                 return {
                     "status": "warning",
                     "project_id": project_id,
-                    "message": MESSAGES['sapio_project_update_failed'],
+                    "message": MESSAGES['sapio_sample_missing_plate_assignment'],
                     "created_sample_record_ids": created_sample_record_ids,
                 }
 

@@ -115,6 +115,9 @@ MESSAGES = {
     ),
     'sapio_project_not_found': 'Sapio Project {project_id} not found.',
     'sapio_project_update_failed': 'Profile has been saved but it failed to be updated in Sapio.',
+    'sapio_sample_batch_failure': 'The sample batches could not be loaded from Sapio.',
+    'sapio_sample_delete_failed': 'Failed to delete samples from project in Sapio. Please contact the COPO team.',
+    'sapio_sample_missing_plate_assignment': 'Not all samples have been assigned to a plate in Sapio. Please contact the COPO team',
     'sapio_update_failed_not_saved': (
         'The project could not be updated in Sapio so, the changes to the profile were not saved. '
         'Please try again or contact the COPO team.'
