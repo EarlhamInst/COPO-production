@@ -110,7 +110,7 @@ class SinglecellSchemas(DAComponent):
         if not (singlecell_schemas and target_id):
             return schemas
 
-        # Build the filtered schemas in a new dict so that the `schemas``
+        # Build the filtered schemas in a new dict so that the `schemas`
         # passed in are left unchanged and can be filtered again for
         # another checklist
         checklist_schemas = dict()

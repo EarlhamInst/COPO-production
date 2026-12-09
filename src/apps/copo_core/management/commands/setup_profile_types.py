@@ -138,7 +138,7 @@ class Command(BaseCommand):
 
     def _set_component_descriptions(self):
         # Assign or update the description shown on a component's page
-        # by loading it from the `profile_components_description.py`` file
+        # by loading it from the `profile_components_description.py` file
         count = 0
         for component_name, description in COMPONENTS_DESCRIPTION.items():
             updated = Component.objects.filter(name=component_name).update(
