@@ -372,9 +372,8 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
         submission.return_value.get_pending_submission.return_value = [
             {'_id': 'sub1', 'profile_id': PROFILE_ID, 'study': [STUDY_ID]}
         ]
-        singlecell_da.return_value.get_collection_handle.return_value.find_one.return_value = (
-            singlecell
-        )
+        # The study's schema isn't known so, it is found in any records collection
+        singlecell_da.find_record.return_value = singlecell
         singlecell_schemas.return_value.get_schema.return_value = {'study': []}
         singlecell_schemas.return_value.get_term_mapping.return_value = {}
         singlecell_schemas.return_value.get_submission_repository.return_value = (

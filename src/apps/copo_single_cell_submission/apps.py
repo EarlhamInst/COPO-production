@@ -6,7 +6,8 @@ class CopoSingleCellConfig(AppConfig):
     name = 'src.apps.copo_single_cell_submission'
 
     def ready(self):
-        # Schemas use the single-cell classes unless they register their own
+        # Schemas use the single-cell classes and store their records in the
+        # single-cell records collection unless they register their own
         from common.schemas.schema_handlers.registry import (
             register_default_schema_classes,
         )
@@ -19,4 +20,5 @@ class CopoSingleCellConfig(AppConfig):
         register_default_schema_classes(
             handler=SingleCellSchemasHandler,
             spreadsheet=SinglecellschemasSpreadsheet,
+            records_component='singlecell',
         )

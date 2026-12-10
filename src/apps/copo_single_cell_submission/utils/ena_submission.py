@@ -73,9 +73,7 @@ def process_pending_submission_ena():
                 )
 
                 singlecell = (
-                    Singlecell()
-                    .get_collection_handle()
-                    .find_one(
+                    Singlecell.find_record(
                         {
                             "profile_id": sub["profile_id"],
                             "study_id": study_id,
@@ -210,9 +208,7 @@ def process_pending_submission_ena():
                     read = singlecell_components.get(submission_components["read"], [])
                     if read:
                         singlecell = (
-                            Singlecell()
-                            .get_collection_handle()
-                            .find_one(
+                            Singlecell.find_record(
                                 {
                                     "profile_id": sub["profile_id"],
                                     "study_id": study_id,
@@ -252,9 +248,7 @@ def process_pending_submission_ena():
                                 if assembly:
                                     if singlecell is None:
                                         singlecell = (
-                                            Singlecell()
-                                            .get_collection_handle()
-                                            .find_one(
+                                            Singlecell.find_record(
                                                 {
                                                     "profile_id": sub["profile_id"],
                                                     "study_id": study_id,
@@ -298,9 +292,7 @@ def process_pending_submission_ena():
                                 if annotation:
                                     if singlecell is None:
                                         singlecell = (
-                                            Singlecell()
-                                            .get_collection_handle()
-                                            .find_one(
+                                            Singlecell.find_record(
                                                 {
                                                     "profile_id": sub["profile_id"],
                                                     "study_id": study_id,
@@ -348,9 +340,7 @@ def process_pending_submission_ena():
                     ]
                     if singlecell_components.get(decoupled_component_name):
                         decoupled_singlecell = (
-                            Singlecell()
-                            .get_collection_handle()
-                            .find_one(
+                            Singlecell.find_record(
                                 {
                                     'profile_id': sub['profile_id'],
                                     'study_id': study_id,
@@ -1013,7 +1003,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
         status = {"status": "error", "msg": msg}
         # print(status)
         ena_submission_helper.logging_error(msg)
-        singlecells = Singlecell().get_all_records_columns(
+        singlecells = Singlecell.find_records(
             filter_by={
                 "profile_id": submission["profile_id"],
                 "study_id": analysis_sub["study_id"],
@@ -1058,7 +1048,7 @@ def _get_accession(tree, submission, analysis_sub):
     # tree = ET.fromstring(receipt)
 
     status = {"status": "error", "msg": "No accessions found"}
-    singlecells = Singlecell().get_all_records_columns(
+    singlecells = Singlecell.find_records(
         filter_by={
             "profile_id": submission["profile_id"],
             "study_id": analysis_sub["study_id"],

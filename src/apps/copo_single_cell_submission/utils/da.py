@@ -3,7 +3,12 @@ from bson.objectid import ObjectId
 from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
 
+from common.dal.collections import handle_dict
 from common.dal.copo_da import DAComponent
+from common.schemas.schema_handlers.registry import (
+    get_all_records_components,
+    get_records_component,
+)
 from common.utils.helpers import get_datetime, get_not_deleted_flag, notify_frontend
 
 ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE = {
@@ -286,10 +291,79 @@ class SinglecellSchemas(DAComponent):
 
 
 class Singlecell(DAComponent):
-    def __init__(self, profile_id=None, subcomponent=None):
+    '''Records made from schema manifests e.g. single-cell studies.
+
+    Each schema's records are stored in the collection of the records
+    component that the schema registered (see `register_schema_classes`),
+    or in the single-cell records collection by default. Records are
+    looked up in the default collection when `schema_name` is not given.
+    Use `find_record` and `all_collections` when the schema isn't known.
+    '''
+
+    def __init__(
+        self, profile_id=None, subcomponent=None, schema_name=None, records_component=None
+    ):
         super(Singlecell, self).__init__(
             profile_id, "singlecell", subcomponent=subcomponent
         )
+        self.records_component = records_component or get_records_component(
+            schema_name or None
+        )
+        # Whether the records collection is known or only the default one
+        self.is_records_collection_known = bool(schema_name or records_component)
+
+    def get_collection_handle(self):
+        return handle_dict.get(self.records_component)
+
+    @classmethod
+    def all_collections(cls, profile_id=None):
+        # One for each collection that schemas' records are stored in
+        return [
+            cls(profile_id=profile_id, records_component=records_component)
+            for records_component in get_all_records_components()
+        ]
+
+    @classmethod
+    def find_record(cls, query, projection=None, profile_id=None):
+        # The first record that matches `query` in any schema's records
+        # collection. Its `schema_name` is always returned so that the
+        # record can be found again with `Singlecell(schema_name=...)`.
+        if projection is not None and isinstance(projection, dict):
+            if all(value for value in projection.values()):
+                projection = {**projection, 'schema_name': 1}
+        for records in cls.all_collections(profile_id=profile_id):
+            record = records.get_collection_handle().find_one(query, projection)
+            if record:
+                return record
+        return None
+
+    @classmethod
+    def find_records(cls, profile_id=None, filter_by=None, projection=None):
+        # The records that match `filter_by` in every schema's records collection
+        records = []
+        for collection in cls.all_collections(profile_id=profile_id):
+            records.extend(
+                collection.get_all_records_columns(
+                    filter_by=filter_by or dict(), projection=projection or dict()
+                )
+            )
+        return records
+
+    @classmethod
+    def for_record(cls, record, profile_id=None):
+        # The records collection that `record` was found in
+        return cls(profile_id=profile_id, schema_name=(record or {}).get('schema_name'))
+
+    @classmethod
+    def for_record_id(cls, record_id, profile_id=None):
+        # The records collection that has the record whose ID is `record_id`,
+        # or the default one if none has it
+        query = {'_id': ObjectId(str(record_id))} if record_id else None
+        if query:
+            for collection in cls.all_collections(profile_id=profile_id):
+                if collection.get_collection_handle().find_one(query, {'_id': 1}):
+                    return collection
+        return cls(profile_id=profile_id)
 
     def get_table_attributes(self, target_id=str()):
         if not target_id:
@@ -305,7 +379,8 @@ class Singlecell(DAComponent):
         if self.subcomponent == "study":
             subcomponent_id = study_id
 
-        singlecell = self.get_collection_handle().find_one(
+        # The study's schema isn't known so, every records collection is searched
+        singlecell = self.find_record(
             {"profile_id": self.profile_id, "study_id": study_id},
             {"schema_name": 1, "checklist_id": 1, "components": 1},
         )
@@ -381,7 +456,15 @@ class Singlecell(DAComponent):
         }
         update_element_values.update({"updated_by": username, "date_modified": dt})
 
-        self.get_collection_handle().update_one(
+        # Callers often only have the record's ID so, the record
+        # is looked up in every schema's records collection
+        records = (
+            self
+            if self.is_records_collection_known
+            else Singlecell.for_record_id(id, profile_id=self.profile_id)
+        )
+
+        records.get_collection_handle().update_one(
             {
                 "_id": ObjectId(id),
                 "deleted": get_not_deleted_flag(),
@@ -390,7 +473,7 @@ class Singlecell(DAComponent):
             {"$set": update_element_values},
         )
 
-        singlecell = self.get_collection_handle().find_one(
+        singlecell = records.get_collection_handle().find_one(
             {"_id": ObjectId(id)},
             {"schema_name": 1, "checklist_id": 1, "components": 1, "profile_id": 1},
         )

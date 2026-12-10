@@ -61,7 +61,7 @@ def api_studies(request, profile_id, schema_name):
         schema_name = schema_name.upper()
         result = []
         if not checklist_id:
-            studies = Singlecell().get_all_records_columns(
+            studies = Singlecell(schema_name=schema_name).get_all_records_columns(
                 filter_by={
                     "profile_id": profile_id,
                     "deleted": get_not_deleted_flag(),
@@ -70,7 +70,7 @@ def api_studies(request, profile_id, schema_name):
                 projection={"components.study": 1, "checklist_id": 1},
             )
         else:
-            studies = Singlecell().get_all_records_columns(
+            studies = Singlecell(schema_name=schema_name).get_all_records_columns(
                 filter_by={
                     "profile_id": profile_id,
                     "deleted": get_not_deleted_flag(),

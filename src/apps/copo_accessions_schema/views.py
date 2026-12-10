@@ -13,7 +13,9 @@ def copo_accessions_schema(request, profile_id, ui_component):
     request.session['profile_id'] = profile_id
     profile = Profile().get_record(profile_id)
 
-    studies = Singlecell(profile_id=profile_id).get_all_records_columns(
+    # The profile's studies of every schema
+    studies = Singlecell.find_records(
+        profile_id=profile_id,
         filter_by={"profile_id": profile_id, "deleted": get_not_deleted_flag()},
         projection={
             "study_id": 1,
