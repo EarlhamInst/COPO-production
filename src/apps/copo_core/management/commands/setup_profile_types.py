@@ -697,7 +697,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-clipboard-list",
             material_icon="lab_profile",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_single_cell_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="EI_EDP",
             upload_folder="lims",
