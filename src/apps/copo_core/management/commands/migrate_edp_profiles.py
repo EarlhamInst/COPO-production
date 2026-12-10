@@ -17,6 +17,8 @@
 #
 #   4. Saved LIMS manifests: values saved under a renamed LIMS manifest field
 #      are moved to its new name, e.g. 'customer_email' became 'user_email'.
+#      Saved LIMS manifests are read from LIMSCollection so, run the
+#      migrate_schema_collections command first to move them there.
 #
 #   5. Sapio project (skipped with --skip-lims): the project is linked to its
 #      department, its samples' container types are put in title case,
@@ -299,7 +301,7 @@ class Command(BaseCommand):
     def rename_lims_study_fields(self, profile, commit):
         # The study rows of the profile's saved LIMS manifests. Returns
         # how many saved manifests have (or would have) changed.
-        collection = Singlecell().get_collection_handle()
+        collection = Singlecell(schema_name=EDP_SCHEMA_NAME).get_collection_handle()
         changed_count = 0
         for record in collection.find(
             {'profile_id': str(profile['_id']), 'schema_name': EDP_SCHEMA_NAME},

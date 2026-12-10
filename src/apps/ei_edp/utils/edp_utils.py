@@ -605,7 +605,7 @@ def post_delete_edp_profile(profile):
 def submit_lims_manifest_to_sapio(profile_id, study_id):
     '''Push submission data from COPO into the linked Sapio project.
 
-    Reads the manifest data stored in the `SingleCellCollection` and maps each
+    Reads the manifest data stored in the `LIMSCollection` and maps each
     field to its corresponding Sapio field using the `sapio_name` column in the
     schema (format: "<SapioDataType>:<FieldName>", e.g. "Sample:C_LibraryType").
 
@@ -625,9 +625,9 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         }
 
     # Retrieve documents for the given profile
-    # and study from the `SingleCellCollection`
+    # and study from the `LIMSCollection`
     records = (
-        Singlecell()
+        Singlecell(schema_name=EDP_SCHEMA_NAME)
         .get_collection_handle()
         .find_one({'profile_id': profile_id, STUDY_ID: study_id})
     )
@@ -674,7 +674,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         record_id = result.get('record_id', '')
         status_column_value['accession'] = str(record_id) if record_id else ''
 
-    Singlecell().update_component_status(
+    Singlecell(schema_name=EDP_SCHEMA_NAME).update_component_status(
         id=records['_id'],
         component='study',
         identifier=STUDY_ID,

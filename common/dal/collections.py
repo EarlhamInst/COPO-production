@@ -30,6 +30,7 @@ COMPONENT_COLLECTIONS = {
     'enaFileTransfer': 'EnaFileTransferCollection',
     'group': 'GroupCollection',
     'images': 'ImageCollection',
+    'lims': 'LIMSCollection',
     'metadata_template': 'MetadataTemplateCollection',
     'person': 'PersonCollection',
     'profile': 'Profiles',
