@@ -39,8 +39,8 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   3 | assembly             | Assembly             | puzzle piece | violet        | fa fa-puzzle-piece | assembly_table      | copo_assembly_submission:copo_assembly             | 
   4 | files                | Files                | file         | blue          | fa fa-file         | files_table         | copo_file:copo_files                               | 
   5 | general_sample       | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_general_samples                   | #component_subtitle
-  6 | images_rembi         | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
-  7 | images_stx_fish      | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
+  6 | rembi                | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
+  7 | stx_fish             | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
   8 | profile              | Work Profiles        |              |               |                    | copo_profiles_table |                                                    | #component_subtitle
   9 | read                 | Reads                | dna          | orange        | fa fa-dna          | read_table          | copo_read_submission:copo_reads                    | #component_subtitle
  10 | sample               | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_samples                           | 
@@ -744,7 +744,7 @@ class Command(BaseCommand):
             button_label="Barcoding",
         )
 
-        images_rembi = Component().create_component(
+        rembi = Component().create_component(
             name="rembi",
             title="Images",
             widget_icon="image",
@@ -760,7 +760,7 @@ class Command(BaseCommand):
             button_label="Images",
         )
 
-        images_stx_fish = Component().create_component(
+        stx_fish = Component().create_component(
             name="stx_fish",
             title="Spatial Transcriptomics",
             widget_icon="image",
@@ -914,10 +914,10 @@ class Command(BaseCommand):
             ]
         )
 
-        images_rembi.recordaction_buttons.set(
+        rembi.recordaction_buttons.set(
             [delete_singlecell_multi, download_singlecell_manifest_single]
         )
-        images_rembi.title_buttons.set(
+        rembi.title_buttons.set(
             [
                 new_singlecell_spreadsheet_template,
                 download_blank_manifest_template,
@@ -925,10 +925,10 @@ class Command(BaseCommand):
             ]
         )
 
-        images_stx_fish.recordaction_buttons.set(
+        stx_fish.recordaction_buttons.set(
             [delete_singlecell_multi, download_singlecell_manifest_single]
         )
-        images_stx_fish.title_buttons.set(
+        stx_fish.title_buttons.set(
             [
                 new_singlecell_spreadsheet_template,
                 download_blank_manifest_template,
@@ -1086,8 +1086,8 @@ class Command(BaseCommand):
                 general_sample,
                 reads_schema,
                 singlecell,
-                images_rembi,
-                images_stx_fish,
+                rembi,
+                stx_fish,
                 accessions_schema,
             ]
         )
