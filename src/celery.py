@@ -115,9 +115,17 @@ app.conf.beat_schedule = {
     'update_singlecell_schema': {
         'task': 'src.apps.copo_single_cell_submission.tasks.update_singlecell_schema',
         'schedule': timedelta(days=1)
-    },     
+    },   
+     'update_miappe_schema': {
+        'task': 'src.apps.copo_miappe_submission.tasks.update_miappe_schema',
+        'schedule': timedelta(days=1)
+    }, 
     'process_zenodo_submission': {
-        'task': 'src.apps.copo_single_cell_submission.tasks.process_zenodo_submission',
+            'task': 'src.apps.copo_single_cell_submission.tasks.process_zenodo_submission',
+            'schedule': timedelta(seconds=10)
+    },
+    'process_zenodo_phenotyping_submission': {
+        'task': 'src.apps.copo_miappe_submission.tasks.process_zenodo_phenotyping_submission',
         'schedule': timedelta(seconds=10)
     },
     'process_ena_submission_singlecell': {
@@ -177,7 +185,9 @@ def trigger_startup_lookups(sender, **kwargs):
         update_ena_checklist,
     )
     from src.apps.copo_single_cell_submission.tasks import update_singlecell_schema
+    from src.apps.copo_miappe_submission.tasks import update_miappe_schema
     update_ena_read_platform.delay()
     update_ena_read_checklist.delay()
     update_ena_checklist.delay()
     update_singlecell_schema.delay()
+    update_miappe_schema.delay()

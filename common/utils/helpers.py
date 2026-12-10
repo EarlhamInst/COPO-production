@@ -216,6 +216,22 @@ def notify_singlecell_status(
     send_to_group(channel_layer, group_name, event)
     return True
 
+def notify_miappe_status(
+    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
+):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    group_name = 'miappe_status_%s' % data["profile_id"]
+    send_to_group(channel_layer, group_name, event)
+    return True
+
 
 def notify_submission_status(action="message", msg=str(), data={}, html_id=""):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py

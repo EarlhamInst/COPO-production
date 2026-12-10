@@ -357,6 +357,11 @@ def copo_forms(request):
                      submit_singlecell_zenodo=broker_da.do_submit_singlecell_zenodo,
                      publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
                      publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
+
+                     delete_phenotyping=broker_da.do_delete_phenotyping,
+                     submit_phenotyping_zenodo=broker_da.do_submit_phenotyping_zenodo,
+                     publish_phenotyping_zenodo=broker_da.do_publish_phenotyping_zenodo,
+                     
                      make_snapshot=broker_da.do_make_snapshot,
                      )
 

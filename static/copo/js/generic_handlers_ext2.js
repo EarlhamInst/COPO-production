@@ -247,7 +247,8 @@ function place_task_buttons(componentMeta) {
     componentMeta.submission_repository.forEach(function (item) {
       button_types = ['submit', 'publish'];
       button_types.forEach(function (button_type) {
-        action_button_name = button_type + '_singlecell_single_' + item;
+        var parent_component = componentMeta.component.split('#')[0];   // "singlecell" or "phenotyping"
+        action_button_name = button_type + '_' + parent_component + '_single_' + item;
         // Do not show buttons that are already within the component's `recordActions` buttons
         if (componentMeta.recordActions.includes(action_button_name)) return;
 
@@ -481,6 +482,8 @@ function getAlertElement(htmlId) {
 
   return { $el: $(), inModal: false };
 }
+
+
 
 // Activity log palettes — keyed by alert type. 'fg' is the default/no-type colour.
 const ACTIVITY_LOG_THEMES = {

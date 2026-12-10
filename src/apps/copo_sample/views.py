@@ -102,9 +102,13 @@ def parse_sample_spreadsheet(request):
 @login_required
 @web_page_access_checker
 def save_sample_records(request):
+    
     # create mongo sample objects from info parsed from manifest and saved to session variable
     sample_data = request.session.get("sample_data")
     profile_id = request.session["profile_id"]
+
+    #return HttpResponse(f"SampleData: {sample_data} :: ProfileID: {profile_id} ", status=400)
+
     #profile_name = Profile().get_name(profile_id)
     uid = str(request.user.id)
     checklist = EnaChecklist().get_collection_handle().find_one({"primary_id": request.session["checklist_id"]})

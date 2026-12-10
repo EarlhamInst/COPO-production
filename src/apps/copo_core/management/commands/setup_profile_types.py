@@ -44,6 +44,7 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
  11 | seqannotation        | Sequence Annotations | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
  12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_singlecell        | #component_subtitle
  13 | taggedseq            | Barcoding Manifests  | barcode      | red           | fa fa-barcode      | tagged_seq_table    | copo_barcoding_submission:copo_taggedseq           | #component_subtitle
+ 14 | phenotyping          | MIAPPE Phenotyping   | plant        | green         | fa fa-leaf         | miappe_table        | copo_miappe_submission:copo_miappe                 | #component_subtitle
 """
 
 """
@@ -64,14 +65,16 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
  11 | edit_record_single                      | Edit record                                | Edit                     | single | Please select a record to edit                                                        | fa fa-pencil-square-o | edit                     | green
  12 | publish_singlecell_single_ena           | Publish record to ENA                      | Publish to ENA           | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_ena   | teal
  13 | publish_singlecell_single_zenodo        | Publish record to ZENODO                   | Publish to ZENODO        | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_singlecell_zenodo| blue
- 14 | releasestudy                            | Release Study                              | Release Study            | single |                                                                                       | fa fa-globe           | release_study            | blue
- 15 | submit_annotation_multi                 | Submit Annotation                          | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_annotation        | teal
- 16 | submit_assembly_multi                   | Submit Assembly                            | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_assembly          | teal
- 17 | submit_read_multi                       | Submit Read                                | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_read              | teal
- 18 | submit_singlecell_single_ena            | Submit record to ENA                       | Submit to ENA            | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_ena    | teal
- 19 | submit_singlecell_single_zenodo         | Submit record to ZENODO                    | Submit to ZENODO         | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_zenodo | blue
- 20 | submit_tagged_seq_multi                 | Submit Tagged Sequence                     | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_tagged_seq        | teal
- 21 | view_images_multiple                    | View Images                                | View images              | multi  | Please select one or more sample records from the table shown to view images for      | fa fa-eye             | view-images              | teal  
+ 14 | publish_phenotyping_single_zenodo       | Publish record to ZENODO                   | Publish to ZENODO        | single | Please select one record to publish                                                   | fa fa-info-circle     | publish_phenotyping_zenodo| blue
+ 15 | releasestudy                            | Release Study                              | Release Study            | single |                                                                                       | fa fa-globe           | release_study            | blue
+ 16 | submit_annotation_multi                 | Submit Annotation                          | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_annotation        | teal
+ 17 | submit_assembly_multi                   | Submit Assembly                            | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_assembly          | teal
+ 18 | submit_read_multi                       | Submit Read                                | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_read              | teal
+ 19 | submit_singlecell_single_ena            | Submit record to ENA                       | Submit to ENA            | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_ena    | teal
+ 20 | submit_singlecell_single_zenodo         | Submit record to ZENODO                    | Submit to ZENODO         | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_singlecell_zenodo | blue
+ 21 | submit_phenotyping_single_zenodo        | Submit record to ZENODO                    | Submit to ZENODO         | single | Please select one record to submit                                                    | fa fa-info-circle     | submit_phenotyping_zenodo | blue
+ 22 | submit_tagged_seq_multi                 | Submit Tagged Sequence                     | Submit                   | multi  | Please select one or more record to submit                                            | fa fa-info            | submit_tagged_seq        | teal
+ 23 | view_images_multiple                    | View Images                                | View images              | multi  | Please select one or more sample records from the table shown to view images for      | fa fa-eye             | view-images              | teal  
 """
 
 """
@@ -227,6 +230,20 @@ class Command(BaseCommand):
             )
         )
 
+        publish_phenotyping_single_zenodo = (
+            RecordActionButton().create_record_action_button(
+                name="publish_phenotyping_single_zenodo",
+                title="Publish record to ZENODO",
+                label="Publish to ZENODO",
+                type="single",
+                error_message="Please select one record to publish",
+                icon_class="fa fa-globe",
+                action="publish_phenotyping_zenodo",
+                icon_colour="blue",
+                tour_id="publish_record_button_zenodo",
+            )
+        )
+
         make_snapshot = RecordActionButton().create_record_action_button(
             name="make_snapshot",
             title="Make snapshot",
@@ -310,6 +327,18 @@ class Command(BaseCommand):
             icon_colour="blue",
             tour_id="download_manifest_record_button",
         )
+
+        '''download_phenotyping_manifest_single = RecordActionButton().create_record_action_button(
+            name="download_phenotyping_manifest_single",
+            title="Download manifest",
+            label="Download manifest",
+            type="single",
+            error_message="Please select one of studies in the manifest to download",
+            icon_class="fa fa-download",
+            action="download-phenotyping-manifest",
+            icon_colour="blue",
+            tour_id="download_manifest_record_button",
+        )'''
 
         delete_sample_multi = RecordActionButton().create_record_action_button(
             name="delete_sample_multi",
@@ -445,6 +474,22 @@ class Command(BaseCommand):
             )
         )
 
+
+
+        submit_phenotyping_single_zenodo = (
+            RecordActionButton().create_record_action_button(
+                name="submit_phenotyping_single_zenodo",
+                title="Submit record to ZENODO",
+                label="Submit to ZENODO",
+                type="single",
+                error_message="Please select one record to submit",
+                icon_class="fa fa-paper-plane",
+                action="submit_phenotyping_zenodo",
+                icon_colour="blue",
+                tour_id="submit_record_button_zenodo",
+            )
+        )
+
         self.stdout.write("Record Action Button Added")
         records = RecordActionButton.objects.all()
 
@@ -515,6 +560,13 @@ class Command(BaseCommand):
             template="<button style=\"display: inline\" title=\"Add study from spreadsheet\"             class=\"big circular ui icon button new-singlecell-spreadsheet-template copo-tooltip\" data-tour-id=\"new_spreadsheet_title_button\">         <i class=\"icon table sign\"></i>     </button>",
             additional_attr="",
         )
+
+        new_phenotyping_spreadsheet_template = TitleButton().create_title_button(
+            name="new_phenotyping_spreadsheet_template",
+            template="<button style=\"display: inline\" title=\"Add study from spreadsheet\"             class=\"big circular ui icon button new-phenotyping-spreadsheet-template copo-tooltip\" data-tour-id=\"new_spreadsheet_title_button\">         <i class=\"icon table sign\"></i>     </button>",
+            additional_attr="",
+        )
+
         new_samples_spreadsheet_template = TitleButton().create_title_button(
             name="new_samples_spreadsheet_template",
             template="<button   title=\"Add or update samples from spreadsheet\"             class=\"big circular ui icon button new-samples-spreadsheet-template copo-tooltip\" data-tour-id=\"new_samples_button\">         <i class=\"icon table sign\"></i>     </button>",
@@ -623,6 +675,22 @@ class Command(BaseCommand):
             subtitle="#component_subtitle",
             schema_name="COPO_SINGLE_CELL",
             button_label="Single-cell",
+        )
+
+
+        phenotyping = Component().create_component(
+            name="phenotyping",
+            title="Phenotyping",
+            widget_icon="leaf",
+            widget_colour="green",
+            widget_icon_class="fa fa-leaf",
+            material_icon="eco",
+            table_id="phenotyping_table",
+            reverse_url="copo_miappe_submission:copo_miappe",
+            #reverse_url="copo_single_cell_submission:copo_singlecell",
+            subtitle="#component_subtitle",
+            schema_name="COPO_MIAPPE",
+            button_label="Phenotyping",
         )
 
         assembly = Component().create_component(
@@ -813,6 +881,22 @@ class Command(BaseCommand):
             ]
         )
 
+
+        phenotyping.recordaction_buttons.set(
+            [
+                delete_singlecell_multi,
+                #download_phenotyping_manifest_single
+                
+            ]
+        )
+        phenotyping.title_buttons.set(
+            [
+                new_phenotyping_spreadsheet_template,
+                download_blank_manifest_template,
+                quick_tour_template,
+            ]
+        )
+
         reads_schema.recordaction_buttons.set(
             [
                 delete_singlecell_multi,
@@ -978,6 +1062,7 @@ class Command(BaseCommand):
                 general_sample,
                 reads_schema,
                 singlecell,
+                phenotyping,
                 images_rembi,
                 images_stx_fish,
                 accessions_schema,

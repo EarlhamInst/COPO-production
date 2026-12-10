@@ -96,6 +96,8 @@ EnaReadPlatformCollection = "EnaReadPlatformCollection"
 ReadObjectCollection = "SampleCollection"
 SinglecellSchemasCollection = "SingleCellSchemasCollection"
 SinglecellCollection = "SingleCellCollection"
+MiappeCollection = "MiappeCollection"
+MiappeSchemasCollection = "MiappeSchemasCollection"
 
 handle_dict = dict(audit=get_collection_ref(AuditCollection),
                    publication=get_collection_ref(PubCollection),
@@ -131,6 +133,9 @@ handle_dict = dict(audit=get_collection_ref(AuditCollection),
                    read=get_collection_ref(ReadObjectCollection),
                    singlecellSchemas = get_collection_ref(SinglecellSchemasCollection),
                    singlecell = get_collection_ref(SinglecellCollection),
+                   miappeSchemas = get_collection_ref(MiappeSchemasCollection),
+                   miappe = get_collection_ref(MiappeCollection),
+
                    datafileChecksum = get_collection_ref(DataFileChecksumCollection)
                 )
 

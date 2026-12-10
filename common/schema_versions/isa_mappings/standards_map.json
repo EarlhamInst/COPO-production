@@ -68,8 +68,8 @@
     "COLLECTED_BY": {
         "dwc": {
             "field": "recordedBy",
-            "uri": "http://rs.tdwg.org/dwc/terms/recordedBy",
-            "description": "A name for a dcterms:Agent responsible for recording a dwc:Occurrence."
+            "uri": "http://rs.tdwg.org/dwc/iri/recordedBy",
+            "description": "An IRI identifying a dcterms:Agent responsible for recording a dwc:Event."
         },
         "ena": {
             "field": "collected_by"
@@ -105,7 +105,7 @@
         "dwc": {
             "field": "recordedByID",
             "uri": "http://rs.tdwg.org/dwc/terms/recordedByID",
-            "description": "An identifier for a dcterms:Agent responsible for recording a dwc:Occurrence."
+            "description": "An identifier for a dcterms:Agent responsible for recording a dwc:Event."
         },
         "ena": {
             "field": "collector ORCID ID",
@@ -260,8 +260,8 @@
     "DESCRIPTION_OF_COLLECTION_METHOD": {
         "dwc": {
             "field": "samplingProtocol",
-            "uri": "http://rs.tdwg.org/dwc/terms/samplingProtocol",
-            "description": "The names of, references to, or descriptions of the methods or protocols used during a dwc:Event."
+            "uri": "http://rs.tdwg.org/dwc/iri/samplingProtocol",
+            "description": "The methods or protocols used during an eco:Survey, denoted by an IRI."
         },
         "ena": {
             "field": "sample collection device or method"
@@ -279,7 +279,7 @@
         "dwc": {
             "field": "samplingEffort",
             "uri": "http://rs.tdwg.org/dwc/terms/samplingEffort",
-            "description": "The amount of effort expended during a dwc:Event."
+            "description": "The amount of effort expended during an eco:Survey."
         },
         "tol": {
             "field": "DIFFICULT_OR_HIGH_PRIORITY_SAMPLE"
@@ -429,8 +429,8 @@
     "IDENTIFIED_BY": {
         "dwc": {
             "field": "identifiedBy",
-            "uri": "http://rs.tdwg.org/dwc/terms/identifiedBy",
-            "description": "A name for a dcterms:Agent responsible for making a dwc:Identification."
+            "uri": "http://rs.tdwg.org/dwc/iri/identifiedBy",
+            "description": "An IRI identifying a dcterms:Agent responsible for making a dwc:Identification."
         },
         "ena": {
             "field": "identified_by"
@@ -492,7 +492,7 @@
     "LIFESTAGE": {
         "dwc": {
             "field": "lifeStage",
-            "uri": "http://rs.tdwg.org/dwc/terms/lifeStage",
+            "uri": "http://rs.tdwg.org/dwc/iri/lifeStage",
             "description": "An age class or life stage of a dwc:Organism."
         },
         "ena": {
@@ -745,7 +745,7 @@
         "dwc": {
             "field": "relationshipRemarks",
             "uri": "http://rs.tdwg.org/dwc/terms/relationshipRemarks",
-            "description": "Comments or notes about the relationship between the two resources."
+            "description": "Comments or notes about a dwc:ResourceRelationship."
         },
         "ena": {
             "field": "relationship"
@@ -859,7 +859,7 @@
     "SERIES": {
         "dwc": {
             "field": "fieldNumber",
-            "uri": "http://rs.tdwg.org/dwc/terms/fieldNumber",
+            "uri": "http://rs.tdwg.org/dwc/iri/fieldNumber",
             "description": "An identifier given to a dwc:Event in the field."
         },
         "tol": {
@@ -869,7 +869,7 @@
     "SEX": {
         "dwc": {
             "field": "sex",
-            "uri": "http://rs.tdwg.org/dwc/terms/sex",
+            "uri": "http://rs.tdwg.org/dwc/iri/sex",
             "description": "A sex of a dwc:Organism."
         },
         "ena": {
@@ -1058,6 +1058,11 @@
         }
     },
     "VOUCHER_INSTITUTION": {
+        "dwc": {
+            "field": "voucherInstitutions",
+            "uri": "http://rs.tdwg.org/eco/terms/voucherInstitutions",
+            "description": "A list (concatenated and separated) of the names or acronyms of the institutions where vouchers collected during an eco:Survey were deposited."
+        },
         "ena": {
             "field": "voucher institution url"
         },

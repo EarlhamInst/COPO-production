@@ -102,6 +102,7 @@ PROJECT_APPS = [
     'src.apps.copo_news',
     'src.apps.api',
     'src.apps.copo_single_cell_submission',
+     'src.apps.copo_miappe_submission',
     'allauth',
     'allauth.account',
     'allauth.socialaccount',

@@ -560,6 +560,7 @@ function upload_spreadsheet(file) {
 }
 
 function save_sample_data() {
+  console.log("where is the data gone "+data);
   $.ajax({
     url: '/copo/copo_sample/save_sample_records',
   })
@@ -567,7 +568,7 @@ function save_sample_data() {
       dialog.getButton('upload_sample_manifest_button').enable();
       dialog.setClosable(true);
       dialog.getButton('upload_sample_manifest_button').stopSpin();
-      console.log(data);
+      console.log("where is the data gone "+data);
       responseText = data.responseText;
       if (responseText != '') {
         BootstrapDialog.show({

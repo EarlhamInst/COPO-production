@@ -35,6 +35,13 @@ urlpatterns = [
         ),
     ),
     path(
+        'copo/copo_miappe/',
+        include(
+            'src.apps.copo_miappe_submission.urls',
+            namespace='copo_miappe_submission',
+        ),
+    ),
+    path(
         'copo/copo_assembly/',
         include(
             'src.apps.copo_assembly_submission.urls',

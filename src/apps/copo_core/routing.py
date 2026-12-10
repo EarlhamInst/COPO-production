@@ -12,6 +12,7 @@ websocket_urlpatterns = [
     path('ws/read_status/<str:uid>', consumers.readConsumer.as_asgi()),
     path('ws/tagged_seq_status/<str:uid>', consumers.taggedSeqConsumer.as_asgi()),
     path('ws/singlecell_status/<str:uid>', consumers.singlecellConsumer.as_asgi()),
+    path('ws/miappe_status/<str:uid>', consumers.miappeConsumer.as_asgi()),
     path('ws/submission_status/<str:uid>', consumers.submissionConsumer.as_asgi()),
     
 ]

@@ -117,7 +117,7 @@ fi
 if [ "$INCLUDE_EXTERNAL" -eq 0 ]; then
   PYTEST_ARGS+=("-m" "not external")
 fi
-
+PYTEST_ARGS+=("--headed")
 # pytest-playwright's default --output ("test-results", relative to cwd) would
 # land at the repo root. Keep it under test/playwright/ instead, alongside the
 # suite itself. Not set globally in pytest.ini: test/unit runs in an

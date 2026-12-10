@@ -1484,7 +1484,7 @@
             "dtolenv"
         ],
         "standards": {
-            "dwc": "",
+            "dwc": "voucherInstitutions",
             "ena": "voucher institution url",
             "mixs": "",
             "tol": "VOUCHER_INSTITUTION"

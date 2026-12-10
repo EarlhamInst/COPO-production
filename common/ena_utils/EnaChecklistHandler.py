@@ -298,17 +298,19 @@ class ChecklistHandler:
 
         checklist_set = []
 
-        for url in urls:
-            xmlstr = self._loadCheckList(url)
-            checklist_set.extend(self._parseCheckList(xmlstr))
+        #for url in urls:
+            #xmlstr = self._loadCheckList(url)
+            #checklist_set.extend(self._parseCheckList(xmlstr))
 
-        """
-        xmlstr = self._loadChecklist_local("sample_checklist_dwc.xml")    
-        checklist_set.extend(self._parseCheckList(xmlstr))
+        
+        """ xmlstr = self._loadChecklist_local("sample_checklist_dwc.xml")    
+        checklist_set.extend(self._parseCheckList(xmlstr))exit()
 
         xmlstr = self._loadChecklist_local("sample_checklist_faang.xml")
+        checklist_set.extend(self._parseCheckList(xmlstr)) """
+
+        xmlstr = self._loadChecklist_local("sample_checklist_miappe.xml")
         checklist_set.extend(self._parseCheckList(xmlstr))
-        """
 
         """
         reads = EnaChecklist().execute_query({"primary_id": "read", "deleted": get_not_deleted_flag()})
