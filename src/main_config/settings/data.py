@@ -230,7 +230,7 @@ COPO_SCHEMA_URL = {
 
 # URL prefix for the pages and endpoints shared by each 
 # spreadsheet schema in `COPO_SCHEMA_URL`
-# e.g. '/copo/schemas/view/<profile_id>/<schema_name>/<component>'
+# e.g. '/copo/schemas/<component>/<profile_id>/'
 SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
 
 # Older URL prefix is still routed so that existing links 

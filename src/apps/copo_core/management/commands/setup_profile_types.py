@@ -39,13 +39,13 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   3 | assembly             | Assembly             | puzzle piece | violet        | fa fa-puzzle-piece | assembly_table      | copo_assembly_submission:copo_assembly             | 
   4 | files                | Files                | file         | blue          | fa fa-file         | files_table         | copo_file:copo_files                               | 
   5 | general_sample       | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_general_samples                   | #component_subtitle
-  6 | images_rembi         | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_single_cell_submission:copo_singlecell        | #component_subtitle
-  7 | images_stx_fish      | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_single_cell_submission:copo_singlecell        | #component_subtitle
+  6 | images_rembi         | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
+  7 | images_stx_fish      | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_single_cell_submission:copo_schema_component  | #component_subtitle
   8 | profile              | Work Profiles        |              |               |                    | copo_profiles_table |                                                    | #component_subtitle
   9 | read                 | Reads                | dna          | orange        | fa fa-dna          | read_table          | copo_read_submission:copo_reads                    | #component_subtitle
  10 | sample               | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_samples                           | 
  11 | seqannotation        | Annotations          | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
- 12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_singlecell        | #component_subtitle
+ 12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_schema_component  | #component_subtitle
  13 | taggedseq            | Barcoding Manifests  | barcode      | red           | fa fa-barcode      | tagged_seq_table    | copo_barcoding_submission:copo_taggedseq           | #component_subtitle
 """
 
@@ -627,7 +627,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-microscope",
             material_icon="genetics",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_single_cell_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_READ",
             upload_folder="read",
@@ -643,7 +643,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-microscope",
             material_icon="microbiology",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_single_cell_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_SINGLE_CELL",
             upload_folder="singlecell",
@@ -697,7 +697,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-images",
             material_icon="photo_library",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_single_cell_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_REMBI",
             upload_folder="images",
@@ -713,7 +713,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-flask",
             material_icon="biotech",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_single_cell_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_STX_FISH",
             upload_folder="images",

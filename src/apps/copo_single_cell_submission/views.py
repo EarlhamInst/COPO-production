@@ -3,7 +3,7 @@ from io import BytesIO
 import pandas as pd
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from pymongo import ReturnDocument
@@ -727,7 +727,27 @@ def save_singlecell_records(request, profile_id, schema_name):
 
 @login_required
 @web_page_access_checker
+def copo_schema_component(request, ui_component, profile_id):
+    # The page of a component made from a schema e.g. 'images_rembi', found
+    # by the component's name so that no component needs its own app
+    schema_name = (
+        Component.objects.filter(name=ui_component.lower())
+        .values_list('schema_name', flat=True)
+        .first()
+    )
+    if not schema_name:
+        raise Http404(f'No schema-based component is called {ui_component!r}')
+    return render_schema_page(request, schema_name, profile_id, ui_component)
+
+
+@login_required
+@web_page_access_checker
 def copo_singlecell(request, schema_name, profile_id, ui_component):
+    # Older URL that gives the schema name. It is kept so that existing links work
+    return render_schema_page(request, schema_name, profile_id, ui_component)
+
+
+def render_schema_page(request, schema_name, profile_id, ui_component):
     request.session["profile_id"] = profile_id
 
     profile = Profile().get_record(profile_id)

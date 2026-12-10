@@ -10,6 +10,11 @@ from django.core.management import BaseCommand
 from django.http import HttpResponse
 from tabulate import tabulate
 
+from common.dal.collections import COMPONENT_COLLECTIONS
+from common.schemas.schema_handlers.registry import (
+    get_all_records_components,
+    get_records_component,
+)
 from common.schemas.utils.data_utils import join_with_and
 from src.apps.api.utils import validate_date_from_api
 
@@ -73,7 +78,12 @@ class MongoDB:
         self.sample_collection = database['SampleCollection']
         self.source_collection = database['SourceCollection']
         self.ena_file_collection = database['EnaFileTransferCollection']
-        self.single_cell_collection = database['SingleCellCollection']
+        # Each schema's records are stored in its records component's
+        # collection e.g. single-cell's in `SingleCellCollection`
+        self.records_collections = {
+            component: database[COMPONENT_COLLECTIONS[component]]
+            for component in get_all_records_components()
+        }
 
         # Date filters
         # NB: Replace the date strings with the desired date range
@@ -95,8 +105,12 @@ class MongoDB:
         ]
         self.tol_specimen_types = [x + '_specimen' for x in self.tol_sample_types]
 
-        self.single_cell_checklist_types = self.single_cell_collection.distinct(
-            'schema_name'
+        self.single_cell_checklist_types = sorted(
+            {
+                schema_name
+                for collection in self.records_collections.values()
+                for schema_name in collection.distinct('schema_name')
+            }
         )
         self.single_cell_status = ['PUBLIC', 'PRIVATE', 'pending']
         self.submission_repositories = ['ena', 'zenodo']
@@ -888,6 +902,9 @@ class SampleStatistics(MongoDB):
 
 class SingleCellStatistics(MongoDB):
 
+    def get_records_collection(self, schema_name):
+        return self.records_collections[get_records_component(schema_name)]
+
     def get_single_cell_statistics(self, schema_type=None, apply_date_filter=False):
         single_cell_date_filter_query = {}
         suffix = ''
@@ -916,14 +933,14 @@ class SingleCellStatistics(MongoDB):
 
             # ______________________________________
 
-            record_count = self.single_cell_collection.count_documents(
+            record_count = self.get_records_collection(checklist_type).count_documents(
                 {'schema_name': checklist_type, **single_cell_date_filter_query}
             )
             print(f'      Number of submissions: {record_count}\n')
 
             # ______________________________________
 
-            affiliations = self.single_cell_collection.distinct(
+            affiliations = self.get_records_collection(checklist_type).distinct(
                 'components.person.affiliation',
                 {'schema_name': checklist_type, **single_cell_date_filter_query},
             )
@@ -934,7 +951,7 @@ class SingleCellStatistics(MongoDB):
 
             # ______________________________________
 
-            checklist_options = self.single_cell_collection.distinct(
+            checklist_options = self.get_records_collection(checklist_type).distinct(
                 'checklist_id',
                 {'schema_name': checklist_type, **single_cell_date_filter_query},
             )
@@ -946,7 +963,7 @@ class SingleCellStatistics(MongoDB):
             # ______________________________________
 
             if checklist_type == 'COPO_SINGLE_CELL':
-                technologies = self.single_cell_collection.distinct(
+                technologies = self.get_records_collection(checklist_type).distinct(
                     'components.study.technology',
                     {'schema_name': checklist_type, **single_cell_date_filter_query},
                 )
@@ -958,7 +975,7 @@ class SingleCellStatistics(MongoDB):
 
             for repository in self.submission_repositories:
                 for status in self.single_cell_status:
-                    result = self.single_cell_collection.distinct(
+                    result = self.get_records_collection(checklist_type).distinct(
                         f'components.study.accession_{repository}',
                         {
                             'schema_name': checklist_type,
