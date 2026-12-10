@@ -31,7 +31,7 @@ from src.apps.copo_core.views import web_page_access_checker
 from .utils.copo_single_cell import generate_singlecell_record
 from .utils.da import (
     ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
-    Singlecell,
+    SchemaRecords,
     Schemas,
 )
 from .utils.upload_paths import (
@@ -353,7 +353,7 @@ def save_singlecell_records(request, profile_id, schema_name):
 
     # A study can only belong to one schema so, it is looked up in every
     # schema's records collection
-    existing_record = Singlecell.find_record(condition_for_singlecell_record)
+    existing_record = SchemaRecords.find_record(condition_for_singlecell_record)
 
     if existing_record and existing_record["deleted"] != get_deleted_flag():
         if existing_record["schema_name"] != schema_name:
@@ -719,7 +719,7 @@ def save_singlecell_records(request, profile_id, schema_name):
             )  # remote_location=f"{profile_id}/{study_id}/"
 
     singlecell_record = (
-        Singlecell(schema_name=schema_name)
+        SchemaRecords(schema_name=schema_name)
         .get_collection_handle()
         .find_one_and_update(
             condition_for_singlecell_record,
@@ -767,7 +767,7 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
         schema_name=schema_name, checklist_id=""
     )
     profile_checklist_ids = (
-        Singlecell(schema_name=schema_name)
+        SchemaRecords(schema_name=schema_name)
         .get_collection_handle()
         .distinct(
             "checklist_id", {"profile_id": profile_id, "schema_name": schema_name}
@@ -862,7 +862,7 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 @login_required
 @web_page_access_checker
 def download_manifest(request, schema_name, profile_id, study_id, format="xlsx"):
-    singlecell = Singlecell(schema_name=schema_name).get_collection_handle().find_one(
+    singlecell = SchemaRecords(schema_name=schema_name).get_collection_handle().find_one(
         {"profile_id": profile_id, "study_id": study_id}
     )
     if not singlecell:
@@ -989,7 +989,7 @@ def display_term(request, schema_name, term):
                     if not uri or not isinstance(uri, str):
                         uri = request.build_absolute_uri(
                             reverse(
-                                "copo_single_cell_submission:display_term",
+                                "copo_schema_submission:display_term",
                                 args=[schema_name, field["term_name"]],
                             )
                         )

@@ -228,29 +228,43 @@ COPO_SAMPLE_CHECKLIST_URL = [
 ]
 
 
-def _copo_schema(schema_name, path):
+def _copo_schema(schema_name, path, **options):
     version = MANIFEST_VERSION[schema_name]
     return {
         'url': f'{COPO_SCHEMAS_REPOSITORY_URL}/{path}_v{version}.xlsx',
         'version': version,
+        **options,
     }
 
 
 # Schema spreadsheets loaded by `update_all_schemas()` are keyed by schema name.
 # To load a local file instead, set `url` to its path
 # e.g. {'url': f'singlecell_schema_main_v{MANIFEST_VERSION['COPO_SINGLE_CELL']}.xlsx', 'version': ...}
+# Optional keys:
+#   'api_manifest_type': the manifest `type` the API lists the schema's
+#                        checklists under (default: the lowercased schema name)
+#   'in_api': False keeps the schema out of the API manifest list
 COPO_SCHEMA_URL = {
     'COPO_SINGLE_CELL': _copo_schema(
-        'COPO_SINGLE_CELL', 'single_cell/singlecell_schema_main'
+        'COPO_SINGLE_CELL',
+        'single_cell/singlecell_schema_main',
+        api_manifest_type='single_cell',
     ),
     'COPO_IMAGE_REMBI': _copo_schema(
-        'COPO_IMAGE_REMBI', 'images/rembi_image_schema_main'
+        'COPO_IMAGE_REMBI',
+        'images/rembi_image_schema_main',
+        api_manifest_type='rembi_images',
     ),
     'COPO_IMAGE_STX_FISH': _copo_schema(
-        'COPO_IMAGE_STX_FISH', 'images/stx_fish_image_schema_main'
+        'COPO_IMAGE_STX_FISH',
+        'images/stx_fish_image_schema_main',
+        api_manifest_type='stx_fish_images',
     ),
-    'COPO_READ': _copo_schema('COPO_READ', 'reads/reads_schema_main'),
-    'EI_EDP': _copo_schema('EI_EDP', 'edp/edp_schema_main'),
+    'COPO_READ': _copo_schema(
+        'COPO_READ', 'reads/reads_schema_main', api_manifest_type='copo_read'
+    ),
+    # EDP manifests are not listed by the API
+    'EI_EDP': _copo_schema('EI_EDP', 'edp/edp_schema_main', in_api=False),
 }
 
 # Templates that a schema's blank manifests are built from, keyed by schema name

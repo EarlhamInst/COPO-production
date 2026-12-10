@@ -20,8 +20,8 @@ import pytest
 from lxml import etree
 
 from common.ena_utils import ena_helper
-from src.apps.copo_single_cell_submission.utils import ena_submission
-from src.apps.copo_single_cell_submission.utils.da import Schemas
+from src.apps.copo_schema_submission.utils import ena_submission
+from src.apps.copo_schema_submission.utils.da import Schemas
 
 # File fields of the `file` component, by repository
 ENA_FILES = ['read_1_file', 'read_2_file']
@@ -483,7 +483,7 @@ def submitted_xml(tmp_path):
         ), mock.patch.object(
             ena_helper, 'EnaFileTransfer'
         ) as ena_file_transfer, mock.patch.object(
-            ena_helper, 'Singlecell'
+            ena_helper, 'SchemaRecords'
         ), mock.patch.object(
             ena_helper.tempfile, 'gettempdir', return_value=str(tmp_path)
         ), mock.patch.object(
@@ -579,7 +579,7 @@ def test_run_xml_follows_the_file_columns_it_is_given(submitted_xml):
 
 @pytest.fixture
 def pending_check():
-    from src.apps.copo_single_cell_submission.utils import copo_single_cell
+    from src.apps.copo_schema_submission.utils import copo_single_cell
 
     def run(transfers, repository='ena', singlecell_record=SINGLECELL):
         submission = mock.MagicMock()
@@ -606,7 +606,7 @@ def pending_check():
         with mock.patch.object(
             copo_single_cell, 'Submission', return_value=submission
         ), mock.patch.object(
-            copo_single_cell, 'Singlecell', singlecell_class
+            copo_single_cell, 'SchemaRecords', singlecell_class
         ), mock.patch.object(
             copo_single_cell, 'Schemas', return_value=schemas
         ), mock.patch.object(

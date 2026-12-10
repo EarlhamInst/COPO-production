@@ -101,7 +101,7 @@ def _poll_singlecell_study_accession(
     #
     # Status lands on a *repository-suffixed* field inside the study
     # element of a *list*, not a bare top-level field like Sample uses:
-    # Singlecell.update_component_status() does
+    # SchemaRecords.update_component_status() does
     #   components.study.$.<key>_<repository>
     # via positional-array update matched on components.study[].study_id
     # (common/dal .../utils/da.py -- update_component_status()), so the
@@ -112,8 +112,8 @@ def _poll_singlecell_study_accession(
     # 'pending' with error_<repository> set, so a failure fails this poll
     # straight away rather than waiting for the timeout.
     code = (
-        "from src.apps.copo_single_cell_submission.utils.da import Singlecell\n"
-        f"records = Singlecell(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
+        "from src.apps.copo_schema_submission.utils.da import SchemaRecords\n"
+        f"records = SchemaRecords(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
         "study = {}\n"
         "for r in records:\n"
         "    for s in r.get('components', {}).get('study', []):\n"
@@ -152,7 +152,7 @@ def _zenodo_sandbox_shell(code):
     # ZENODOURL says (see ZENODO_SANDBOX_URL). ZENODOTOKEN is inherited, so
     # it must be a sandbox token -- the same one the app under test uses.
     return _run_django_shell(
-        "from src.apps.copo_single_cell_submission.utils.zenodo.deposition import Zenodo_deposition\n"
+        "from src.apps.copo_schema_submission.utils.zenodo.deposition import Zenodo_deposition\n"
         + code,
         env={"ZENODOURL": ZENODO_SANDBOX_URL},
     )
@@ -498,7 +498,7 @@ def test_singlecell_ena_submission_journey(page: Page, tmp_path, ena_dev_sandbox
 
     # The completion notification (not just the earlier "Submission has been
     # scheduled" queuing one) only exists because of a matching app fix in
-    # common/ena_utils/ena_helper.py -- Singlecell.update_component_status()'s
+    # common/ena_utils/ena_helper.py -- SchemaRecords.update_component_status()'s
     # own notify_frontend() call sends an empty message that never reaches
     # #submission-activity-log, it only silently repaints the status column.
     # Wait for the real logged completion line, mentioning both acceptance

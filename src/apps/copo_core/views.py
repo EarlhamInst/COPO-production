@@ -1,3 +1,4 @@
+import functools
 import json
 
 import bson.json_util as json_util
@@ -37,8 +38,9 @@ from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
+from src.apps.copo_core.record_actions import get_record_action
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 from .broker_da import BrokerDA, BrokerVisuals
 from .models import Banner, Component, TourProgress
@@ -53,7 +55,7 @@ da_dict = dict(
     files=s3,
     taggedseq=TaggedSequence,
     read=Sample,
-    singlecell=Singlecell,
+    singlecell=SchemaRecords,
 )
 """
 @login_required
@@ -377,14 +379,18 @@ def copo_forms(request):
         publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
         publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
         make_snapshot=broker_da.do_make_snapshot,
-        submit_lims_sapio=broker_da.do_submit_lims_sapio,
         check_blank_manifest=broker_da.do_check_blank_manifest,
         check_manifest_upload=broker_da.do_check_manifest_upload,
     )
 
-    if task in task_dict:
+    # COPO's own actions come first, then those that apps register
+    action = task_dict.get(task)
+    if action is None and get_record_action(task):
+        action = functools.partial(get_record_action(task), broker_da)
+
+    if action:
         try:
-            context = task_dict[task]()
+            context = action()
         except ServiceUnavailableError as error:
             context["action_feedback"] = {
                 "status": "error",

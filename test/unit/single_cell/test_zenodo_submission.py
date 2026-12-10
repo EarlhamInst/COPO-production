@@ -25,7 +25,7 @@ from unittest import mock
 
 import pytest
 
-from src.apps.copo_single_cell_submission.utils import zenodo_submission
+from src.apps.copo_schema_submission.utils import zenodo_submission
 
 PROFILE_ID = 'profile_1'
 STUDY_ID = 'study_1'
@@ -92,7 +92,7 @@ def collaborators():
     '''
     names = [
         'Submission',
-        'Singlecell',
+        'SchemaRecords',
         'Schemas',
         'SingleCellSchemasHandler',
         'EnaFileTransfer',
@@ -105,7 +105,7 @@ def collaborators():
         zenodo_submission, **{name: mock.DEFAULT for name in names}
     ) as mocks:
         # The study's schema isn't known so, it is found in any records collection
-        mocks['Singlecell'].find_record.return_value = SINGLECELL
+        mocks['SchemaRecords'].find_record.return_value = SINGLECELL
         mocks['Schemas'].return_value.get_all_files.return_value = [
             'matrix.h5ad'
         ]
@@ -176,7 +176,7 @@ class TestNewStudy:
         self, zenodo, collaborators
     ):
         status = collaborators[
-            'Singlecell'
+            'SchemaRecords'
         ].return_value.update_component_status.call_args.kwargs
         assert status['repository'] == 'zenodo'
         assert status['status_column_value']['status'] == 'accepted'
@@ -242,7 +242,7 @@ class TestPublishedStudy:
             accession={'study_id': STUDY_ID, 'deposition_id': DRAFT_ID},
         )
         status = collaborators[
-            'Singlecell'
+            'SchemaRecords'
         ].return_value.update_component_status.call_args.kwargs
         assert status['status_column_value']['accession'] == str(DRAFT_ID)
 
@@ -354,7 +354,7 @@ class TestZenodoError:
 
     def test_is_recorded_on_the_study_which_goes_back_to_pending(self, collaborators):
         status = collaborators[
-            'Singlecell'
+            'SchemaRecords'
         ].return_value.update_component_status.call_args.kwargs
         assert status['repository'] == 'zenodo'
         assert status['identifier_value'] == STUDY_ID
@@ -380,7 +380,7 @@ class TestZenodoError:
     def test_a_failure_to_record_the_error_still_takes_the_study_off_the_queue(
         self, collaborators
     ):
-        collaborators['Singlecell'].return_value.update_component_status.side_effect = (
+        collaborators['SchemaRecords'].return_value.update_component_status.side_effect = (
             RuntimeError('mongo down')
         )
         collaborators[
@@ -397,7 +397,7 @@ class TestZenodoError:
 def test_a_study_missing_from_the_database_is_dropped_from_the_submission(
     collaborators,
 ):
-    collaborators['Singlecell'].find_record.return_value = None
+    collaborators['SchemaRecords'].find_record.return_value = None
 
     zenodo = run(collaborators, submission())
 

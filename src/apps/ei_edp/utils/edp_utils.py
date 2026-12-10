@@ -15,7 +15,7 @@ from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.logger import Logger
 from src.apps.copo_core.models import User
-from src.apps.copo_single_cell_submission.utils.da import Singlecell, Schemas
+from src.apps.copo_schema_submission.utils.da import SchemaRecords, Schemas
 
 from .constants import (
     BATCH_DATE_MODIFIED,
@@ -627,7 +627,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
     # Retrieve documents for the given profile
     # and study from the `LIMSCollection`
     records = (
-        Singlecell(schema_name=EDP_SCHEMA_NAME)
+        SchemaRecords(schema_name=EDP_SCHEMA_NAME)
         .get_collection_handle()
         .find_one({'profile_id': profile_id, STUDY_ID: study_id})
     )
@@ -674,7 +674,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         record_id = result.get('record_id', '')
         status_column_value['accession'] = str(record_id) if record_id else ''
 
-    Singlecell(schema_name=EDP_SCHEMA_NAME).update_component_status(
+    SchemaRecords(schema_name=EDP_SCHEMA_NAME).update_component_status(
         id=records['_id'],
         component='study',
         identifier=STUDY_ID,

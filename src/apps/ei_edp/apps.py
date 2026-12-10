@@ -33,3 +33,11 @@ class EiEdpConfig(AppConfig):
             EDP_PROFILE_TYPE,
             'src.apps.ei_edp.utils.profile_type_hooks.EDPProfileTypeHooks',
         )
+
+        # The LIMS submission button on EDP schema pages
+        # (see `src/apps/copo_core/record_actions.py`)
+        from src.apps.copo_core.record_actions import register_record_action
+
+        from .utils.record_actions import submit_lims_sapio
+
+        register_record_action('submit_lims_sapio', submit_lims_sapio)

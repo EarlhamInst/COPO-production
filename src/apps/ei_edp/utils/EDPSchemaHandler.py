@@ -23,8 +23,8 @@ from openpyxl.worksheet.formula import ArrayFormula
 from common.dal.profile_da import Profile
 from common.ena_utils.generic_helper import notify_singlecell_status
 from common.utils.logger import Logger
-from src.apps.copo_single_cell_submission.utils.da import Schemas
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.da import Schemas
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
 )

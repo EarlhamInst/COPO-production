@@ -12,10 +12,10 @@ import pandas as pd
 
 from common.validators import helpers
 from common.validators.ena_validators.ena_checklist_validators import OntologyValidator
-from src.apps.copo_single_cell_submission.utils.validator import (
+from src.apps.copo_schema_submission.utils.validator import (
     SingleCellSchemaValidators,
 )
-from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
     IncorrectValueValidator,
 )
 

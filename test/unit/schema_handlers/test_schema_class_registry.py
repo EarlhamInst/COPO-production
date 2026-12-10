@@ -19,13 +19,13 @@ from common.schemas.schema_handlers.registry import (
     register_default_schema_classes,
     register_schema_classes,
 )
-from src.apps.copo_single_cell_submission.utils.da import Schemas
-from src.apps.copo_single_cell_submission.utils.schema_checks import check_schema_sheets
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.da import Schemas
+from src.apps.copo_schema_submission.utils.schema_checks import check_schema_sheets
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
 )
-from src.apps.copo_single_cell_submission.utils.validator import (
+from src.apps.copo_schema_submission.utils.validator import (
     SingleCellOverallValidators,
     SingleCellSchemaValidators,
 )
@@ -55,7 +55,7 @@ def isolated_registry():
     'schema_name', ['COPO_SINGLE_CELL', 'COPO_IMAGE_REMBI', 'ANY_OTHER_SCHEMA']
 )
 def test_schemas_use_the_single_cell_classes_by_default(schema_name):
-    # Registered by CopoSingleCellConfig.ready() when Django starts
+    # Registered by CopoSchemaSubmissionConfig.ready() when Django starts
     assert (
         get_schema_class(schema_name, SchemaClassType.HANDLER)
         is SingleCellSchemasHandler
@@ -133,7 +133,7 @@ def test_single_cell_handler_sets_its_schema_specific_pieces():
 
     assert handler.schema_da_class is Schemas
     assert handler.check_schema_sheets is check_schema_sheets
-    assert handler.term_url_name == 'copo_single_cell_submission:display_term'
+    assert handler.term_url_name == 'copo_schema_submission:display_term'
 
 
 def test_single_cell_spreadsheet_loads_the_single_cell_validators():
@@ -174,4 +174,4 @@ def test_shared_base_module_does_not_import_the_single_cell_app():
     for module in (base, registry_module):
         source = open(module.__file__).read()
         assert 'src.apps' not in source
-        assert 'copo_single_cell_submission' not in source
+        assert 'copo_schema_submission' not in source

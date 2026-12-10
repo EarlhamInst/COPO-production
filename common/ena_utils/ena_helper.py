@@ -42,7 +42,7 @@ from common.utils.helpers import (
 )
 from common.utils.logger import Logger
 from src.apps.copo_core.models import ProfileType
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 from . import generic_helper as ghlper
 
@@ -882,7 +882,7 @@ class EnaSubmissionHelper:
                 )
                 self.logging_error(message)
                 if singlecell_id and study:
-                    Singlecell().update_component_status(
+                    SchemaRecords().update_component_status(
                         id=singlecell_id,
                         component="study",
                         identifier="study_id",
@@ -968,7 +968,7 @@ class EnaSubmissionHelper:
             message = 'API call error ' + str(e).replace(self.pass_word, "xxxxxx")
             self.logging_error(message)
             if singlecell_id:
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component="study",
                     identifier="study_id",
@@ -1000,7 +1000,7 @@ class EnaSubmissionHelper:
 
             # log error
             if singlecell_id:
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component="study",
                     identifier="study_id",
@@ -1014,7 +1014,7 @@ class EnaSubmissionHelper:
             self.logging_debug(
                 "Error in submitting study to ENA via CURL: " + str(result['message'])
             )
-            # Singlecell().update_component_status()'s own notify_frontend() call
+            # SchemaRecords().update_component_status()'s own notify_frontend() call
             # (da.py) sends an empty-message "refresh_table" event that only
             # repaints the status column -- it never reaches
             # #submission-activity-log. update_submission_status() is what
@@ -1055,7 +1055,7 @@ class EnaSubmissionHelper:
                 study_id=study_id,  # assuming study_id is the last part of the alias
             )
 
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=singlecell_id,
                 component="study",
                 identifier="study_id",
@@ -1376,7 +1376,7 @@ class EnaSubmissionHelper:
                 result['status'] = False
                 result['message'] = receipt_error
                 errors.append(receipt_error)
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell['_id'],
                     component=file_component_name,
                     identifier=file_identifier,
@@ -1404,7 +1404,7 @@ class EnaSubmissionHelper:
                 # log error
 
                 errors.append(result['message'])
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell["_id"],
                     component=file_component_name,
                     identifier=file_identifier,
@@ -1455,7 +1455,7 @@ class EnaSubmissionHelper:
                     )
                 )
 
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=singlecell["_id"],
                 component=file_component_name,
                 identifier=file_identifier,
@@ -1524,7 +1524,7 @@ class EnaSubmissionHelper:
                 first_public = get_datetime()
 
             accession = {"state": "PUBLIC", "release_date": first_public}
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=singlecell["_id"],
                 component="study",
                 identifier="study_id",
@@ -1597,7 +1597,7 @@ class EnaSubmissionHelper:
                     return result
 
             accession = {"state": "PUBLIC", "release_date": get_datetime()}
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=singlecell["_id"],
                 component="study",
                 identifier="study_id",
@@ -1724,7 +1724,7 @@ class EnaSubmissionHelper:
                 self.logging_error(
                     f'Sequencing annotation {seq_annotation[identifier]} has invalid data files: {file_errors_text}'
                 )
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component=analysis_component_name,
                     identifier=identifier,
@@ -1901,7 +1901,7 @@ class EnaSubmissionHelper:
                 continue
 
             def save_status(**status_column_value):
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component=component_name,
                     identifier=identifier,
@@ -2077,7 +2077,7 @@ class EnaSubmissionHelper:
                 self.logging_error(
                     f'Assembly {row[identifier]} has invalid data files: {file_errors_text}'
                 )
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component='assembly',
                     identifier=identifier,
@@ -2199,7 +2199,7 @@ class EnaSubmissionHelper:
                         {"_id": ObjectId(self.submission_id)},
                         {"$addToSet": {"accessions.assembly": assembly_accession}},
                     )
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component="assembly",
                     identifier=identifier,
@@ -2220,7 +2220,7 @@ class EnaSubmissionHelper:
                 # for manifest errors, <context>/<name>/validate/*.report for file errors)
                 report = get_webin_cli_report(submission_folder)
                 error = f'{output}<br>{report}' if report else output
-                Singlecell().update_component_status(
+                SchemaRecords().update_component_status(
                     id=singlecell_id,
                     component="assembly",
                     identifier=identifier,

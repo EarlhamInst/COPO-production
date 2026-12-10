@@ -11,7 +11,7 @@ from common.repositories import credentials as credential_resolver
 from common.utils.helpers import get_env, get_not_deleted_flag
 from common.utils.logger import Logger
 
-from .da import Singlecell, Schemas
+from .da import SchemaRecords, Schemas
 
 l = Logger()
 
@@ -27,7 +27,7 @@ def _reset_study_status_on_failure(singlecell, study_id, repository, error_msg):
     """Reset a study's status from 'processing' back to 'pending' after a submission failure."""
     if singlecell:
         try:
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=str(singlecell["_id"]),
                 component="study",
                 identifier="study_id",
@@ -73,7 +73,7 @@ def process_pending_submission_ena():
                 )
 
                 singlecell = (
-                    Singlecell.find_record(
+                    SchemaRecords.find_record(
                         {
                             "profile_id": sub["profile_id"],
                             "study_id": study_id,
@@ -208,7 +208,7 @@ def process_pending_submission_ena():
                     read = singlecell_components.get(submission_components["read"], [])
                     if read:
                         singlecell = (
-                            Singlecell.find_record(
+                            SchemaRecords.find_record(
                                 {
                                     "profile_id": sub["profile_id"],
                                     "study_id": study_id,
@@ -248,7 +248,7 @@ def process_pending_submission_ena():
                                 if assembly:
                                     if singlecell is None:
                                         singlecell = (
-                                            Singlecell.find_record(
+                                            SchemaRecords.find_record(
                                                 {
                                                     "profile_id": sub["profile_id"],
                                                     "study_id": study_id,
@@ -292,7 +292,7 @@ def process_pending_submission_ena():
                                 if annotation:
                                     if singlecell is None:
                                         singlecell = (
-                                            Singlecell.find_record(
+                                            SchemaRecords.find_record(
                                                 {
                                                     "profile_id": sub["profile_id"],
                                                     "study_id": study_id,
@@ -340,7 +340,7 @@ def process_pending_submission_ena():
                     ]
                     if singlecell_components.get(decoupled_component_name):
                         decoupled_singlecell = (
-                            Singlecell.find_record(
+                            SchemaRecords.find_record(
                                 {
                                     'profile_id': sub['profile_id'],
                                     'study_id': study_id,
@@ -1003,7 +1003,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
         status = {"status": "error", "msg": msg}
         # print(status)
         ena_submission_helper.logging_error(msg)
-        singlecells = Singlecell.find_records(
+        singlecells = SchemaRecords.find_records(
             filter_by={
                 "profile_id": submission["profile_id"],
                 "study_id": analysis_sub["study_id"],
@@ -1025,7 +1025,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
 
         for id in analysis_ids:
             analysis_component_id = id.split(":")[1]
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=str(singlecells[0]["_id"]),
                 component=analysis_sub["component"],
                 identifier=identifier_map[analysis_sub["component"]],
@@ -1048,7 +1048,7 @@ def _get_accession(tree, submission, analysis_sub):
     # tree = ET.fromstring(receipt)
 
     status = {"status": "error", "msg": "No accessions found"}
-    singlecells = Singlecell.find_records(
+    singlecells = SchemaRecords.find_records(
         filter_by={
             "profile_id": submission["profile_id"],
             "study_id": analysis_sub["study_id"],
@@ -1084,7 +1084,7 @@ def _get_accession(tree, submission, analysis_sub):
                 "error": "",
                 "accession": accession,
             }
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=str(singlecells[0]["_id"]),
                 component=analysis_sub["component"],
                 identifier=identifier_map[analysis_sub["component"]],

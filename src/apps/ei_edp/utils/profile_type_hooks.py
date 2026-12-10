@@ -210,12 +210,6 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
     def join_shared_profile(self, profile, token):
         return edp_utils.join_shared_edp_profile(profile, token)
 
-    def submit_lims_manifest(self, profile, study_id):
-        # The manifest goes to the Sapio project created for the profile
-        return edp_utils.submit_lims_manifest_to_sapio(
-            profile_id=str(profile['_id']), study_id=study_id
-        )
-
     def get_linked_biosamples(self, profile):
         # BioSamples linked to the profile's batches of existing samples
         return get_profile_linked_samples(profile)

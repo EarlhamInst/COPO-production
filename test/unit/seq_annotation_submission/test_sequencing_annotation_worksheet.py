@@ -29,7 +29,7 @@ from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
     get_sequence_annotation_file_error,
 )
-from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
     SequencingAnnotationFileValidator,
 )
 
@@ -228,7 +228,7 @@ def register_annotation(tmp_path):
     ) as ena_file_transfer, mock.patch.object(
         ena_helper, 'DataFile'
     ) as data_file, mock.patch.object(
-        ena_helper, 'Singlecell'
+        ena_helper, 'SchemaRecords'
     ) as singlecell:
         helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID

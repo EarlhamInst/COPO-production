@@ -8,7 +8,7 @@ when a field is split into one row per checklist, each with its own regex.
 
 import copy
 
-from src.apps.copo_single_cell_submission.utils.da import Schemas
+from src.apps.copo_schema_submission.utils.da import Schemas
 
 # Checklist names for PacBio Pre-made and Illumina Pre-made manifests
 PACBIO = 'version_pacbio_premade'

@@ -3,11 +3,11 @@
 from django.conf import settings
 from django.urls import resolve, reverse
 
-JS_PATH = 'src/apps/copo_single_cell_submission/static/copo/js/copo_single_cell.js'
+JS_PATH = 'src/apps/copo_schema_submission/static/copo/js/copo_single_cell.js'
 TEMPLATE_PATH = (
-    'src/apps/copo_single_cell_submission/templates/copo/copo_single_cell.html'
+    'src/apps/copo_schema_submission/templates/copo/copo_single_cell.html'
 )
-VIEWS_PATH = 'src/apps/copo_single_cell_submission/views.py'
+VIEWS_PATH = 'src/apps/copo_schema_submission/views.py'
 
 
 def _read(path):
@@ -22,7 +22,7 @@ def test_prefix_settings():
 
 def test_reverse_uses_the_new_prefix():
     url = reverse(
-        'copo_single_cell_submission:copo_singlecell',
+        'copo_schema_submission:copo_singlecell',
         kwargs={
             'profile_id': 'abc123',
             'schema_name': 'COPO_READ',
@@ -32,7 +32,7 @@ def test_reverse_uses_the_new_prefix():
     assert url == '/copo/schemas/view/abc123/COPO_READ/reads'
 
     term_url = reverse(
-        'copo_single_cell_submission:display_term',
+        'copo_schema_submission:display_term',
         args=['COPO_SINGLE_CELL', 'sex'],
     )
     assert term_url == '/copo/schemas/term/COPO_SINGLE_CELL/sex'
@@ -52,7 +52,7 @@ def test_new_and_old_prefixes_resolve_to_the_same_view():
 
     old_term = resolve('/copo/copo_single_cell/term/COPO_SINGLE_CELL/sex')
     assert old_term.url_name == 'display_term'
-    assert old_term.namespace == 'copo_single_cell_submission_legacy'
+    assert old_term.namespace == 'copo_schema_submission_legacy'
 
 
 def test_page_passes_the_prefix_to_the_javascript():

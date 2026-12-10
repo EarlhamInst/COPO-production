@@ -420,7 +420,7 @@ def test_worksheet_assembly_file_with_invalid_extension_is_rejected(
 
 
 def run_assembly_file_validator(rows, component='assembly_file'):
-    from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
+    from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
         AssemblyFileValidator,
     )
 
@@ -528,7 +528,7 @@ def register_assembly(tmp_path):
     with mock.patch.object(ena_helper, 'Assembly') as assembly, mock.patch.object(
         ena_helper, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'Singlecell'
+        ena_helper, 'SchemaRecords'
     ) as singlecell, mock.patch.object(
         ena_helper, 'ghlper'
     ), mock.patch.object(

@@ -49,7 +49,7 @@
     <input
       type="hidden"
       id="blank_manifest_url_{{checklist.primary_id}}"
-      value="{% url 'copo_single_cell_submission:download_initial_manifest' schema_name=schema_name  profile_id=profile_id  checklist_id=checklist.primary_id %}"
+      value="{% url 'copo_schema_submission:download_initial_manifest' schema_name=schema_name  profile_id=profile_id  checklist_id=checklist.primary_id %}"
       <!--value="{{ schema_name|get_blank_manifest_url:checklist.primary_id   }}"-->
     />
   {% endfor %}

@@ -330,8 +330,8 @@ def poll_sapio_study_status(profile_id, study_id, timeout=60, interval=5):
     # status_sapio / accession_sapio / error_sapio (update_component_status
     # suffixes each key with the repository).
     code = (
-        'from src.apps.copo_single_cell_submission.utils.da import Singlecell\n'
-        f"records = Singlecell(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
+        'from src.apps.copo_schema_submission.utils.da import SchemaRecords\n'
+        f"records = SchemaRecords(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
         'study = {}\n'
         'for r in records:\n'
         "    for s in r.get('components', {}).get('study', []):\n"
@@ -368,8 +368,8 @@ def poll_sapio_study_status(profile_id, study_id, timeout=60, interval=5):
 def copo_sample_ids(profile_id):
     # The Sample IDs on the profile's saved LIMS record in COPO
     code = (
-        'from src.apps.copo_single_cell_submission.utils.da import Singlecell\n'
-        f"records = Singlecell(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
+        'from src.apps.copo_schema_submission.utils.da import SchemaRecords\n'
+        f"records = SchemaRecords(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
         "ids = [str(s.get('sample_id', '')) for r in records for s in r.get('components', {}).get('sample', [])]\n"
         "print('SAMPLE_IDS:' + ','.join(ids))\n"
     )

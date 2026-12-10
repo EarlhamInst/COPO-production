@@ -878,7 +878,7 @@ def test_unknown_study_ids_have_no_batch(study_id):
 
 def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
     with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
-        edp_utils, 'Singlecell'
+        edp_utils, 'SchemaRecords'
     ) as singlecell_da, mock.patch.object(
         edp_utils, 'Schemas'
     ), mock.patch.object(

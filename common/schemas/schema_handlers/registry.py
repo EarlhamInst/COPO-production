@@ -17,7 +17,7 @@ Callers can then ask for the class by schema name:
 
 A records component is the key in `common/dal/collections.py`'s
 `COMPONENT_COLLECTIONS` of the MongoDB collection that stores the records
-made from a schema's manifests (see `Singlecell`).
+made from a schema's manifests (see `SchemaRecords`).
 '''
 
 from enum import Enum

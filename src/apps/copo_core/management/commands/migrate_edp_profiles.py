@@ -44,7 +44,7 @@ from django.core.management import BaseCommand
 
 from common.dal.profile_da import Profile
 from common.utils.helpers import get_not_deleted_flag
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 from src.apps.ei_edp.utils.constants import (
     BATCH_FIELDS,
     BATCH_ID,
@@ -301,7 +301,7 @@ class Command(BaseCommand):
     def rename_lims_study_fields(self, profile, commit):
         # The study rows of the profile's saved LIMS manifests. Returns
         # how many saved manifests have (or would have) changed.
-        collection = Singlecell(schema_name=EDP_SCHEMA_NAME).get_collection_handle()
+        collection = SchemaRecords(schema_name=EDP_SCHEMA_NAME).get_collection_handle()
         changed_count = 0
         for record in collection.find(
             {'profile_id': str(profile['_id']), 'schema_name': EDP_SCHEMA_NAME},

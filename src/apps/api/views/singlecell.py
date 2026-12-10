@@ -4,14 +4,14 @@ from django.http import HttpResponse, JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.views import APIView
 
-import src.apps.copo_single_cell_submission.utils.copo_single_cell as copo_single_cell_utils
-import src.apps.copo_single_cell_submission.views as views
+import src.apps.copo_schema_submission.utils.copo_single_cell as copo_single_cell_utils
+import src.apps.copo_schema_submission.views as views
 from common.dal.copo_da import DataFile
 from common.utils.helpers import get_not_deleted_flag
 from common.utils.logger import Logger
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_single_cell_submission.utils.da import Singlecell, Schemas
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.da import SchemaRecords, Schemas
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
 )
@@ -61,7 +61,7 @@ def api_studies(request, profile_id, schema_name):
         schema_name = schema_name.upper()
         result = []
         if not checklist_id:
-            studies = Singlecell(schema_name=schema_name).get_all_records_columns(
+            studies = SchemaRecords(schema_name=schema_name).get_all_records_columns(
                 filter_by={
                     "profile_id": profile_id,
                     "deleted": get_not_deleted_flag(),
@@ -70,7 +70,7 @@ def api_studies(request, profile_id, schema_name):
                 projection={"components.study": 1, "checklist_id": 1},
             )
         else:
-            studies = Singlecell(schema_name=schema_name).get_all_records_columns(
+            studies = SchemaRecords(schema_name=schema_name).get_all_records_columns(
                 filter_by={
                     "profile_id": profile_id,
                     "deleted": get_not_deleted_flag(),

@@ -69,7 +69,15 @@ def test_edp_schema_and_its_template_are_loaded_from_the_schemas_repository():
     assert settings.COPO_SCHEMA_URL[EDP_SCHEMA_NAME] == {
         'url': f'{settings.COPO_SCHEMAS_REPOSITORY_URL}/edp/edp_schema_main_v{version}.xlsx',
         'version': version,
+        # EDP manifests are not listed by the API
+        'in_api': False,
     }
     assert settings.COPO_SCHEMA_TEMPLATE_URL[EDP_SCHEMA_NAME]['url'] == (
         f'{settings.COPO_SCHEMAS_REPOSITORY_URL}/edp/edp_schema_template_v{version}.xlsx'
     )
+
+
+def test_edp_manifests_are_not_listed_by_the_api():
+    from src.apps.api.views.manifest_view import get_api_schemas
+
+    assert 'EI_EDP' not in get_api_schemas().values()

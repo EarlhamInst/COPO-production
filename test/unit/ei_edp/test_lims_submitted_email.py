@@ -167,7 +167,7 @@ def test_the_manifest_has_a_sheet_for_each_component_with_records():
 
 def submit(result):
     with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
-        edp_utils, 'Singlecell'
+        edp_utils, 'SchemaRecords'
     ) as singlecell, mock.patch.object(
         edp_utils, 'Schemas'
     ) as schemas_da, mock.patch.object(

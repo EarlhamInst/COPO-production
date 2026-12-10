@@ -125,18 +125,6 @@ class ProfileTypeHooks:
             'message': 'Sorry, you are not authorised to create an account to join this profile',
         }
 
-    # --- LIMS ---
-
-    def submit_lims_manifest(self, profile, study_id):
-        '''Submits the profile's manifest for `study_id` to a laboratory
-        information management system (LIMS). Profile types without a LIMS
-        return an error.
-        '''
-        return {
-            'status': 'error',
-            'message': 'Profiles of this type are not linked to a LIMS so, nothing was submitted.',
-        }
-
     # --- Manifest validation ---
 
     def get_linked_biosamples(self, profile):

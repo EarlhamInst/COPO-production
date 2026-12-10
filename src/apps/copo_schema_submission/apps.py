@@ -1,9 +1,9 @@
 from django.apps import AppConfig
 
 
-class CopoSingleCellConfig(AppConfig):
+class CopoSchemaSubmissionConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'src.apps.copo_single_cell_submission'
+    name = 'src.apps.copo_schema_submission'
 
     def ready(self):
         # Schemas use the single-cell classes and store their records in the

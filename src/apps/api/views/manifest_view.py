@@ -25,7 +25,7 @@ from common.lookup import lookup as lk
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
 from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
-from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
+from src.apps.copo_schema_submission.utils.copo_single_cell import (
     Schemas,
 )
 
@@ -143,16 +143,8 @@ def build_manifest_item(
     }
 
 
-def populate_manifest_table(request):
-    manifests = []
-
-    checklist_service = EnaChecklist()
-    profile_service = ProfileType()
-    singlecell_service = Schemas()
-
-    # COPO samples
-    copo_sample_checklists = checklist_service.get_general_sample_checklists_no_fields()
-    copo_sample_items = [
+def _copo_sample_items(sample_checklists):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -160,14 +152,15 @@ def populate_manifest_table(request):
             label=x['name'],
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in copo_sample_checklists
+        for x in sample_checklists
         if x['primary_id'].startswith('COPO')
     ]
-    copo_sample_items.sort(key=lambda x: x['label'])
-    manifests.extend(copo_sample_items)
+    items.sort(key=lambda x: x['label'])
+    return items
 
-    # ENA samples
-    ena_sample_items = [
+
+def _ena_sample_items(sample_checklists):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -175,15 +168,15 @@ def populate_manifest_table(request):
             label=f"{x['primary_id']}: {(x.get('name') or '')}",
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in copo_sample_checklists
+        for x in sample_checklists
         if not x['primary_id'].startswith('COPO')
     ]
-    ena_sample_items.sort(key=lambda x: x['manifest_id'])
-    manifests.extend(ena_sample_items)
+    items.sort(key=lambda x: x['manifest_id'])
+    return items
 
-    # ENA barcode
-    barcode_checklists = checklist_service.get_barcoding_checklists_no_fields()
-    barcode_items = [
+
+def _ena_barcode_items(checklist_service):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -191,34 +184,14 @@ def populate_manifest_table(request):
             label=f"{x.get('primary_id', '')}: {(x.get('name') or '').strip()} checklist",
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in barcode_checklists
+        for x in checklist_service.get_barcoding_checklists_no_fields()
     ]
-    barcode_items.sort(key=lambda x: x['manifest_id'])
-    manifests.extend(barcode_items)
+    items.sort(key=lambda x: x['manifest_id'])
+    return items
 
-    # COPO read
-    schema_name = 'COPO_READ'
-    copo_read_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    copo_read_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='copo_read',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
-        )
-        for checklist_id, value in copo_read_checklists.items()
-    ]
-    copo_read_items.sort(key=lambda x: x['label'])
-    manifests.extend(copo_read_items)
 
-    # ENA read
-    ena_read_checklists = checklist_service.get_sample_checklists_no_fields()
-    ena_read_items = [
+def _ena_read_items(checklist_service):
+    return [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -229,16 +202,16 @@ def populate_manifest_table(request):
             .strip(),
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in ena_read_checklists
+        for x in checklist_service.get_sample_checklists_no_fields()
         if x['primary_id'] == 'read'
     ]
-    manifests.extend(ena_read_items)
 
-    # ToL samples
+
+def _tol_sample_items():
     excluded = ['dtolenv']
-    tol_items = []
+    items = []
 
-    for profile in profile_service.get_profile_types():
+    for profile in ProfileType().get_profile_types():
         if profile.is_dtol_profile and profile.type not in excluded:
             profile_type = profile.type.upper()
 
@@ -254,68 +227,87 @@ def populate_manifest_table(request):
                 version=settings.MANIFEST_VERSION.get(profile_type, ''),
             )
             item.update({'name': profile_type, 'description': None})
-            tol_items.append(item)
-    manifests.extend(tol_items)
+            items.append(item)
+    return items
 
-    # REMBI images
-    schema_name = 'COPO_IMAGE_REMBI'
-    rembi_checklists = singlecell_service.get_checklists(
+
+def get_api_schemas():
+    """
+    Map each manifest type to the schema in `settings.COPO_SCHEMA_URL`
+    that the API lists, skipping schemas marked `'in_api': False`.
+    The type is the schema's `api_manifest_type`, or else its
+    lowercased name
+    """
+    return {
+        schema.get('api_manifest_type') or schema_name.lower(): schema_name
+        for schema_name, schema in settings.COPO_SCHEMA_URL.items()
+        if schema.get('in_api', True)
+    }
+
+
+def _schema_items(schema_service, schema_name, manifest_type):
+    checklists = schema_service.get_checklists(
         schema_name=schema_name, checklist_id=''
     )
-    rembi_items = [
+    items = [
         build_manifest_item(
             value,
             manifest_id=checklist_id,
-            manifest_type='rembi_images',
+            manifest_type=manifest_type,
             label=value.get('name', ''),
             blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
             version=settings.MANIFEST_VERSION.get(schema_name, ''),
             is_single_cell=True,
         )
-        for checklist_id, value in rembi_checklists.items()
+        for checklist_id, value in checklists.items()
     ]
-    rembi_items.sort(key=lambda x: x['label'])
-    manifests.extend(rembi_items)
+    items.sort(key=lambda x: x['label'])
+    return items
 
-    # Spatial Transcriptomics FISH images
-    schema_name = 'COPO_IMAGE_STX_FISH'
-    stx_fish_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    stx_fish_image_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='stx_fish_images',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
-        )
-        for checklist_id, value in stx_fish_checklists.items()
-    ]
-    stx_fish_image_items.sort(key=lambda x: x['label'])
-    manifests.extend(stx_fish_image_items)
 
-    # Single-cell
-    schema_name = 'COPO_SINGLE_CELL'
-    single_cell_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    single_cell_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='single_cell',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
+# Order of the manifest groups the API lists. Schemas in
+# `settings.COPO_SCHEMA_URL` that are not named here follow
+# at the end, sorted by manifest type
+MANIFEST_TYPE_ORDER = [
+    'copo_samples',
+    'ena_samples',
+    'ena_barcode',
+    'copo_read',
+    'ena_read',
+    'tol_samples',
+    'rembi_images',
+    'stx_fish_images',
+    'single_cell',
+]
+
+
+def populate_manifest_table(request):
+    checklist_service = EnaChecklist()
+    schema_service = Schemas()
+
+    sample_checklists = checklist_service.get_general_sample_checklists_no_fields()
+
+    builders = {
+        'copo_samples': lambda: _copo_sample_items(sample_checklists),
+        'ena_samples': lambda: _ena_sample_items(sample_checklists),
+        'ena_barcode': lambda: _ena_barcode_items(checklist_service),
+        'ena_read': lambda: _ena_read_items(checklist_service),
+        'tol_samples': _tol_sample_items,
+    }
+    for manifest_type, schema_name in get_api_schemas().items():
+        builders.setdefault(
+            manifest_type,
+            lambda s=schema_name, t=manifest_type: _schema_items(
+                schema_service, s, t
+            ),
         )
-        for checklist_id, value in single_cell_checklists.items()
-    ]
-    single_cell_items.sort(key=lambda x: x['label'])
-    manifests.extend(single_cell_items)
+
+    order = [t for t in MANIFEST_TYPE_ORDER if t in builders]
+    order += sorted(t for t in builders if t not in MANIFEST_TYPE_ORDER)
+
+    manifests = []
+    for manifest_type in order:
+        manifests.extend(builders[manifest_type]())
 
     return JsonResponse(manifests, safe=False)
 

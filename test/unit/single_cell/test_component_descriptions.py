@@ -12,7 +12,7 @@ from src.apps.copo_core.management.commands import setup_profile_types
 from src.apps.copo_core.management.commands.profile_components_description import (
     COMPONENTS_DESCRIPTION,
 )
-from src.apps.copo_single_cell_submission import views
+from src.apps.copo_schema_submission import views
 
 migration = importlib.import_module(
     'src.apps.copo_core.migrations.0032_component_description'
@@ -89,7 +89,7 @@ def render_page(ui_component, description):
     view = undecorated_view()
     with mock.patch.object(views, 'Profile'), mock.patch.object(
         views, 'Schemas'
-    ) as schemas, mock.patch.object(views, 'Singlecell'), mock.patch.object(
+    ) as schemas, mock.patch.object(views, 'SchemaRecords'), mock.patch.object(
         views.Component, 'objects'
     ) as objects, mock.patch.object(
         views, 'render'
@@ -124,7 +124,7 @@ def read(path):
 
 def test_template_renders_the_description_only_when_there_is_one():
     template = read(
-        'src/apps/copo_single_cell_submission/templates/copo/copo_single_cell.html'
+        'src/apps/copo_schema_submission/templates/copo/copo_single_cell.html'
     )
 
     assert '{% if component_description %}' in template

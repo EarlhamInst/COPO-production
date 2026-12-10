@@ -9,10 +9,10 @@ from unittest import mock
 import pandas as pd
 from bson import ObjectId
 
-from src.apps.copo_single_cell_submission.utils.validator import (
+from src.apps.copo_schema_submission.utils.validator import (
     SingleCellSchemaValidators,
 )
-from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
     MandatoryValuesValidator,
 )
 from src.apps.ei_edp.utils.validation_messages import MESSAGES as EDP_MESSAGES

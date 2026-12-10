@@ -7,7 +7,7 @@ as missing values and dropped. Only empty cells are left out.
 
 import pandas as pd
 
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
 

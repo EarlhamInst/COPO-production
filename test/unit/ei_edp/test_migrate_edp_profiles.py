@@ -55,7 +55,7 @@ def run(profile, *args, lims_result=None, lims_records=()):
     }
     output = StringIO()
     with mock.patch.object(command_module, 'Profile') as profile_da, mock.patch.object(
-        command_module, 'Singlecell'
+        command_module, 'SchemaRecords'
     ) as singlecell_da, mock.patch(
         'src.apps.ei_edp.utils.lims.get_lims_adapter', return_value=lims
     ):

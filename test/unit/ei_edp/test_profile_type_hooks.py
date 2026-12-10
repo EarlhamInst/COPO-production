@@ -394,12 +394,6 @@ def test_by_default_a_shared_profile_cannot_be_joined():
     assert result['status'] == 'error'
 
 
-def test_by_default_nothing_is_submitted_to_a_lims():
-    result = ProfileTypeHooks().submit_lims_manifest(PROFILE, 'STUDY1')
-
-    assert result['status'] == 'error'
-
-
 def test_an_edp_profile_is_joined_by_the_edp_app():
     with mock.patch.object(
         edp_utils, 'join_shared_edp_profile', return_value=SUCCESS
@@ -408,16 +402,6 @@ def test_an_edp_profile_is_joined_by_the_edp_app():
 
     assert result == SUCCESS
     join.assert_called_once_with(PROFILE, 'token1')
-
-
-def test_an_edp_manifest_is_submitted_to_sapio():
-    with mock.patch.object(
-        edp_utils, 'submit_lims_manifest_to_sapio', return_value=SUCCESS
-    ) as submit:
-        result = EDPProfileTypeHooks().submit_lims_manifest(PROFILE, 'STUDY1')
-
-    assert result == SUCCESS
-    submit.assert_called_once_with(profile_id='p1', study_id='STUDY1')
 
 
 def test_a_lims_error_is_caught_by_shared_code_as_a_service_error():

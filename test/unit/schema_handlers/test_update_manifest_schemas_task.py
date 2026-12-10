@@ -9,7 +9,7 @@ from unittest import mock
 
 from src import celery as copo_celery
 from src.apps.copo_core import tasks as core_tasks
-from src.apps.copo_single_cell_submission import tasks as single_cell_tasks
+from src.apps.copo_schema_submission import tasks as single_cell_tasks
 
 TASK_NAME = 'src.apps.copo_core.tasks.update_manifest_schemas'
 
@@ -52,11 +52,11 @@ def test_task_is_queued_when_a_worker_starts():
 def test_old_single_cell_schema_task_is_gone():
     assert not hasattr(single_cell_tasks, 'update_singlecell_schema')
     assert (
-        'src.apps.copo_single_cell_submission.tasks.update_singlecell_schema'
+        'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
         not in copo_celery.app.tasks
     )
     assert all(
         e['task']
-        != 'src.apps.copo_single_cell_submission.tasks.update_singlecell_schema'
+        != 'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
         for e in copo_celery.app.conf.beat_schedule.values()
     )
