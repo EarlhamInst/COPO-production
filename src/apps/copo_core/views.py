@@ -9,7 +9,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonpickle import encode
 from rest_framework import status
@@ -20,6 +20,7 @@ from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
+from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
 from common.lookup.lookup import REPO_NAME_LOOKUP
 from common.repositories import credentials as repo_credentials
 from common.s3.s3Connection import S3Connection as s3
@@ -35,6 +36,7 @@ from src.apps.api.views.general import *
 from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
 from src.apps.copo_single_cell_submission.utils.da import Singlecell
 
@@ -375,10 +377,18 @@ def copo_forms(request):
         publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
         publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
         make_snapshot=broker_da.do_make_snapshot,
+        submit_lims_sapio=broker_da.do_submit_lims_sapio,
     )
 
     if task in task_dict:
-        context = task_dict[task]()
+        try:
+            context = task_dict[task]()
+        except ServiceUnavailableError as error:
+            context = dict()
+            context["action_feedback"] = {
+                "status": "error",
+                "message": f"The form could not be built. {error}",
+            }
 
     out = jsonpickle.encode(context, unpicklable=False)
     status = context.get("action_feedback", dict()).get("status", "success")
@@ -908,6 +918,25 @@ def remove_user_from_group(request):
         'upserted_id': str(grp_info.upserted_id) if grp_info.upserted_id else None,
     }
     return JsonResponse({'resp': result})
+
+
+@login_required
+def join_shared_profile(request, profile_id, token):
+    profile = Profile().get_record(profile_id)
+
+    if not profile or isinstance(profile, InvalidId):
+        return HttpResponseBadRequest(
+            'The profile associated with this link could not be found. '
+            'Please contact the person who provided the link '
+            'to request a new one.'
+        )
+    # Only some profile types can be joined from a shared link
+    result = get_profile_type_hooks(profile.get('type')).join_shared_profile(
+        profile, token
+    )
+    if result['status'] == 'success':
+        return redirect("copo_profile_index:index", permanent=True)
+    return HttpResponseBadRequest(result['message'])
 
 
 def get_tour_progress(request, component):

@@ -5,6 +5,7 @@ import pandas as pd
 import requests
 from django.conf import settings
 
+from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.ena_utils.ena_helper import READ_FILE_TYPE_EXTS
 from common.s3.s3Connection import S3Connection
@@ -26,6 +27,7 @@ from src.apps.copo_assembly_submission.utils.assembly_utils import (
     has_valid_extension,
     to_html_list,
 )
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
     SEQUENCE_ANNOTATION_FILE_TYPE_EXTS,
     get_sequence_annotation_file_error,
@@ -70,10 +72,19 @@ FILE_TYPE_CHECKS = {
 }
 
 
+def get_profile(profile_id):
+    # `get_record` returns an `InvalidId` error rather than `None` for a malformed ID
+    profile = Profile().get_record(profile_id) if profile_id else None
+    return profile if isinstance(profile, dict) else None
+
+
 class MandatoryValuesValidator(Validator):
     def validate(self):
         schema = self.kwargs.get("schema", {})
         component = self.kwargs.get("component", "")
+
+        # The profile type's hooks are only looked up once a value is missing
+        hooks = None
 
         for key, field in schema.items():
             if field.get("mandatory", "") == "M":
@@ -92,10 +103,17 @@ class MandatoryValuesValidator(Validator):
                     null_rows.extend(self.data[self.data[key] == ""].index.tolist())
                     null_rows.extend(self.data[self.data[key].isna()].index.tolist())
                     for row in null_rows:
-                        self.errors.append(
-                            "Sheet <strong>%s</strong>: Missing data detected in column <strong>%s</strong> at row <strong>%s</strong>."
-                            % (component, field["term_label"], str(row + 1))
-                        )
+                        if hooks is None:
+                            profile = get_profile(self.profile_id) or {}
+                            hooks = get_profile_type_hooks(profile.get('type'))
+                        # A profile type can replace the standard message
+                        error_msg = hooks.get_missing_value_message(component, key)
+                        if not error_msg:
+                            error_msg = (
+                                "Sheet <strong>%s</strong>: Missing data detected in column <strong>%s</strong> at row <strong>%s</strong>."
+                                % (component, field["term_label"], str(row + 1))
+                            )
+                        self.errors.append(error_msg)
                         self.flag = False
         return self.errors, self.warnings, self.flag, self.kwargs.get("isupdate")
 
@@ -111,10 +129,19 @@ class IncorrectValueValidator(Validator):
             filter_by={"biosampleAccession": {"$exists": True, "$ne": ""}}
         )
         biosampleAccessionsMap = {}
+        # BioSamples that the profile uses without them being its COPO samples
+        # (e.g. those that its profile type links to it) are accepted
+        # and checked like its COPO samples
+        profile = get_profile(self.profile_id)
+        if profile:
+            for row in get_profile_type_hooks(
+                profile.get("type")
+            ).get_linked_biosamples(profile):
+                biosampleAccessionsMap[row["biosampleAccession"]] = row
         if biosampleAccessions:
-            biosampleAccessionsMap = {
-                row["biosampleAccession"]: row for row in biosampleAccessions
-            }
+            biosampleAccessionsMap.update(
+                {row["biosampleAccession"]: row for row in biosampleAccessions}
+            )
 
         # get all BIOSAMPLEACCESSION_EXT_FIELD from the checklist fields
         biosampleAccession_ext_field_map = {

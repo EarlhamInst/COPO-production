@@ -390,8 +390,8 @@ class EnaCheckListSpreadsheet:
         self.with_read = with_read
         self.req = ThreadLocal.get_current_request()
         self.profile_id = self.req.session.get("profile_id", None)
-        profile = Profile().get_record(self.profile_id)
-        profile_type = ProfileType.objects.get(type=profile["type"])
+        self.profile = Profile().get_record(self.profile_id)
+        profile_type = ProfileType.objects.get(type=self.profile["type"])
 
         self.checklist_id = checklist_id
         self.checklist = EnaChecklist().get_checklist(
@@ -576,6 +576,8 @@ class EnaCheckListSpreadsheet:
             try:
                 errors, warnings, flag, self.isupdate = v(
                     profile_id=self.profile_id,
+                    # e.g. for validators that a profile type adds
+                    profile=self.profile,
                     checklist=self.checklist,
                     data=self.new_data,
                     fields=None,

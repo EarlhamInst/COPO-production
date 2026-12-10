@@ -23,6 +23,10 @@ from common.utils.logger import Logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
 from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
+from src.apps.copo_core.profile_type_hooks import (
+    get_all_profile_card_fields,
+    get_profile_type_hooks,
+)
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
 
 l = Logger()
@@ -101,6 +105,8 @@ def copo_profile_index(request):
                         "type": 1,
                         "date_created": 1,
                         "date_modified": 1,
+                        # Fields that the profile types' cards read (see `get_profile_card`)
+                        **{field: 1 for field in get_all_profile_card_fields()},
                     }
                 },
             ]
@@ -147,6 +153,11 @@ def copo_profile_index(request):
 
     schema_map = dict()
     for profile in profile_page:
+        # Add details to the profile based on the profile type
+        profile['card'] = get_profile_type_hooks(
+            profile.get('type') or profile.get('shared_type')
+        ).get_profile_card(profile)
+
         profile_type = profile.get('type', '')
         if type not in schema_map:
             schema = Profile().get_component_schema(profile_type=profile_type)

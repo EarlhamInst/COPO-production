@@ -20,6 +20,7 @@ from common.utils.helpers import (
     map_to_dict,
 )
 from common.utils.logger import Logger
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils import copo_sample
@@ -54,17 +55,19 @@ def copo_general_samples(request, profile_id, ui_component):
     profile_checklist_ids = Sample().get_distinct_checklist(profile_id)
     if not profile_checklist_ids:
         profile_checklist_ids = []
-    return render(
-        request,
-        'copo/copo_general_sample.html',
-        {
-            'profile_id': profile_id,
-            'profile': profile,
-            'checklists': checklists,
-            "profile_checklist_ids": profile_checklist_ids,
-            'ui_component': ui_component,
-        },
+    context = {
+        'profile_id': profile_id,
+        'profile': profile,
+        'checklists': checklists,
+        "profile_checklist_ids": profile_checklist_ids,
+        'ui_component': ui_component,
+    }
+    # A profile type can add to the page e.g. a dropdown menu
+    # that chooses what a manifest is for
+    context.update(
+        get_profile_type_hooks(profile.get('type')).get_sample_page_context(profile)
     )
+    return render(request, 'copo/copo_general_sample.html', context)
 
 
 @login_required
@@ -103,6 +106,18 @@ def parse_sample_spreadsheet(request):
             required_validators.append(element)
     """
 
+    # The profile's type can add validators and fields
+    # for the samples the manifest creates
+    profile = Profile().get_record(profile_id) or {}
+    upload = get_profile_type_hooks(profile.get('type')).prepare_sample_upload(
+        profile, request.POST
+    )
+    request.session['new_sample_fields'] = upload['new_sample_fields']
+
+    if upload['error']:
+        return HttpResponse(status=400, content=upload['error'])
+
+    required_validators.extend(upload['validators'])
     ena = EnaCheckListSpreadsheet(
         file=file,
         checklist_id=checklist_id,
@@ -199,6 +214,9 @@ def save_sample_records(request):
             insert_record["sample_type"] = "isasample"
             insert_record["status"] = "pending"
             insert_record["deleted"] = get_not_deleted_flag()
+            # Fields that the profile's type sets on new samples (e.g. the group
+            # of samples that the manifest was uploaded for). Updated samples keep theirs.
+            insert_record.update(request.session.get("new_sample_fields") or {})
         else:
             if sample["status"] in ["accepted", "rejected"]:
                 sample["status"] = "pending"

@@ -13,6 +13,7 @@ from common.utils import html_tags_utils as htags
 from common.utils.copo_lookup_service import COPOLookup
 from src.apps.copo_assembly_submission.utils import EnaAssembly
 from src.apps.copo_barcoding_submission.utils.EnaTaggedSequence import EnaTaggedSequence
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_file.utils import CopoFiles as copo_file
 from src.apps.copo_read_submission.utils import ena_read
 from src.apps.copo_sample.utils import copo_sample
@@ -504,12 +505,22 @@ class BrokerDA:
         return self.context
 
     def do_submit_sample(self):
+        profile = Profile().get_record(self.profile_id) or {}
         target_id = self.param_dict.get("target_id", str())
         target_ids = self.param_dict.get("target_ids", [])
         sample_checklist_id = self.request_dict.get("sample_checklist_id", str())
         # "user" resolves the submitter's own Webin creds (COPO default fallback);
         # "copo_default" is the popup's one-off "use COPO default" choice.
         credential_source = self.request_dict.get("credential_source", "user")
+
+        # A profile type can stop the submission e.g. when no more samples
+        # can be submitted than the profile registered
+        result = get_profile_type_hooks(profile.get('type')).check_sample_submission(
+            profile, [target_id] if target_id else target_ids
+        )
+        if result['status'] != 'success':
+            self.context['action_feedback'] = result
+            return self.context
 
         result = copo_sample.submit_sample(
             profile_id=self.profile_id,
@@ -700,6 +711,30 @@ class BrokerDA:
 
     def do_publish_singlecell_zenodo(self):
         return self._publish_singlecell(repository="zenodo")
+
+    def do_submit_lims_sapio(self):
+        # Submits a single-cell manifest to the LIMS of the profile's type
+        checklist_id = self.request_dict.get('singlecell_checklist_id', str())
+        study_id = self.request_dict.get('study_id', '')
+
+        profile = Profile().get_record(self.profile_id) or {}
+        result = get_profile_type_hooks(profile.get('type')).submit_lims_manifest(
+            profile, study_id
+        )
+
+        report_metadata = dict()
+        report_metadata['status'] = result.get('status', 'success')
+        report_metadata['message'] = result.get('message', 'success')
+        self.context['action_feedback'] = report_metadata
+
+        # Refresh on both 'success' and 'warning' messages so that
+        # the 'Status' and 'Error' columns redraw
+        if result.get('status', 'success') in ('success', 'warning'):
+            self.context['table_data'] = copo_single_cell.generate_singlecell_record(
+                profile_id=self.profile_id, checklist_id=checklist_id, study_id=study_id
+            )
+            self.context['component'] = 'singlecell'
+        return self.context
 
     def do_make_snapshot(self):
         target_id = self.param_dict.get("target_id", str())

@@ -1,6 +1,7 @@
 from common.utils.helpers import get_datetime
 
 from .models import AssociatedProfileType, Banner, ProfileType, SequencingCentre
+from .profile_type_hooks import get_profile_type_hooks
 
 
 def get_all_sequencing_centres_for_options():
@@ -33,6 +34,7 @@ def get_all_profile_types_for_options_for_user(user=None):
         and (
             not p.is_permission_required or not user or f"{p.type}_users" in group_names
         )
+        and (not user or get_profile_type_hooks(p.type).can_create_profile(user))
     ]
 
 
