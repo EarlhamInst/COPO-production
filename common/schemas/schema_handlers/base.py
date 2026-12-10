@@ -38,6 +38,11 @@ from common.validators.validator import Validator
 
 l = Logger()
 
+# Hidden sheet in generated manifests that records which
+# checklist the manifest was made for
+CHECKLIST_SHEET_NAME = 'copo_checklist'
+CHECKLIST_ID_COLUMN = 'checklist_id'
+
 
 class SchemaHandler:
     '''Load schema spreadsheets and create manifests from them.
@@ -66,22 +71,36 @@ class SchemaHandler:
         'technologies': 'technologies',
         'term_mapping': 'term_mapping',
         'checklists': 'checklists',
+        'checklists_filter': 'checklists_filter',
         'data': 'data',
     }
 
     # Worksheets that a schema cannot be parsed without
     REQUIRED_SCHEMA_SHEETS = ('checklists', 'data')
 
+    # Worksheets that only some schemas have e.g. `checklists_filter` which
+    # limits the checklists offered on a page. They are read as empty
+    # without a warning when a schema does not have them
+    OPTIONAL_SCHEMA_SHEETS = ('checklists_filter',)
+
     # Options passed to `pd.read_excel` for each worksheet
     SCHEMA_SHEET_READ_OPTIONS = {
-        'enums': {'dtype': str},
+        # Only empty cells are treated as missing values. Otherwise, pandas
+        # treats allowed values such as 'None', 'NA' or 'null' as missing
+        # values and they would be dropped from the dropdown menu options
+        'enums': {'dtype': str, 'keep_default_na': False},
         'components': {'index_col': 'key'},
         'standards': {'index_col': 'key'},
         'technologies': {'index_col': 'key'},
         'term_mapping': {'index_col': 'copo_name'},
         'checklists': {'index_col': 'key'},
+        'checklists_filter': {'dtype': str},
         'data': {},
     }
+
+    # This is the field that the sample's name will be written to in a blank manifest.
+    # 'None' means use the 'sample' component's identifier field from the schema
+    sample_name_field = None
 
     def _validate_regrex(self, regex):
         if pd.isna(regex):
@@ -141,7 +160,7 @@ class SchemaHandler:
                 l.error(message)
                 raise Exception(message)
 
-            if sheet_name is not None:
+            if sheet_name is not None and key not in self.OPTIONAL_SCHEMA_SHEETS:
                 missing_warnings.append(
                     f"Worksheet '{sheet_name}' is missing, so it is read as empty."
                 )
@@ -157,13 +176,14 @@ class SchemaHandler:
         technology_df = frames['technologies']
         term_mapping_df = frames['term_mapping']
         checklist_df = frames['checklists']
+        checklist_filter_df = frames['checklists_filter']
         schemas_df = frames['data']
 
         self._log_schema_warnings(schema_name, xls, missing_warnings)
 
         enums_dict = {}
         for c in enums_df.columns:
-            a = enums_df[c].dropna()
+            a = enums_df[c][enums_df[c] != '']
             enums_dict[c] = a.to_list()
 
         component_schemas_dict = {}
@@ -268,6 +288,7 @@ class SchemaHandler:
         singlecell_dict["technologies"] = technology_df.to_dict("index")
         singlecell_dict["components"] = components_df.to_dict("index")
         singlecell_dict["checklists"] = checklist_df.to_dict("index")
+        singlecell_dict["checklists_filter"] = checklist_filter_df.to_dict("records")
         singlecell_dict["term_mapping"] = term_mapping_df.to_dict("index")
         singlecell_dict["name"] = schema_name
         singlecell_dict["deleted"] = 0
@@ -278,6 +299,7 @@ class SchemaHandler:
     def write_manifest(
         self,
         singlecell_schema,
+        profile_id=None,
         checklist_id=None,
         singlecell=None,
         file_path=None,
@@ -542,6 +564,25 @@ class SchemaHandler:
 
                     # Protect `data_values` worksheet
                     protect_worksheet(writer, "data_values", hide=True)
+                    # write a secret worksheet to keep the checklist id
+                    # The checklist ID is stored in a cell instead of in the sheet name because Excel
+                    # limits sheet names to 31 characters and checklist IDs can be longer.
+                    # Two columns are written because load_manifest() reads every sheet with
+                    # converters for columns 0 and 1 which fails on a one-column sheet
+                    secret_sheet = writer.book.add_worksheet(CHECKLIST_SHEET_NAME)
+                    secret_sheet.write_row(0, 0, [CHECKLIST_ID_COLUMN, 'note'])
+                    secret_sheet.write_row(
+                        1,
+                        0,
+                        [
+                            # The checklist the manifest is written for, also
+                            # when every checklist's manifest is written
+                            checklist,
+                            'Used by COPO to check the manifest. Do not edit.',
+                        ],
+                    )
+                    secret_sheet.protect()
+                    secret_sheet.hide()
 
                 """
                     for sheet in writer.sheets.values():
@@ -735,14 +776,35 @@ class SchemaHandler:
                 with open(file_path, "w") as output_file:
                     output_file.write(json.dumps(compacted))
 
+    def get_sample_name_field(self, schema):
+        if self.sample_name_field:
+            return self.sample_name_field
+
+        identifier_map = self.schema_da_class().get_identifier_map(schemas=schema)
+        return identifier_map.get('sample', '')
+
+    def carry_over_existing_rows(
+        self, profile_id, schemas, existing_record, singlecell_record
+    ):
+        # Retain existing spreadsheet rows that newly uploaded manifests usually
+        # leave out by adding them to `singlecell_record`. By default, a manifest
+        # upload replaces the existing rows so nothing is kept.
+        pass
+
     # Hooks for the schema's page. Schemas that need different behaviour
     # override them in their handler
+
+    def get_checklist_filter_values(self, profile):
+        # Each dictionary of values is matched against the schema's `checklists_filter`
+        # rows and a checklist is offered if it matches any of them.
+        # By default, the checklists are filtered by the profile's values.
+        return [profile]
 
     def get_page_context(self, profile, checklist_ids_by_filter):
         # Extra template context for the schema's page e.g. a `manifest_group`
         # dropdown menu (see `ProfileTypeHooks.get_sample_page_context`).
-        # `checklist_ids_by_filter` pairs each dict of values that the page's
-        # checklists are filtered by with the checklist IDs that it matched.
+        # `checklist_ids_by_filter` pairs each dict from
+        # `get_checklist_filter_values` with the checklist IDs that it matched.
         return {}
 
     def check_blank_manifest(self, profile, request_data):
@@ -764,11 +826,20 @@ class SchemaSpreadsheet:
       run on each worksheet
     - `overall_validators_module`: module whose `Validator` subclasses
       run across all worksheets
+    - `messages`: messages shown to users, like `incorrect_manifest`
     '''
 
     schema_da_class = None
     required_validators_module = None
     overall_validators_module = None
+
+    # Messages shown to users. A subclass can replace them with its own
+    messages = {
+        'incorrect_manifest': (
+            "The uploaded manifest does not match the expected format. "
+            "Please check that you have selected the correct manifest type."
+        ),
+    }
 
     def __init__(
         self, file, profile_id, schema_name, checklist_id, component, validators=[]
@@ -924,13 +995,30 @@ class SchemaSpreadsheet:
                     )
 
                     if not isinstance(self.data, dict):
-                        raise Exception("invalid single cell manifest")
+                        raise Exception(self.messages["incorrect_manifest"])
+
+                    if not self.data:
+                        raise Exception("It is an empty file")
+
+                    # A manifest must belong to the selected checklist.
+                    # Manifests without a checklist sheet which is the secret sheet
+                    # (i.e. older ones) are let through
+                    checklist_sheet = self.data.pop(CHECKLIST_SHEET_NAME, None)
+                    if checklist_sheet is not None:
+                        manifest_checklist_id = (
+                            str(checklist_sheet[CHECKLIST_ID_COLUMN].iloc[0]).strip()
+                            if CHECKLIST_ID_COLUMN in checklist_sheet.columns
+                            and not checklist_sheet.empty
+                            else ''
+                        )
+                        if manifest_checklist_id != self.checklist_id:
+                            raise Exception(self.messages["incorrect_manifest"])
 
                     # remove the data_values sheet which is used for dropdowns
                     self.data.pop("data_values", None)
 
                 else:
-                    raise Exception("Unknown file format")
+                    raise Exception(self.messages["incorrect_manifest"])
 
                 # if self.data.empty:
                 #    raise Exception("Empty file")
@@ -991,8 +1079,8 @@ class SchemaSpreadsheet:
                         self.schemas[component] = component_schema_df.to_dict("index")
 
                     for component, df in self.data.items():
-                        if not component in self.schemas.keys():
-                            raise Exception("Invalid worksheet: " + component)
+                        if component not in self.schemas.keys():
+                            raise Exception(self.messages["incorrect_manifest"])
 
                         # Check whether the uploaded manifest matches the intended
                         # manifest checklist dropdown menu option

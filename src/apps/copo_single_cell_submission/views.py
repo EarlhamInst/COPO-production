@@ -71,7 +71,6 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
         if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
             required_validators.append(element)
     '''
-
     spreadsheet_class = get_schema_class(schema_name, SchemaClassType.SPREADSHEET)
     singlecell = spreadsheet_class(
         file=file,
@@ -368,6 +367,14 @@ def save_singlecell_records(request, profile_id, schema_name):
                 content=f'Study already exists with different checklist: {existing_record["checklist_id"]}',
             )
 
+        # Carry over any existing rows that the schema
+        # dictates that the upload must not drop.
+        get_schema_class(
+            schema_name, SchemaClassType.HANDLER
+        )().carry_over_existing_rows(
+            profile_id, schemas, existing_record, singlecell_record
+        )
+
         global_repositories = set()
         for repositories in submission_repository.values():
             global_repositories.update(repositories)
@@ -492,6 +499,10 @@ def save_singlecell_records(request, profile_id, schema_name):
                                     component_sorted_data_df[identifier]
                                     == row[identifier]
                                 ].sort_index(axis=1)
+                                # The row is not in the new manifest upload
+                                # so there is nothing to compare it with
+                                if tmp_data.empty:
+                                    continue
 
                                 if (
                                     not tmp_data.iloc[0]
@@ -765,10 +776,51 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 
     schema_handler = get_schema_class(schema_name, SchemaClassType.HANDLER)()
     checklists = []
-    # Pairs of the values that the checklists are filtered by and the checklist
-    # IDs they match. The checklists are not filtered yet so, there are none
     checklist_ids_by_filter = []
     if singlecell_checklists:
+        # filter only checklists available for this profile
+        schema = (
+            Schemas()
+            .get_collection_handle()
+            .find_one({"name": schema_name}, {"checklists_filter": 1})
+        )
+        checklists_filter = schema.get("checklists_filter", [])
+        if checklists_filter:
+            checklists_filter_df = pd.DataFrame.from_records(checklists_filter)
+            filter_columns = [
+                col for col in checklists_filter_df.columns if col != "key"
+            ]
+
+            # The schema's handler gives the values to filter by
+            # (e.g. one dict per batch of samples) and a checklist
+            # is offered if it matches any of them
+            def get_matches(filter_values):
+                matches = pd.Series(True, index=checklists_filter_df.index)
+                for col in filter_columns:
+                    matches &= (pd.isna(checklists_filter_df[col])) | (
+                        checklists_filter_df[col].astype(str).str.upper()
+                        == str(filter_values.get(col, "")).upper()
+                    )
+                return matches
+
+            matches_any = pd.Series(False, index=checklists_filter_df.index)
+            for filter_values in schema_handler.get_checklist_filter_values(profile):
+                matches = get_matches(filter_values)
+                matches_any |= matches
+                checklist_ids_by_filter.append(
+                    (filter_values, list(checklists_filter_df.loc[matches, "key"]))
+                )
+            checklists_filter_df = checklists_filter_df[matches_any]
+            singlecell_checklists_df = pd.DataFrame.from_dict(
+                singlecell_checklists, orient="index"
+            )
+            singlecell_checklists_df = singlecell_checklists_df.reset_index()
+            checklists_filter_df = checklists_filter_df.merge(
+                singlecell_checklists_df, left_on="key", right_on="index", how="inner"
+            )
+            checklists_filter_df = checklists_filter_df.set_index("key")
+            singlecell_checklists = checklists_filter_df.to_dict(orient="index")
+
         for key, item in singlecell_checklists.items():
             checklist = {
                 "primary_id": key,
@@ -841,7 +893,6 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
 @login_required
 @web_page_access_checker
 def download_init_blank_manifest(request, schema_name, profile_id, checklist_id):
-
     schemas = (
         Schemas().get_collection_handle().find_one({"name": schema_name})
     )
@@ -858,24 +909,31 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
         }
     )
 
-    identifier_map = Schemas().get_identifier_map(schemas=schema)
-    identifier = identifier_map.get("sample", "")
+    # Get the schema handler class and sample field key based on the schema name
+    schema_handler = get_schema_class(schema_name, SchemaClassType.HANDLER)()
+    sample_name_field = schema_handler.get_sample_name_field(schema)
 
     sample_component = []
     for sample in samples:
-        sample_dict = {}
-        for field in sample_schema:
-            sample_dict[field["term_name"]] = sample.get(field["term_name"], "")
-        sample_dict[identifier] = sample.get("name", "")
+        sample_dict = {
+            field['term_name']: sample.get(field['term_name'], '')
+            for field in sample_schema
+        }
+        sample_dict[sample_name_field] = sample.get('name', '')
         sample_component.append(sample_dict)
 
     singlecell = {"components": {"sample": sample_component}}
     bytesstring = BytesIO()
-    get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
+
+    # Generate the manifest using the appropriate schema handler
+    schema_handler.write_manifest(
         singlecell_schema=schemas,
+        profile_id=profile_id,
         checklist_id=checklist_id,
         singlecell=singlecell,
         file_path=bytesstring,
+        # An EDP profile's manifest is for the batch of samples chosen on the page
+        request=request,
     )
     response = HttpResponse(
         bytesstring.getvalue(),

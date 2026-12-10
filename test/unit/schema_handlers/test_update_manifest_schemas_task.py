@@ -1,7 +1,7 @@
 '''Unit tests for the Celery task that updates each schema.
 
 `update_manifest_schemas` in `copo_core` executes `update_all_schemas()`
-which updates each schema in `settings.COPO_SCHEMA_URL` with its handler. 
+which updates each schema in `settings.COPO_SCHEMA_URL` with its handler.
 It runs daily and when a worker starts.
 '''
 

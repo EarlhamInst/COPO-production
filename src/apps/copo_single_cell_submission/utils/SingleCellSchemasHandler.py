@@ -5,7 +5,9 @@ schema-based submissions share. These subclasses only set the pieces that
 belong to the single-cell app.
 '''
 
-from common.schemas.schema_handlers.base import (  # noqa: F401 (`l` is re-exported for tests)
+from common.schemas.schema_handlers.base import (  # noqa: F401 (re-exported for tests and other apps)
+    CHECKLIST_ID_COLUMN,
+    CHECKLIST_SHEET_NAME,
     SchemaHandler,
     SchemaSpreadsheet,
     l,
