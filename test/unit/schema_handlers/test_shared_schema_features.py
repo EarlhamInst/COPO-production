@@ -151,6 +151,9 @@ def test_a_manifest_records_the_checklist_it_was_made_for_in_a_hidden_sheet():
     assert sheet['A2'].value == CHECKLIST_ID
 
 
+OTHER_CHECKLIST_ID = 'other_checklist'
+
+
 def load(file, checklist_id):
     spreadsheet_kwargs = dict(
         file=file,
@@ -166,12 +169,15 @@ def load(file, checklist_id):
     ) as get_collection_handle, mock.patch.object(
         Schemas, 'get_checklists', return_value={}
     ):
-        get_collection_handle.return_value.find_one.return_value = {
+        # A new copy for each read since the spreadsheet changes what it reads.
+        # Its terms are in another checklist too
+        get_collection_handle.return_value.find_one.side_effect = lambda *args: {
             'schemas': {
-                component: list(terms)
+                component: [{**term, OTHER_CHECKLIST_ID: 'M'} for term in terms]
                 for component, terms in SINGLECELL_SCHEMA['schemas'].items()
             },
             'enums': SINGLECELL_SCHEMA['enums'],
+            'components': {},
         }
         loaded = SinglecellschemasSpreadsheet(**spreadsheet_kwargs).load_manifest('xls')
     errors = [
@@ -189,7 +195,7 @@ def test_a_manifest_made_for_the_selected_checklist_is_loaded():
 
 
 def test_a_manifest_made_for_another_checklist_is_rejected():
-    loaded, errors = load(write_manifest(), 'other_checklist')
+    loaded, errors = load(write_manifest(), OTHER_CHECKLIST_ID)
 
     assert loaded is False
     assert SinglecellschemasSpreadsheet.messages['incorrect_manifest'] in errors[0]
