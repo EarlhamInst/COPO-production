@@ -21,3 +21,15 @@ class EiEdpConfig(AppConfig):
             spreadsheet=EDPSchemaSpreadsheet,
             records_component='lims',
         )
+
+        # EDP profiles change shared pages and tasks with their own hooks
+        # (see `src/apps/copo_core/profile_type_hooks.py`)
+        from src.apps.copo_core.profile_type_hooks import register_profile_type_hooks
+
+        from .utils.constants import EDP_PROFILE_TYPE
+
+        # By dotted path so that the hooks' module is only imported when used
+        register_profile_type_hooks(
+            EDP_PROFILE_TYPE,
+            'src.apps.ei_edp.utils.profile_type_hooks.EDPProfileTypeHooks',
+        )

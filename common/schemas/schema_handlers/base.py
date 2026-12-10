@@ -797,6 +797,14 @@ class SchemaHandler:
     # Hooks for the schema's page. Schemas that need different behaviour
     # override them in their handler
 
+    # JavaScript files that the schema's page loads after the shared page
+    # script e.g. for the schema's own buttons, as paths for `{% static %}`
+    page_scripts = ()
+
+    # Whether data files have to be uploaded before a manifest. If so, they
+    # are listed among what the page asks for first
+    requires_data_files = True
+
     def get_checklist_filter_values(self, profile):
         # Each dictionary of values is matched against the schema's `checklists_filter`
         # rows and a checklist is offered if it matches any of them.

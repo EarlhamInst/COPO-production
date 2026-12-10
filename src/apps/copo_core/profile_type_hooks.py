@@ -8,20 +8,28 @@ profile's type rather than checking for particular profile types itself:
 
 `ProfileTypeHooks` holds the default behaviour which changes nothing. A
 profile type that needs something different subclasses it, overrides only the
-hooks it needs and is listed in `PROFILE_TYPE_HOOKS`.
+hooks it needs and registers it in its app's `AppConfig.ready()`:
 
-The classes are listed by dotted path, like the profile type's pre-save and
-post-save actions, so that this module doesn't import the apps that extend it.
+    from src.apps.copo_core.profile_type_hooks import register_profile_type_hooks
+
+    register_profile_type_hooks('my_type', MyProfileTypeHooks)
+
+so that this module doesn't import the apps that extend it.
 '''
 
 from django.utils.module_loading import import_string
 
 SUCCESS = {'status': 'success', 'message': ''}
 
-# Profile types whose hooks differ from the defaults
-PROFILE_TYPE_HOOKS = {
-    'ei_edp': 'src.apps.ei_edp.utils.profile_type_hooks.EDPProfileTypeHooks',
-}
+# Profile types whose hooks differ from the defaults, as {profile type: hooks
+# class or its dotted path}. Apps add to it with `register_profile_type_hooks`
+PROFILE_TYPE_HOOKS = {}
+
+
+def register_profile_type_hooks(profile_type, hooks_class):
+    '''Use `hooks_class` (a `ProfileTypeHooks` subclass or its dotted path) for
+    the profiles of `profile_type`. Call it in the app's `AppConfig.ready()`.'''
+    PROFILE_TYPE_HOOKS[str(profile_type).lower().strip()] = hooks_class
 
 
 class ProfileTypeHooks:
@@ -57,6 +65,11 @@ class ProfileTypeHooks:
           'data-' prefix) e.g. for the card's action buttons to read
         '''
         return {'details': [], 'data_attributes': {}}
+
+    def get_profile_page_scripts(self):
+        '''JavaScript files that the Work profiles page loads for the profile type
+        e.g. for its cards' action buttons, as paths for `{% static %}`.'''
+        return []
 
     # --- Samples page ---
 
@@ -142,10 +155,11 @@ class ProfileTypeHooks:
 
 
 def get_profile_type_hooks(profile_type):
-    hooks_class_path = PROFILE_TYPE_HOOKS.get(str(profile_type or '').lower().strip())
-    hooks_class = (
-        import_string(hooks_class_path) if hooks_class_path else ProfileTypeHooks
+    hooks_class = PROFILE_TYPE_HOOKS.get(
+        str(profile_type or '').lower().strip(), ProfileTypeHooks
     )
+    if isinstance(hooks_class, str):
+        hooks_class = import_string(hooks_class)
     return hooks_class()
 
 
@@ -159,3 +173,17 @@ def get_all_profile_card_fields():
         get_profile_type_hooks(profile_type) for profile_type in PROFILE_TYPE_HOOKS
     ]
     return sorted({field for hook in hooks for field in hook.get_profile_card_fields()})
+
+
+def get_all_profile_page_scripts():
+    '''The JavaScript files that the Work profiles page loads for any profile type.
+
+    The page shows profiles of several types so, it loads the scripts of every
+    type, each once and in the order the types were registered.
+    '''
+    scripts = []
+    for profile_type in PROFILE_TYPE_HOOKS:
+        for script in get_profile_type_hooks(profile_type).get_profile_page_scripts():
+            if script not in scripts:
+                scripts.append(script)
+    return scripts

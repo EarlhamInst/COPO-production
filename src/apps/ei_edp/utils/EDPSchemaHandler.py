@@ -162,6 +162,10 @@ def get_pending_batch_samples(profile, batch_id, schemas):
 class EDPSchemaHandler(SingleCellSchemasHandler):
     sample_name_field = SUBMITTER_SAMPLE_REFERENCE
 
+    # A LIMS manifest only needs the batch's samples to have been
+    # submitted first, not data files
+    requires_data_files = False
+
     def get_checklist_filter_values(self, profile):
         # The values to filter by (e.g. the sample type) are kept on each batch
         # of samples so, a checklist is offered if it matches any of the batches

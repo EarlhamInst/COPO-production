@@ -78,6 +78,10 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
             *BATCH_FIELDS,
         ]
 
+    def get_profile_page_scripts(self):
+        # The sample batches form and the cards' batch buttons
+        return ['copo/js/edp_sample_batches.js']
+
     def get_profile_card(self, profile):
         details = []
         profile_id = profile.get('id', '')

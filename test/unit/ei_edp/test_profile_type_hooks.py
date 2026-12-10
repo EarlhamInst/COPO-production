@@ -14,6 +14,7 @@ from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_
 from src.apps.copo_core.profile_type_hooks import (
     ProfileTypeHooks,
     get_all_profile_card_fields,
+    get_all_profile_page_scripts,
     get_profile_type_hooks,
 )
 from src.apps.ei_edp.utils import edp_utils
@@ -54,6 +55,21 @@ PROFILE = {'_id': 'p1', 'type': 'ei_edp', 'sample_batches': BATCHES}
 )
 def test_registry(profile_type, hooks_class):
     assert type(get_profile_type_hooks(profile_type)) is hooks_class
+
+
+def test_the_edp_app_registers_its_hooks():
+    # Registered in `EiEdpConfig.ready()`, not listed in `copo_core`
+    assert type(get_profile_type_hooks('ei_edp')) is EDPProfileTypeHooks
+
+
+def test_the_work_profiles_page_loads_the_sample_batches_script():
+    assert 'copo/js/edp_sample_batches.js' in get_all_profile_page_scripts()
+
+
+def test_the_lims_page_does_not_ask_for_data_files_first():
+    handler = get_schema_class('EI_EDP', SchemaClassType.HANDLER)
+
+    assert handler.requires_data_files is False
 
 
 def test_default_hooks_change_nothing():
