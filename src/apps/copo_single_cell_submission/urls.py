@@ -34,4 +34,11 @@ urlpatterns = [
         views.display_term,
         name='display_term',
     ),
+    # A schema-based component's page e.g. '/copo/schemas/images_rembi/<profile_id>/'.
+    # Last so that the routes above are matched first
+    re_path(
+        r'^(?P<ui_component>\w+)/(?P<profile_id>[a-z0-9]+)/$',
+        views.copo_schema_component,
+        name='copo_schema_component',
+    ),
 ]

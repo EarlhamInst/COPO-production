@@ -1,6 +1,6 @@
 '''Look up the handler and spreadsheet classes, and the records collection, to use for schemas.
 
-Every schema, like `COPO_SINGLE_CELL` and `COPO_READ`, uses the default
+Every schema, like `COPO_SINGLE_CELL`, uses the default
 classes and records collection unless it registers its own. Apps register
 them in their `AppConfig.ready()` so, this module never imports an app:
 
@@ -74,6 +74,17 @@ def get_records_component(schema_name=None):
             'register_default_schema_classes() in an AppConfig.ready().'
         )
     return records_component
+
+
+def get_schemas_with_own_records_component():
+    # {schema name: records component} of the schemas that store their
+    # records in their own collection instead of the default one
+    default = _DEFAULT_RECORDS_COMPONENT.get('component')
+    return {
+        schema_name: component
+        for schema_name, component in _RECORDS_COMPONENTS.items()
+        if component != default
+    }
 
 
 def get_all_records_components():
