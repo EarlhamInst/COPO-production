@@ -13,9 +13,12 @@ from datetime import date, timedelta
 from unittest import mock
 
 import pytest
+import requests
 
 from common.validators.helpers import (
+    OntologyLookupUnavailable,
     check_biocollection,
+    check_ncbi_taxon_term,
     check_ontology_term,
     clean_str,
     validate_date,
@@ -145,3 +148,38 @@ def test_check_ontology_term_rejects_when_no_string_synonym_matches():
         'common.validators.helpers.requests.get', return_value=_ols_response([element])
     ):
         assert check_ontology_term('uberon', '0000061', 'brain') is False
+
+
+# An unreachable or failing OLS says nothing about the term itself so, it is
+# raised rather than answered as an invalid term
+@pytest.mark.parametrize(
+    'ols_response',
+    [
+        requests.ConnectionError('connection refused'),
+        requests.Timeout('read timed out'),
+        mock.Mock(status_code=503),
+        mock.Mock(status_code=429),
+    ],
+)
+@pytest.mark.parametrize(
+    'check',
+    [
+        lambda: check_ontology_term('uberon', '0000061', 'brain'),
+        lambda: check_ncbi_taxon_term('9606'),
+    ],
+)
+def test_ols_lookup_raises_when_ols_cannot_be_reached(check, ols_response):
+    with mock.patch(
+        'common.validators.helpers.requests.get', side_effect=[ols_response]
+    ) as get:
+        with pytest.raises(OntologyLookupUnavailable):
+            check()
+    assert get.call_args.kwargs['timeout']
+
+
+def test_ncbi_taxon_that_ols_does_not_have_is_invalid():
+    with mock.patch(
+        'common.validators.helpers.requests.get',
+        return_value=mock.Mock(status_code=404),
+    ):
+        assert check_ncbi_taxon_term('0') is False

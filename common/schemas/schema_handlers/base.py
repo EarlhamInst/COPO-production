@@ -125,7 +125,7 @@ class SchemaHandler:
             sheet: pd.read_excel(xls, sheet, dtype=str) for sheet in xls.sheet_names
         }
         warnings = list(extra_warnings)
-        
+
         if self.check_schema_sheets is not None:
             warnings.extend(self.check_schema_sheets(sheets))
 
@@ -253,6 +253,9 @@ class SchemaHandler:
             for c, component_schema_df in checklist_schema_df.groupby(
                 ["component_name"]
             ):
+                l.debug(
+                    f"Processing identifier for component: {c} checklist: {checklist_id}"
+                )
                 identifier_df = component_schema_df.loc[
                     component_schema_df['identifier'], 'term_name'
                 ]
@@ -859,13 +862,9 @@ class SchemaSpreadsheet:
         self.validator_list = []
         self.schemas = None
         self.filenames = []
-        # if a file is passed in, then this is the first time we have seen the spreadsheet,
-        # if not then we are looking at creating samples having previously validated
         if file:
             self.file = file
-        # else:
-        #    self.sample_data = self.req.session.get( self.component_table, "")
-        #    self.isupdate = self.req.session.get("isupdate", False)
+
         # create list of required validators
 
         required = self.required_validators_module
@@ -887,6 +886,38 @@ class SchemaSpreadsheet:
                 and not element.__name__ == "Validator"
             ):
                 self.overall_validators.append(element)
+
+        singlecell = (
+            self.schema_da_class()
+            .get_collection_handle()
+            .find_one(
+                {"name": self.schema_name}, {"schemas": 1, "enums": 1, "components": 1}
+            )
+        )
+        self.schemas = singlecell["schemas"]
+        self.schema_components = singlecell.get("components", {})
+
+        if self.schemas:
+            for component in list(self.schemas.keys()):
+                component_schema_df = pd.DataFrame.from_records(self.schemas[component])
+                component_schema_df = component_schema_df.drop(
+                    component_schema_df[
+                        pd.isna(component_schema_df[self.checklist_id])
+                    ].index
+                )
+                if component_schema_df.empty:
+                    self.schemas.pop(component, None)
+                    continue
+                component_schema_df = component_schema_df.astype(object).fillna("")
+                component_schema_df["choice"] = component_schema_df[
+                    component_schema_df["term_type"] == "enum"
+                ]["term_name"].apply(lambda x: singlecell["enums"].get(x, []))
+                component_schema_df["mandatory"] = component_schema_df[
+                    self.checklist_id
+                ]
+                component_schema_df = component_schema_df.set_index(keys="term_name")
+
+                self.schemas[component] = component_schema_df.to_dict("index")
 
     def get_filenames_from_manifest(self):
         # return list(self.data["File name"])
@@ -1016,7 +1047,6 @@ class SchemaSpreadsheet:
 
                     # remove the data_values sheet which is used for dropdowns
                     self.data.pop("data_values", None)
-
                 else:
                     raise Exception(self.messages["incorrect_manifest"])
 
@@ -1026,7 +1056,6 @@ class SchemaSpreadsheet:
                 # schema_name = profile.get("schema_name", "COPO_SINGLE_CELL")
 
                 for key, df in self.data.items():
-                    # df = df.iloc[3:]  # remove the first 3 rows
                     df = df.loc[:, ~df.columns.str.contains('^Unnamed')]
                     df = df.apply(lambda x: x.astype("string"))
                     df = df.apply(lambda x: x.str.strip())
@@ -1034,6 +1063,9 @@ class SchemaSpreadsheet:
                     # Remove blank rows from the dataframe
                     df = remove_blank_rows(df)
                     self.data[key] = df
+
+                # Remove worksheets that are empty after cleaning
+                self.data = {k: v for k, v in self.data.items() if not v.empty}
 
                 singlecell = (
                     self.schema_da_class()
@@ -1089,7 +1121,7 @@ class SchemaSpreadsheet:
                             for item in self.schemas[component].values()
                         )
                         uploaded_columns = set(
-                            set(df.columns.str.replace(' (optional)', '', regex=False))
+                            df.columns.str.replace(' (optional)', '', regex=False)
                         )
                         missing = expected_columns - uploaded_columns
                         total_expected = len(expected_columns)
@@ -1099,16 +1131,18 @@ class SchemaSpreadsheet:
 
                         if missing or match_ratio < 0.5:
                             raise Exception(
-                                (
-                                    'The uploaded manifest does not match the '
-                                    'checklist selected from the dropdown menu, '
-                                    f'<strong>{checklist_name}</strong>. '
-                                    'Please upload the correct manifest or '
-                                    'choose the appropriate checklist option.'
-                                )
+                                'The uploaded manifest does not match the '
+                                'checklist selected from the dropdown menu, '
+                                f'<strong>{checklist_name}</strong>. '
+                                'Please upload the correct manifest or '
+                                'choose the appropriate checklist option.'
                             )
 
-                        # Continue with processing the dataframe
+                        starting_line = self.schema_components.get(component, {}).get(
+                            "first_data_line_no", 2
+                        )
+                        df = df.iloc[1 + starting_line :]
+                        self.data[component] = df
                         new_column_name = {
                             name: name.replace(" (optional)", "", -1)
                             for name in df.columns.values.tolist()
@@ -1121,9 +1155,9 @@ class SchemaSpreadsheet:
                         self.new_data[component] = self.new_data[component].rename(
                             columns=new_column_name
                         )
-                        self.new_data[component] = self.new_data[component].iloc[
-                            3:
-                        ]  # remove the first 3 rows
+                        # self.new_data[component] = self.new_data[component].iloc[
+                        #    3:
+                        # ]  # remove the first 3 rows
 
             except Exception as e:
                 # if error notify via web socket
@@ -1142,50 +1176,62 @@ class SchemaSpreadsheet:
         flag = True
         errors = []
         warnings = []
-        self.isupdate = False
+        # self.isupdate = False
+        """
+        Validate mandatory field count only. Allow outdated files to pass through with warnings to minimize user friction 
+        (avoiding the hassle of re-downloading the latest manifest).
+        """
+        missing_mandatory_column_count = 0
 
-        # checklist = EnaChecklist().get_checklist(self.checklist_id)
-        # validate for required fields
+        skip_validation = False
 
         for component, df in self.new_data.items():
-            for v in self.required_validators:
+            if not skip_validation:
+                for v in self.required_validators:
+                    try:
+                        errors, warnings, flag, missing_mandatory_column_count = v(
+                            profile_id=self.profile_id,
+                            schema=self.schemas[component],
+                            component=component,
+                            data=df,
+                            fields=None,
+                            errors=errors,
+                            warnings=warnings,
+                            flag=flag,
+                            missing_mandatory_column_count=missing_mandatory_column_count,
+                            first_data_line_no=self.schema_components.get(
+                                component, {}
+                            ).get("first_data_line_no", 2),
+                        ).validate()
+
+                        if missing_mandatory_column_count > 0:
+                            flag = False
+                            errors = [self.messages["incorrect_manifest"]]
+                            warnings = []
+                            skip_validation = True
+                            break
+                    except Exception as e:
+                        l.exception(e)
+                        error_message = str(e).replace("<", "").replace(">", "")
+                        flag = False
+                        errors.append(error_message)
+        if not skip_validation:
+            for v in self.overall_validators:
                 try:
-                    errors, warnings, flag, self.isupdate = v(
+                    errors, warnings, flag = v(
                         profile_id=self.profile_id,
-                        schema=self.schemas[component],
-                        component=component,
-                        data=df,
+                        schemas=self.schemas,
+                        data=self.new_data,
                         fields=None,
                         errors=errors,
                         warnings=warnings,
                         flag=flag,
-                        isupdate=self.isupdate,
                     ).validate()
                 except Exception as e:
                     l.exception(e)
                     error_message = str(e).replace("<", "").replace(">", "")
-
                     flag = False
                     errors.append(error_message)
-
-        for v in self.overall_validators:
-            try:
-                errors, warnings, flag, self.isupdate = v(
-                    profile_id=self.profile_id,
-                    schemas=self.schemas,
-                    data=self.new_data,
-                    fields=None,
-                    errors=errors,
-                    warnings=warnings,
-                    flag=flag,
-                    isupdate=self.isupdate,
-                ).validate()
-            except Exception as e:
-                l.exception(e)
-                error_message = str(e).replace("<", "").replace(">", "")
-
-                flag = False
-                errors.append(error_message)
 
         # send warnings
         if warnings:
@@ -1233,7 +1279,7 @@ class SchemaSpreadsheet:
         singlecell_data = {}
 
         for component, df in self.data.items():
-            df = df.iloc[3:]  # remove the first 3 rows
+            # df = df.iloc[3:]  # remove the first 3 rows
             singlecell_data[component] = []
             headers = list()
             for col in list(df.columns):

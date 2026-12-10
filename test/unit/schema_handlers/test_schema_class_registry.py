@@ -137,7 +137,17 @@ def test_single_cell_handler_sets_its_schema_specific_pieces():
 
 
 def test_single_cell_spreadsheet_loads_the_single_cell_validators():
-    with mock.patch('common.schemas.schema_handlers.base.ThreadLocal'):
+    # The spreadsheet reads the schema's checklist from the database
+    with mock.patch(
+        'common.schemas.schema_handlers.base.ThreadLocal'
+    ), mock.patch.object(
+        Schemas, 'get_collection_handle'
+    ) as get_collection_handle:
+        get_collection_handle.return_value.find_one.return_value = {
+            'schemas': {},
+            'enums': {},
+            'components': {},
+        }
         spreadsheet = SinglecellschemasSpreadsheet(
             file=None,
             profile_id='p',

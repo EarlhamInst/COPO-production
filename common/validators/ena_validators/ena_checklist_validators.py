@@ -7,7 +7,11 @@ from django.conf import settings
 
 from common.dal.sample_da import Sample
 from common.utils.helpers import get_env, notify_frontend
-from common.validators.helpers import check_ontology_term, check_taxon_ena_submittable
+from common.validators.helpers import (
+    OntologyLookupUnavailable,
+    check_ontology_term,
+    check_taxon_ena_submittable,
+)
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg
@@ -317,11 +321,29 @@ class OntologyValidator(Validator):
                     if value:
                         ontology = field.get("ontology", "").split(":")
                         if len(ontology) == 2:
-                            if not check_ontology_term(
-                                ontology_id=ontology[0],
-                                ancestor=ontology[1],
-                                term=value,
-                            ):
+                            try:
+                                is_valid_term = check_ontology_term(
+                                    ontology_id=ontology[0],
+                                    ancestor=ontology[1],
+                                    term=value,
+                                )
+                            except OntologyLookupUnavailable:
+                                # Report it once and stop as every other lookup would
+                                # also wait for OLS to time out
+                                self.errors.append(
+                                    msg["ontology_lookup_unavailable"].format(
+                                        column_name=field["label"],
+                                        ontology_name=field.get("ontology", ""),
+                                    )
+                                )
+                                self.flag = False
+                                return (
+                                    self.errors,
+                                    self.warnings,
+                                    self.flag,
+                                    self.kwargs.get("isupdate"),
+                                )
+                            if not is_valid_term:
                                 error_msg = msg["invalid_column_value_ontology"].format(
                                     invalid_value=value,
                                     column_name=field["label"],

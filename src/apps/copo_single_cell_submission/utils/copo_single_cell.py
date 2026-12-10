@@ -108,7 +108,7 @@ def get_column_title(column_name):
     '''
     The title of a table column from its name. A name that ends with a
     repository gets the repository's label
-    e.g. 'status_ena' -> 'Status for ENA' and 'study_accession_ena' ->
+    e.g. 'status_ckan' -> 'Status for CKAN' and 'study_accession_ena' ->
     'Study Accession for ENA'. Other names are title-cased, with 'ID' in
     capitals e.g. 'study_id' -> 'Study ID'.
     '''
@@ -123,6 +123,33 @@ def get_column_title(column_name):
     if words and label:
         return f'{title_case(words)} for {label}'
     return title_case(column_name.split('_'))
+
+
+def _apply_accession_links(columns):
+    '''
+    For each repository with a 'link_column' (see `REPOSITORY_ACCESSION_LINKS`
+    in `data.py` file), hide the repository's accession column and render the
+    'link_column' column's value as a link to the accession instead.
+    `columns` is a list of DataTables column definitions and is changed in place.
+    '''
+    names = [
+        column.get('data') for column in columns if isinstance(column.get('data'), str)
+    ]
+    for repo, cfg in settings.REPOSITORY_ACCESSION_LINKS.items():
+        link_column = cfg.get('link_column')
+        accession_field = next(
+            (name for name in names if name.lower().endswith(cfg['field_suffix'])), None
+        )
+        if not link_column or not accession_field or link_column not in names:
+            continue
+        for column in columns:
+            if column.get('data') == accession_field:
+                column['visible'] = False
+            elif column.get('data') == link_column:
+                column['render'] = (
+                    f"renderRepoAccessionLink('{repo}', '{accession_field}')"
+                )
+    return columns
 
 
 def generate_singlecell_record(
@@ -296,6 +323,9 @@ def generate_singlecell_record(
                     )
                 )  # render = "render_accession_column_function"
                 column_keys[component_name].append(name)
+
+            # Some repositories' accessions are shown as a link on another column
+            _apply_accession_links(columns[component_name])
 
             # If this component has file fields, add file status and ENA processing status columns
             if not file_df.empty:
@@ -505,6 +535,7 @@ def generate_accessions_singlecell(profile_id, study_id):
                     render=_render_repo_accession_function(column),
                 )
             )
+        _apply_accession_links(columns)
         # Assign unique row IDs using the biosample accession (or study_id as fallback)
         for accession in accessions:
             accession["DT_RowId"] = (

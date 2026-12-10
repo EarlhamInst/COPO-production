@@ -156,6 +156,11 @@ ZENODO_RECORDS_URL = (get_env('ZENODOURL') or 'https://zenodo.org/api').rstrip(
 # Accession links based on a repository like ENA and Zenodo
 # Columns that end with 'field_suffix' are rendered in the UI as a link
 # to 'url_template' with '{accession}' replaced by the accession
+# NB: '{accession}' is escaped as '{{accession}}' within f-strings.
+# It is exposed to JavaScript as 'REPOSITORY_ACCESSION_LINKS' via
+# the 'custom_context_template.py' file.
+# With 'link_column', the accession isn't shown in its own column. Instead,
+# the 'link_column' column keeps showing its own value as a link to it.
 REPOSITORY_ACCESSION_LINKS = {
     'ena': {
         'field_suffix': 'accession_ena',

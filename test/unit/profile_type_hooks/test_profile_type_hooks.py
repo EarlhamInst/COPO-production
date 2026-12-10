@@ -66,8 +66,11 @@ class FakeHooks(ProfileTypeHooks):
 
 
 def with_fake_hooks():
+    # Only the fake profile type has hooks, whichever profile types register them
     return mock.patch.dict(
-        profile_type_hooks.PROFILE_TYPE_HOOKS, {'fake': f'{__name__}.FakeHooks'}
+        profile_type_hooks.PROFILE_TYPE_HOOKS,
+        {'fake': f'{__name__}.FakeHooks'},
+        clear=True,
     )
 
 
@@ -111,7 +114,6 @@ def test_by_default_a_shared_profile_cannot_be_joined_or_submitted_to_a_lims():
 
 
 def test_profile_cards_load_the_fields_any_profile_type_reads():
-    assert get_all_profile_card_fields() == []
     with with_fake_hooks():
         assert get_all_profile_card_fields() == ['fake_field']
 
@@ -289,7 +291,7 @@ def test_the_taxon_id_of_a_linked_biosample_must_match():
 
     assert flag is False
     assert len(errors) == 1
-    assert '9606' in errors[0] and '4565' in errors[0]
+    assert '9606' in errors[0] and 'SAMEA1' in errors[0]
 
 
 # --- Blank manifests and manifest uploads ---

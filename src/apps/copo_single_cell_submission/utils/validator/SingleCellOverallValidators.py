@@ -3,6 +3,8 @@ from django.conf import settings
 
 from common.validators.validator import Validator
 
+from .validation_messages import MESSAGES
+
 lg = settings.LOGGER
 
 
@@ -62,11 +64,14 @@ class ForeignKeyValidator(Validator):
                     )
                     self.flag = False
                 else:
+                    component_schema = schemas.get(component, {})
+
                     for index, row in df.iterrows():
                         foreign_key = referenced_component_dict["foreign_key"]
                         referenced_component = referenced_component_dict[
                             "referenced_component"
                         ]
+
                         if (
                             referenced_component
                             and row[foreign_key]
@@ -75,19 +80,29 @@ class ForeignKeyValidator(Validator):
                                 identifier_map[referenced_component]
                             ].values
                         ):
-                            self.errors.append(
-                                "Sheet <strong>"
-                                + component
-                                + "</strong>: <strong>"
-                                + row[foreign_key]
-                                + "</strong> at row <strong>"
-                                + str(index + 2)
-                                + "</strong> is missing in the referenced sheet <strong>"
-                                + referenced_component
-                                + "</strong> and column <strong>"
-                                + identifier_map[referenced_component]
-                                + "</strong>."
+                            label_for_foreign_key = component_schema.get(
+                                foreign_key, {}
+                            ).get("term_label", foreign_key)
+                            referenced_component_schema = schemas.get(
+                                referenced_component, {}
                             )
+                            label_for_reference_column = (
+                                referenced_component_schema.get(
+                                    identifier_map[referenced_component], {}
+                                ).get(
+                                    "term_label", identifier_map[referenced_component]
+                                )
+                            )
+
+                            error_msg = MESSAGES["missing_referenced_value"].format(
+                                component=component,
+                                invalid_value=row[foreign_key],
+                                column_name=label_for_foreign_key,
+                                line_no=index + self.first_data_line_no,
+                                referenced_component=referenced_component,
+                                reference_column_name=label_for_reference_column,
+                            )
+                            self.errors.append(error_msg)
                             self.flag = False
 
-        return self.errors, self.warnings, self.flag, self.kwargs.get("isupdate")
+        return self.errors, self.warnings, self.flag

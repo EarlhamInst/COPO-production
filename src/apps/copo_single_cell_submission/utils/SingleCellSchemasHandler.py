@@ -16,6 +16,7 @@ from common.schemas.schema_handlers.base import (  # noqa: F401 (re-exported for
 from .da import Schemas
 from .schema_checks import check_schema_sheets
 from .validator import SingleCellOverallValidators, SingleCellSchemaValidators
+from .validator.validation_messages import MESSAGES
 
 
 class SingleCellSchemasHandler(SchemaHandler):
@@ -28,3 +29,4 @@ class SinglecellschemasSpreadsheet(SchemaSpreadsheet):
     schema_da_class = Schemas
     required_validators_module = SingleCellSchemaValidators
     overall_validators_module = SingleCellOverallValidators
+    messages = MESSAGES

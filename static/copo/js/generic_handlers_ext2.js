@@ -154,6 +154,22 @@ function render_repo_accession(repo) {
   };
 }
 
+function renderRepoAccessionLink(repo, accessionField) {
+  // Shows the column's value as a link to the repository record whose
+  // accession is in the row's 'accessionField' field
+  return function (data, type, row) {
+    if (type !== 'display' || data == null || data === '') {
+      return data;
+    }
+    const accession = row ? row[accessionField] : '';
+    const url = accession ? get_repo_accession_url(repo, accession) : '';
+    if (!url) {
+      return data;
+    }
+    return `<a target="_blank" rel="noopener noreferrer" href="${url}">${data}</a>`;
+  };
+}
+
 function set_empty_component_message(dataRows, table_id = '*') {
   //decides, based on presence of record, to display table or getting started info
 
@@ -285,6 +301,15 @@ function do_crud_action_feedback(meta) {
   // Ensure the sidebar shows the info tab and route to the log pane.
   trigger_global_notification();
   displayAlert(alertType, meta.message);
+}
+
+function boldQuotedText(message) {
+  // 'Text in single quotes' becomes <strong>Text in single quotes</strong>.
+  // NB: Apostrophes (e.g. profile's, can't, samples') are left alone.
+  return String(message ?? '').replace(
+    /(?<!\w)'([^'\n]+?)'(?!\w)/g,
+    '<strong>$1</strong>'
+  );
 }
 
 function format_feedback_message(message, messageClass, messageTitle) {
