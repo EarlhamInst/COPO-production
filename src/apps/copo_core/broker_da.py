@@ -20,7 +20,6 @@ from src.apps.copo_read_submission.utils import ena_read
 from src.apps.copo_sample.utils import copo_sample
 from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
 from src.apps.copo_single_cell_submission.utils import copo_single_cell
-from src.apps.ei_edp.utils import edp_utils
 
 
 class BrokerDA:
@@ -721,12 +720,13 @@ class BrokerDA:
     def do_publish_singlecell_zenodo(self):
         return self._publish_singlecell(repository="zenodo")
 
-    def do_submit_singlecell_sapio(self):
+    def do_submit_lims_sapio(self):
         checklist_id = self.request_dict.get('singlecell_checklist_id', str())
         study_id = self.request_dict.get('study_id', '')
 
-        result = edp_utils.submit_lims_manifest_to_sapio(
-            profile_id=self.profile_id, study_id=study_id
+        profile = Profile().get_record(self.profile_id) or {}
+        result = get_profile_type_hooks(profile.get('type')).submit_lims_manifest(
+            profile, study_id
         )
 
         report_metadata = dict()

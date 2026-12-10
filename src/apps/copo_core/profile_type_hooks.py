@@ -100,6 +100,30 @@ class ProfileTypeHooks:
         # Whether the selected samples can be submitted
         return SUCCESS
 
+    # --- Sharing profiles ---
+
+    def join_shared_profile(self, profile, token):
+        '''Adds the current user to a profile that was shared with them by
+        email. `token` comes from the link in the email. Profile types that
+        can't be joined this way return an error.
+        '''
+        return {
+            'status': 'error',
+            'message': 'Sorry, you are not authorised to create an account to join this profile',
+        }
+
+    # --- LIMS ---
+
+    def submit_lims_manifest(self, profile, study_id):
+        '''Submits the profile's manifest for `study_id` to a laboratory
+        information management system (LIMS). Profile types without a LIMS
+        return an error.
+        '''
+        return {
+            'status': 'error',
+            'message': 'Profiles of this type are not linked to a LIMS so, nothing was submitted.',
+        }
+
     # --- Manifest validation ---
 
     def get_linked_biosamples(self, profile):
@@ -108,6 +132,13 @@ class ProfileTypeHooks:
         `taxon_id` and `scientific_name` are checked.
         '''
         return []
+
+    def get_missing_value_message(self, component, field_name):
+        '''The error shown when a mandatory value is missing from a manifest's
+        `component` worksheet. An empty string means the standard message,
+        which names the worksheet, column and row.
+        '''
+        return ''
 
 
 def get_profile_type_hooks(profile_type):

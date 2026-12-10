@@ -20,6 +20,7 @@ from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
+from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
 from common.lookup.lookup import REPO_NAME_LOOKUP
 from common.repositories import credentials as repo_credentials
 from common.s3.s3Connection import S3Connection as s3
@@ -35,10 +36,9 @@ from src.apps.api.views.general import *
 from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
 from src.apps.copo_single_cell_submission.utils.da import Singlecell
-from src.apps.ei_edp.utils.edp_utils import join_shared_edp_profile
-from src.apps.ei_edp.utils.lims import LIMSUnavailable
 
 from .broker_da import BrokerDA, BrokerVisuals
 from .models import Banner, Component, TourProgress
@@ -377,7 +377,7 @@ def copo_forms(request):
         publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
         publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
         make_snapshot=broker_da.do_make_snapshot,
-        submit_singlecell_sapio=broker_da.do_submit_singlecell_sapio,
+        submit_lims_sapio=broker_da.do_submit_lims_sapio,
         check_blank_manifest=broker_da.do_check_blank_manifest,
         check_manifest_upload=broker_da.do_check_manifest_upload,
     )
@@ -385,11 +385,7 @@ def copo_forms(request):
     if task in task_dict:
         try:
             context = task_dict[task]()
-        except LIMSUnavailable as error:
-            # A required LIMS lookup (e.g. the sample-type dropdown) failed, so
-            # the form cannot be built correctly. Fail the whole build with an
-            # informative message rather than rendering a partial form or a
-            # bare 503.
+        except ServiceUnavailableError as error:
             context["action_feedback"] = {
                 "status": "error",
                 "message": f"The form could not be built. {error}",
@@ -935,16 +931,13 @@ def join_shared_profile(request, profile_id, token):
             'Please contact the person who provided the link '
             'to request a new one.'
         )
-    if profile["type"] == "ei_edp":
-        result = join_shared_edp_profile(profile, token)
-        if result['status'] == 'success':
-            return redirect("copo_profile_index:index", permanent=True)
-        else:
-            return HttpResponseBadRequest(result['message'])
-    else:
-        return HttpResponseBadRequest(
-            'Sorry, you are not authorised to create an account to join this profile'
-        )
+    # Only some profile types can be joined from a shared link
+    result = get_profile_type_hooks(profile.get('type')).join_shared_profile(
+        profile, token
+    )
+    if result['status'] == 'success':
+        return redirect("copo_profile_index:index", permanent=True)
+    return HttpResponseBadRequest(result['message'])
 
 
 def get_tour_progress(request, component):

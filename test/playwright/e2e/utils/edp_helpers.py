@@ -316,12 +316,12 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
         lambda r: 'copo_forms' in r.url, timeout=120000
     ) as response_info:
         page.click(
-            ".copo-dt[data-action='submit_singlecell_sapio'][data-table='singlecell_table_study']"
+            ".copo-dt[data-action='submit_lims_sapio'][data-table='singlecell_table_study']"
         )
     response = response_info.value
     assert (
         response.status == 200
-    ), f'submit_singlecell_sapio request failed: {response.status} {response.text()[:500]}'
+    ), f'submit_lims_sapio request failed: {response.status} {response.text()[:500]}'
     return response.json().get('action_feedback', {})
 
 

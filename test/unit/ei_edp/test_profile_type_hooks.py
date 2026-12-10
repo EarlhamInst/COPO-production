@@ -343,3 +343,73 @@ def test_card_shows_the_related_enq_and_budget_holder_but_not_user_emails():
         ('Jira PIP', 'PIP-12'),
         ('Budget holder', 'Budget person'),
     ]
+
+
+# --- Missing values in a manifest ---
+
+
+@pytest.mark.parametrize('field_name', ['user_email', 'sample_return', 'health_safety'])
+def test_a_missing_lims_manifest_response_is_reported_on_the_sample_worksheet(field_name):
+    # LIMS manifests have no 'study' worksheet: its values are read from the 'sample' one
+    message = EDPProfileTypeHooks().get_missing_value_message('study', field_name)
+
+    assert message == MESSAGES[f'missing_value_{field_name}']
+    assert 'Sheet <strong>sample</strong>' in message
+
+
+@pytest.mark.parametrize(
+    'hooks, component, field_name',
+    [
+        (EDPProfileTypeHooks(), 'sample', 'sample_return'),
+        (EDPProfileTypeHooks(), 'study', 'study_id'),
+        (ProfileTypeHooks(), 'study', 'sample_return'),
+    ],
+)
+def test_other_missing_values_get_the_standard_message(hooks, component, field_name):
+    assert hooks.get_missing_value_message(component, field_name) == ''
+
+
+# --- Sharing profiles and LIMS submissions ---
+
+
+def test_by_default_a_shared_profile_cannot_be_joined():
+    result = ProfileTypeHooks().join_shared_profile(PROFILE, 'token1')
+
+    assert result['status'] == 'error'
+
+
+def test_by_default_nothing_is_submitted_to_a_lims():
+    result = ProfileTypeHooks().submit_lims_manifest(PROFILE, 'STUDY1')
+
+    assert result['status'] == 'error'
+
+
+def test_an_edp_profile_is_joined_by_the_edp_app():
+    with mock.patch.object(
+        edp_utils, 'join_shared_edp_profile', return_value=SUCCESS
+    ) as join:
+        result = EDPProfileTypeHooks().join_shared_profile(PROFILE, 'token1')
+
+    assert result == SUCCESS
+    join.assert_called_once_with(PROFILE, 'token1')
+
+
+def test_an_edp_manifest_is_submitted_to_sapio():
+    with mock.patch.object(
+        edp_utils, 'submit_lims_manifest_to_sapio', return_value=SUCCESS
+    ) as submit:
+        result = EDPProfileTypeHooks().submit_lims_manifest(PROFILE, 'STUDY1')
+
+    assert result == SUCCESS
+    submit.assert_called_once_with(profile_id='p1', study_id='STUDY1')
+
+
+def test_a_lims_error_is_caught_by_shared_code_as_a_service_error():
+    # Shared code catches `ServiceUnavailableError` without importing the EDP app
+    from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+    from src.apps.ei_edp.utils.lims import LIMSUnavailable
+
+    error = LIMSUnavailable('Sapio', 'loading sample types', 'timed out')
+
+    assert isinstance(error, ServiceUnavailableError)
+    assert str(error) == 'Sapio LIMS error while loading sample types: timed out'

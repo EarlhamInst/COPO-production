@@ -29,12 +29,14 @@ Design rules that keep the interface LIMS-neutral:
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional
 
+from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+
 from ..constants import BATCH_ID, PROFILE_SAPIO_PROJECT_ID
 from ..validation_messages import MESSAGES
 from ..sample_batches import get_sample_batches
 
 
-class LIMSUnavailable(Exception):
+class LIMSUnavailable(ServiceUnavailableError):
     '''Raised when a LIMS operation cannot complete because of a backend error.
 
     Carries a user-facing summary - which LIMS, what it was doing, and the

@@ -338,7 +338,7 @@ def submit(profile_type, check_result):
     ) as profile_da, mock.patch.object(
         broker_module, 'copo_sample'
     ) as copo_sample, mock.patch.object(
-        broker_module.edp_utils, 'check_sample_submission', return_value=check_result
+        edp_utils, 'check_sample_submission', return_value=check_result
     ) as check_sample_submission:
         profile = {'_id': PROFILE_ID, 'type': profile_type}
         profile_da.return_value.get_record.return_value = profile

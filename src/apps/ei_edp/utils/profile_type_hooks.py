@@ -9,6 +9,7 @@ from src.apps.copo_core.profile_type_hooks import ProfileTypeHooks
 from . import edp_utils
 from .constants import (
     BATCH_FIELDS,
+    EDP_PROJECT_STUDY_FIELDS,
     JIRA_BROWSE_URL,
     PROFILE_BUDGET_HOLDER,
     PROFILE_RELATED_ENQ,
@@ -202,6 +203,22 @@ class EDPProfileTypeHooks(ProfileTypeHooks):
     def check_sample_submission(self, profile, sample_ids):
         return edp_utils.check_sample_submission(profile=profile, sample_ids=sample_ids)
 
+    def join_shared_profile(self, profile, token):
+        return edp_utils.join_shared_edp_profile(profile, token)
+
+    def submit_lims_manifest(self, profile, study_id):
+        # The manifest goes to the Sapio project created for the profile
+        return edp_utils.submit_lims_manifest_to_sapio(
+            profile_id=str(profile['_id']), study_id=study_id
+        )
+
     def get_linked_biosamples(self, profile):
         # BioSamples linked to the profile's batches of existing samples
         return get_profile_linked_samples(profile)
+
+    def get_missing_value_message(self, component, field_name):
+        # LIMS manifests have no 'study' worksheet. Its values are read from
+        # cells on the 'sample' worksheet
+        if component == 'study' and field_name in EDP_PROJECT_STUDY_FIELDS:
+            return MESSAGES[f'missing_value_{field_name}']
+        return ''

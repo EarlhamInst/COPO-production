@@ -33,19 +33,12 @@ from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
     SEQUENCE_ANNOTATION_FILE_TYPE_EXTS,
     get_sequence_annotation_file_error,
 )
-from src.apps.ei_edp.utils.constants import EDP_PROJECT_STUDY_FIELDS
-from src.apps.ei_edp.utils.validation_messages import (
-    MESSAGES as EDP_PROJECT_MESSAGES,
-)
 
-from .validation_messages import MESSAGES as GENERAL_MESSAGES
+from .validation_messages import MESSAGES
 
 ena_browser_service = get_env("ENA_BROWSER_SERVICE")
 session = requests.Session()
 lg = settings.LOGGER
-
-# Merge validation messages
-MESSAGES = GENERAL_MESSAGES | EDP_PROJECT_MESSAGES
 
 # The file extensions accepted for each `expression_data_file_format` in the single cell
 # manifest. These data files will go to Zenodo only
@@ -79,6 +72,12 @@ FILE_TYPE_CHECKS = {
 }
 
 
+def get_profile(profile_id):
+    # `get_record` returns an `InvalidId` error rather than `None` for a malformed ID
+    profile = Profile().get_record(profile_id) if profile_id else None
+    return profile if isinstance(profile, dict) else None
+
+
 class MandatoryValuesValidator(Validator):
     def validate(self):
         schema = self.kwargs.get("schema", {})
@@ -86,6 +85,9 @@ class MandatoryValuesValidator(Validator):
         missing_mandatory_column_count = self.kwargs.get(
             "missing_mandatory_column_count"
         )
+
+        # The profile type's hooks are only looked up once a value is missing
+        hooks = None
 
         for key, field in schema.items():
             if field.get("mandatory", "") == "M":
@@ -102,22 +104,12 @@ class MandatoryValuesValidator(Validator):
                     null_rows.extend(self.data[self.data[key] == ""].index.tolist())
                     null_rows.extend(self.data[self.data[key].isna()].index.tolist())
                     for row in null_rows:
-                        error_msg = ''
-
-                        if component == 'study' and key in EDP_PROJECT_STUDY_FIELDS:
-                            '''
-                            EDP profile-specific missing value handling
-
-                            This is needed because there is no 'study' worksheet in downloaded LIMS manifests.
-                            Logic regarding the 'study' component is handled behind-the-scenes so this alternative
-                            approach prevents the generic missing value message and uses a specific one for the key.
-
-                            Original response: "Sheet 'study': Missing data in column 'Sample Return' at row '1'."
-                            Expected response: "Sheet 'sample': Missing response to 'Sample return requirement'."
-                            '''
-
-                            error_msg = MESSAGES[f'missing_value_{key}']
-                        else:
+                        if hooks is None:
+                            profile = get_profile(self.profile_id) or {}
+                            hooks = get_profile_type_hooks(profile.get('type'))
+                        # A profile type can replace the standard message
+                        error_msg = hooks.get_missing_value_message(component, key)
+                        if not error_msg:
                             error_msg = MESSAGES["missing_value"].format(
                                 component=component,
                                 column_name=field["term_label"],
@@ -143,11 +135,8 @@ class IncorrectValueValidator(Validator):
         )
         biosampleAccessionsMap = {}
         # BioSamples that the profile uses without them being its COPO samples
-        # (e.g. those linked to an EDP batch of existing samples) are accepted
-        # and checked like its COPO samples
-        # (`get_record` returns an `InvalidId` error rather than `None` for a malformed ID)
-        profile = Profile().get_record(self.profile_id) if self.profile_id else None
-        if isinstance(profile, dict):
+        profile = get_profile(self.profile_id)
+        if profile:
             for row in get_profile_type_hooks(
                 profile.get("type")
             ).get_linked_biosamples(profile):

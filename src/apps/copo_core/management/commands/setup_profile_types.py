@@ -308,7 +308,7 @@ class Command(BaseCommand):
                 type="single",
                 error_message="Please select one record to submit",
                 icon_class="fa fa-paper-plane",
-                action="submit_singlecell_sapio",
+                action="submit_lims_sapio",
                 icon_colour="teal",
                 tour_id="submit_record_button_sapio",
             )
