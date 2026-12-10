@@ -700,6 +700,7 @@ class Command(BaseCommand):
             reverse_url="copo_single_cell_submission:copo_singlecell",
             subtitle="#component_subtitle",
             schema_name="EI_EDP",
+            upload_folder="lims",
             base_component="singlecell",
             button_label="LIMS",
         )
