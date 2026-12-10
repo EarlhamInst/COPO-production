@@ -17,7 +17,7 @@ from src.apps.ei_edp.utils.lims.sapio import adapter as sapio_adapter
 from src.apps.ei_edp.utils.lims.sapio.adapter import SapioAdapter
 
 PROFILE = {
-    '_id': 'profile_id',
+    '_id': 'profileIDxxxxx',
     PROFILE_SAPIO_PROJECT_ID: 'PR0001',
     PROFILE_RELATED_ENQ: 'ENQ0001',
 }
