@@ -79,7 +79,7 @@ def test_built_in_schemas_store_their_records_in_their_own_collection(
 
 
 def test_schemas_of_every_submission_are_stored_in_the_schemas_collection():
-    assert COMPONENT_COLLECTIONS['singlecellSchemas'] == 'SchemasCollection'
+    assert COMPONENT_COLLECTIONS['schemas'] == 'SchemasCollection'
 
 
 # --- Records ---

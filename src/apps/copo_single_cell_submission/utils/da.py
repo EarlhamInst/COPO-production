@@ -24,7 +24,7 @@ DEFAULT_DATA_FILE_REPOSITORY = 'zenodo'
 class SinglecellSchemas(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(SinglecellSchemas, self).__init__(
-            profile_id, "singlecellSchemas", subcomponent=subcomponent
+            profile_id, "schemas", subcomponent=subcomponent
         )
 
     """

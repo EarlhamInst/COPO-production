@@ -64,7 +64,7 @@ class Command(BaseCommand):
 
     # --- 1. Schemas collection ---
     def rename_schemas_collection(self, database, options):
-        new_collection = COMPONENT_COLLECTIONS['singlecellSchemas']
+        new_collection = COMPONENT_COLLECTIONS['schemas']
         names = database.list_collection_names()
 
         if OLD_SCHEMAS_COLLECTION not in names:
