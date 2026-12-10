@@ -87,6 +87,17 @@ def test_a_listed_profile_type_gets_its_own_hooks():
         assert type(get_profile_type_hooks(' FAKE ')) is FakeHooks
 
 
+@pytest.mark.parametrize('hooks_class', [FakeHooks, f'{__name__}.FakeHooks'])
+def test_an_app_registers_its_profile_types_hooks_by_class_or_dotted_path(
+    hooks_class,
+):
+    with mock.patch.dict(profile_type_hooks.PROFILE_TYPE_HOOKS, clear=True):
+        profile_type_hooks.register_profile_type_hooks(' My_Type ', hooks_class)
+
+        assert type(get_profile_type_hooks('my_type')) is FakeHooks
+        assert get_all_profile_card_fields() == ['fake_field']
+
+
 def test_the_defaults_change_nothing():
     hooks = ProfileTypeHooks()
 
