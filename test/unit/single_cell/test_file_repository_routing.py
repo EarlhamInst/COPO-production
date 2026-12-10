@@ -595,6 +595,9 @@ def pending_check():
         singlecell.get_collection_handle.return_value.find_one.return_value = (
             singlecell_record
         )
+        # The study's schema isn't known so, it is found in any records collection
+        singlecell_class = mock.MagicMock(return_value=singlecell)
+        singlecell_class.find_record.return_value = singlecell_record
         schemas = SinglecellSchemas.__new__(SinglecellSchemas)
         schemas.get_schema = mock.MagicMock(return_value=SCHEMAS)
         file_transfer = mock.MagicMock()
@@ -603,7 +606,7 @@ def pending_check():
         with mock.patch.object(
             copo_single_cell, 'Submission', return_value=submission
         ), mock.patch.object(
-            copo_single_cell, 'Singlecell', return_value=singlecell
+            copo_single_cell, 'Singlecell', singlecell_class
         ), mock.patch.object(
             copo_single_cell, 'SinglecellSchemas', return_value=schemas
         ), mock.patch.object(

@@ -38,7 +38,8 @@ COMPONENT_COLLECTIONS = {
     'sample': 'SampleCollection',
     'seqannotation': 'SeqAnnotationCollection',
     'singlecell': 'SingleCellCollection',
-    'singlecellSchemas': 'SingleCellSchemasCollection',
+    # Schemas of every schema-based submission e.g. single-cell, not only single-cell's
+    'singlecellSchemas': 'SchemasCollection',
     'source': 'SourceCollection',
     'stats': 'StatsCollection',
     'submission': 'SubmissionCollection',

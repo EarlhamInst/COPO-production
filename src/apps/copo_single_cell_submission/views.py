@@ -352,9 +352,9 @@ def save_singlecell_records(request, profile_id, schema_name):
     study_id = singlecell_record["components"]["study"].iloc[0]["study_id"]
     condition_for_singlecell_record = {"profile_id": profile_id, "study_id": study_id}
 
-    existing_record = (
-        Singlecell().get_collection_handle().find_one(condition_for_singlecell_record)
-    )
+    # A study can only belong to one schema so, it is looked up in every
+    # schema's records collection
+    existing_record = Singlecell.find_record(condition_for_singlecell_record)
 
     if existing_record and existing_record["deleted"] != get_deleted_flag():
         if existing_record["schema_name"] != schema_name:
@@ -708,7 +708,7 @@ def save_singlecell_records(request, profile_id, schema_name):
             )  # remote_location=f"{profile_id}/{study_id}/"
 
     singlecell_record = (
-        Singlecell()
+        Singlecell(schema_name=schema_name)
         .get_collection_handle()
         .find_one_and_update(
             condition_for_singlecell_record,
@@ -736,7 +736,7 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
         schema_name=schema_name, checklist_id=""
     )
     profile_checklist_ids = (
-        Singlecell()
+        Singlecell(schema_name=schema_name)
         .get_collection_handle()
         .distinct(
             "checklist_id", {"profile_id": profile_id, "schema_name": schema_name}
@@ -788,10 +788,8 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
 @login_required
 @web_page_access_checker
 def download_manifest(request, schema_name, profile_id, study_id, format="xlsx"):
-    singlecell = (
-        Singlecell()
-        .get_collection_handle()
-        .find_one({"profile_id": profile_id, "study_id": study_id})
+    singlecell = Singlecell(schema_name=schema_name).get_collection_handle().find_one(
+        {"profile_id": profile_id, "study_id": study_id}
     )
     if not singlecell:
         return HttpResponse(status=404, content="No record found")

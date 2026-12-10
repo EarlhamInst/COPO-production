@@ -104,11 +104,8 @@ def collaborators():
     with mock.patch.multiple(
         zenodo_submission, **{name: mock.DEFAULT for name in names}
     ) as mocks:
-        mocks[
-            'Singlecell'
-        ].return_value.get_collection_handle.return_value.find_one.return_value = (
-            SINGLECELL
-        )
+        # The study's schema isn't known so, it is found in any records collection
+        mocks['Singlecell'].find_record.return_value = SINGLECELL
         mocks['SinglecellSchemas'].return_value.get_all_files.return_value = [
             'matrix.h5ad'
         ]
@@ -400,9 +397,7 @@ class TestZenodoError:
 def test_a_study_missing_from_the_database_is_dropped_from_the_submission(
     collaborators,
 ):
-    collaborators[
-        'Singlecell'
-    ].return_value.get_collection_handle.return_value.find_one.return_value = None
+    collaborators['Singlecell'].find_record.return_value = None
 
     zenodo = run(collaborators, submission())
 

@@ -1,15 +1,23 @@
-'''Look up the handler and spreadsheet classes to use for schemas.
+'''Look up the handler and spreadsheet classes, and the records collection, to use for schemas.
 
 Every schema, like `COPO_SINGLE_CELL` and `COPO_READ`, uses the default
-classes unless it registers its own. Apps register their classes in their
-`AppConfig.ready()` so, this module never imports an app:
+classes and records collection unless it registers its own. Apps register
+them in their `AppConfig.ready()` so, this module never imports an app:
 
-    register_default_schema_classes(handler=..., spreadsheet=...)
-    register_schema_classes('SOME_SCHEMA', handler=..., spreadsheet=...)
+    register_default_schema_classes(
+        handler=..., spreadsheet=..., records_component='singlecell'
+    )
+    register_schema_classes(
+        'SOME_SCHEMA', handler=..., spreadsheet=..., records_component='some_records'
+    )
 
 Callers can then ask for the class by schema name:
 
     get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(...)
+
+A records component is the key in `common/dal/collections.py`'s
+`COMPONENT_COLLECTIONS` of the MongoDB collection that stores the records
+made from a schema's manifests (see `Singlecell`).
 '''
 
 from enum import Enum
@@ -26,19 +34,56 @@ _SCHEMA_CLASS_MAP = {}
 # Classes for every schema that is not in `_SCHEMA_CLASS_MAP`
 _DEFAULT_SCHEMA_CLASSES = {}
 
+# Records components of schemas that store their records in their own collection
+_RECORDS_COMPONENTS = {}
 
-def register_default_schema_classes(handler, spreadsheet):
+# Records component of every schema that is not in `_RECORDS_COMPONENTS`
+_DEFAULT_RECORDS_COMPONENT = {}
+
+
+def register_default_schema_classes(handler, spreadsheet, records_component=None):
     _DEFAULT_SCHEMA_CLASSES[SchemaClassType.HANDLER] = handler
     _DEFAULT_SCHEMA_CLASSES[SchemaClassType.SPREADSHEET] = spreadsheet
+    if records_component is not None:
+        _DEFAULT_RECORDS_COMPONENT['component'] = records_component
 
 
-def register_schema_classes(schema_name, handler=None, spreadsheet=None):
-    # A class that is not given falls back to the default for that type
+def register_schema_classes(
+    schema_name, handler=None, spreadsheet=None, records_component=None
+):
+    # A class or records component that is not given falls back to the default
     classes = _SCHEMA_CLASS_MAP.setdefault(schema_name, {})
     if handler is not None:
         classes[SchemaClassType.HANDLER] = handler
     if spreadsheet is not None:
         classes[SchemaClassType.SPREADSHEET] = spreadsheet
+    if records_component is not None:
+        _RECORDS_COMPONENTS[schema_name] = records_component
+
+
+def get_records_component(schema_name=None):
+    # The records component of the schema, or the default one if no
+    # schema is given e.g. when its records are looked up by study ID
+    records_component = _RECORDS_COMPONENTS.get(
+        schema_name, _DEFAULT_RECORDS_COMPONENT.get('component')
+    )
+    if records_component is None:
+        raise LookupError(
+            f'No records component is registered for schema {schema_name!r}. '
+            'Register one with register_schema_classes() or '
+            'register_default_schema_classes() in an AppConfig.ready().'
+        )
+    return records_component
+
+
+def get_all_records_components():
+    # Every records component that schemas' records are stored in,
+    # the default one first
+    components = list(_DEFAULT_RECORDS_COMPONENT.values())
+    for component in _RECORDS_COMPONENTS.values():
+        if component not in components:
+            components.append(component)
+    return components
 
 
 def get_schema_class(schema_name, class_type):

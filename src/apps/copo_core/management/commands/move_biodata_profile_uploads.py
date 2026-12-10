@@ -104,11 +104,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dry_run = options['dry_run']
 
+        # Studies of every schema's records collection
         schema_by_study = {
             (r.get('profile_id', ''), r.get('study_id', '')): r.get('schema_name', '')
-            for r in Singlecell()
-            .get_collection_handle()
-            .find({}, {'profile_id': 1, 'study_id': 1, 'schema_name': 1})
+            for records in Singlecell.all_collections()
+            for r in records.get_collection_handle().find(
+                {}, {'profile_id': 1, 'study_id': 1, 'schema_name': 1}
+            )
         }
         profile_ids = list({profile_id for profile_id, _ in schema_by_study})
         datafiles = list(

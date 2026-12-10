@@ -38,9 +38,7 @@ def process_pending_submission_zendo():
             )
 
             singlecell = (
-                Singlecell()
-                .get_collection_handle()
-                .find_one(
+                Singlecell.find_record(
                     {
                         "profile_id": sub["profile_id"],
                         "study_id": study_id,

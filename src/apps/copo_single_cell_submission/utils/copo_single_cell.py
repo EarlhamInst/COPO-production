@@ -160,7 +160,8 @@ def generate_singlecell_record(
     # Resolve schema_name from the study record if not explicitly provided
     if not schema_name:
         if study_id:
-            studies = Singlecell(profile_id=profile_id).get_all_records_columns(
+            studies = Singlecell.find_records(
+                profile_id=profile_id,
                 filter_by={"study_id": study_id, "checklist_id": checklist_id},
                 projection={"study_id": 1, "schema_name": 1},
             )
@@ -168,7 +169,9 @@ def generate_singlecell_record(
                 schema_name = studies[0].get("schema_name", "")
     # Re-query with schema_name to get all studies under this schema (may span multiple study_ids)
     if schema_name:
-        studies = Singlecell(profile_id=profile_id).get_all_records_columns(
+        studies = Singlecell(
+            profile_id=profile_id, schema_name=schema_name
+        ).get_all_records_columns(
             filter_by={"schema_name": schema_name, "checklist_id": checklist_id},
             projection={"study_id": 1, "components.study": 1},
         )
@@ -312,7 +315,9 @@ def generate_singlecell_record(
                 file_df_map[component_name] = file_df.values.tolist()
 
         # Retrieve full component data for the primary study
-        singlecell = Singlecell(profile_id=profile_id).get_all_records_columns(
+        singlecell = Singlecell(
+            profile_id=profile_id, schema_name=schema_name
+        ).get_all_records_columns(
             filter_by={"checklist_id": checklist_id, "study_id": study_id}
         )
         if not singlecell or not singlecell[0]["components"].get("study", []):
@@ -786,7 +791,7 @@ def delete_singlecell_records(
     study_message_map = {}
     for study_id in study_ids:
         singlecell_data = (
-            Singlecell(profile_id=profile_id)
+            Singlecell(profile_id=profile_id, schema_name=schema_name)
             .get_collection_handle()
             .find_one(
                 {
@@ -900,7 +905,9 @@ def delete_singlecell_records(
                     singlecell_data["components"]["study"][0][status_column] = "pending"
 
             # Persist the modified components back to MongoDB
-            Singlecell(profile_id=profile_id).get_collection_handle().update_one(
+            Singlecell(
+                profile_id=profile_id, schema_name=schema_name
+            ).get_collection_handle().update_one(
                 {
                     "profile_id": profile_id,
                     "checklist_id": checklist_id,
@@ -916,7 +923,9 @@ def delete_singlecell_records(
             )
         else:
             # If all components are empty, delete the entire singlecell document
-            Singlecell(profile_id=profile_id).get_collection_handle().delete_one(
+            Singlecell(
+                profile_id=profile_id, schema_name=schema_name
+            ).get_collection_handle().delete_one(
                 {
                     "profile_id": profile_id,
                     "checklist_id": checklist_id,
@@ -1011,9 +1020,7 @@ def submit_singlecell(
     the actual file transfer and repository submission asynchronously.
     """
     singlecell = (
-        Singlecell()
-        .get_collection_handle()
-        .find_one(
+        Singlecell.find_record(
             {
                 "profile_id": profile_id,
                 "deleted": get_not_deleted_flag(),
@@ -1310,9 +1317,7 @@ def get_accession(
     Returns a list of dicts suitable for DataTable display, or empty list if not found.
     """
     singlecell = (
-        Singlecell()
-        .get_collection_handle()
-        .find_one(
+        Singlecell.find_record(
             {
                 "profile_id": profile_id,
                 "deleted": get_not_deleted_flag(),
@@ -1459,9 +1464,7 @@ def publish_singlecell(profile_id, study_id, schema_name, repository="ena"):
     can be published. Delegates to repository-specific publish functions.
     """
     singlecell = (
-        Singlecell()
-        .get_collection_handle()
-        .find_one(
+        Singlecell.find_record(
             {
                 "profile_id": profile_id,
                 "deleted": get_not_deleted_flag(),
@@ -1530,9 +1533,7 @@ def update_submission_pending():
         all_file_downloaded = True
         for study_id in sub[component]:
             singlecell = (
-                Singlecell()
-                .get_collection_handle()
-                .find_one(
+                Singlecell.find_record(
                     {
                         "profile_id": sub["profile_id"],
                         "study_id": study_id,
