@@ -32,7 +32,7 @@ COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
     'person',
     'profile',
     'repository',
-    'singlecellSchemas',
+    'schemas',
     'stats',
     'submissionQueue',
     'validationQueue',

@@ -24,8 +24,8 @@ def test_components_that_share_the_sample_collection():
 
 def test_dacomponent_gets_its_collection_from_handle_dict():
     assert (
-        DAComponent(component='singlecellSchemas').get_collection_handle()
-        is handle_dict['singlecellSchemas']
+        DAComponent(component='schemas').get_collection_handle()
+        is handle_dict['schemas']
     )
 
 

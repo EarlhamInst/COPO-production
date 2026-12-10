@@ -41,10 +41,10 @@ COMPONENT_COLLECTIONS = {
     'reads_schema': 'ReadCollection',
     'repository': 'RepositoryCollection',
     'sample': 'SampleCollection',
+    # Schemas of every schema-based submission e.g. single-cell, not only single-cell's
+    'schemas': 'SchemasCollection',
     'seqannotation': 'SeqAnnotationCollection',
     'singlecell': 'SingleCellCollection',
-    # Schemas of every schema-based submission e.g. single-cell, not only single-cell's
-    'singlecellSchemas': 'SchemasCollection',
     'source': 'SourceCollection',
     'stats': 'StatsCollection',
     'submission': 'SubmissionCollection',
