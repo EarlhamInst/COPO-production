@@ -713,30 +713,6 @@ class BrokerDA:
     def do_publish_singlecell_zenodo(self):
         return self._publish_singlecell(repository="zenodo")
 
-    def do_submit_lims_sapio(self):
-        # Submits a single-cell manifest to the LIMS of the profile's type
-        checklist_id = self.request_dict.get('singlecell_checklist_id', str())
-        study_id = self.request_dict.get('study_id', '')
-
-        profile = Profile().get_record(self.profile_id) or {}
-        result = get_profile_type_hooks(profile.get('type')).submit_lims_manifest(
-            profile, study_id
-        )
-
-        report_metadata = dict()
-        report_metadata['status'] = result.get('status', 'success')
-        report_metadata['message'] = result.get('message', 'success')
-        self.context['action_feedback'] = report_metadata
-
-        # Refresh on both 'success' and 'warning' messages so that
-        # the 'Status' and 'Error' columns redraw
-        if result.get('status', 'success') in ('success', 'warning'):
-            self.context['table_data'] = copo_single_cell.generate_singlecell_record(
-                profile_id=self.profile_id, checklist_id=checklist_id, study_id=study_id
-            )
-            self.context['component'] = 'singlecell'
-        return self.context
-
     def do_check_blank_manifest(self):
         profile = Profile().get_record(self.profile_id) or {}
 

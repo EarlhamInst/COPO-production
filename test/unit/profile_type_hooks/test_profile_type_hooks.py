@@ -55,9 +55,6 @@ class FakeHooks(ProfileTypeHooks):
             return None, 'No samples are left to upload'
         return 3, ''
 
-    def submit_lims_manifest(self, profile, study_id):
-        return {'status': 'success', 'message': f'submitted {study_id}'}
-
     def get_linked_biosamples(self, profile):
         return [{'biosampleAccession': 'SAMEA1', 'taxon_id': '4565'}]
 
@@ -117,11 +114,10 @@ def test_the_defaults_change_nothing():
     assert hooks.get_missing_value_message('study', 'study_id') == ''
 
 
-def test_by_default_a_shared_profile_cannot_be_joined_or_submitted_to_a_lims():
+def test_by_default_a_shared_profile_cannot_be_joined():
     hooks = ProfileTypeHooks()
 
     assert hooks.join_shared_profile(PROFILE, 'token1')['status'] == 'error'
-    assert hooks.submit_lims_manifest(PROFILE, 'STUDY1')['status'] == 'error'
 
 
 def test_profile_cards_load_the_fields_any_profile_type_reads():
@@ -170,30 +166,6 @@ def test_a_sample_submission_that_the_profile_type_refuses_is_not_submitted():
 
     assert feedback == ERROR
     copo_sample.submit_sample.assert_not_called()
-
-
-def test_a_lims_manifest_is_submitted_by_the_profile_type():
-    with with_fake_hooks(), mock.patch.object(
-        broker_module, 'DAComponent'
-    ), mock.patch.object(broker_module, 'Profile') as profile_da, mock.patch.object(
-        broker_module, 'copo_single_cell'
-    ) as copo_single_cell:
-        profile_da.return_value.get_record.return_value = PROFILE
-        context = broker({'study_id': 'STUDY1'}).do_submit_lims_sapio()
-
-    assert context['action_feedback'] == {'status': 'success', 'message': 'submitted STUDY1'}
-    copo_single_cell.generate_singlecell_record.assert_called_once()
-
-
-def test_a_lims_manifest_is_not_submitted_for_profile_types_without_a_lims():
-    with mock.patch.object(broker_module, 'DAComponent'), mock.patch.object(
-        broker_module, 'Profile'
-    ) as profile_da, mock.patch.object(broker_module, 'copo_single_cell') as copo_single_cell:
-        profile_da.return_value.get_record.return_value = {**PROFILE, 'type': 'genomics'}
-        context = broker({'study_id': 'STUDY1'}).do_submit_lims_sapio()
-
-    assert context['action_feedback']['status'] == 'error'
-    copo_single_cell.generate_singlecell_record.assert_not_called()
 
 
 def test_a_service_error_can_be_subclassed_by_an_app():
