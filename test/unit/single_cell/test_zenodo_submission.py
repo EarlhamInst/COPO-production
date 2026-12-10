@@ -93,7 +93,7 @@ def collaborators():
     names = [
         'Submission',
         'Singlecell',
-        'SinglecellSchemas',
+        'Schemas',
         'SingleCellSchemasHandler',
         'EnaFileTransfer',
         'DataFile',
@@ -106,7 +106,7 @@ def collaborators():
     ) as mocks:
         # The study's schema isn't known so, it is found in any records collection
         mocks['Singlecell'].find_record.return_value = SINGLECELL
-        mocks['SinglecellSchemas'].return_value.get_all_files.return_value = [
+        mocks['Schemas'].return_value.get_all_files.return_value = [
             'matrix.h5ad'
         ]
         mocks['EnaFileTransfer'].return_value.get_all_records_columns.return_value = [

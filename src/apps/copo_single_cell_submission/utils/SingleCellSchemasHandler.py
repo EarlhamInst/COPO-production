@@ -11,18 +11,18 @@ from common.schemas.schema_handlers.base import (  # noqa: F401 (`l` is re-expor
     l,
 )
 
-from .da import SinglecellSchemas
+from .da import Schemas
 from .schema_checks import check_schema_sheets
 from .validator import SingleCellOverallValidators, SingleCellSchemaValidators
 
 
 class SingleCellSchemasHandler(SchemaHandler):
-    schema_da_class = SinglecellSchemas
+    schema_da_class = Schemas
     check_schema_sheets = staticmethod(check_schema_sheets)
     term_url_name = 'copo_single_cell_submission:display_term'
 
 
 class SinglecellschemasSpreadsheet(SchemaSpreadsheet):
-    schema_da_class = SinglecellSchemas
+    schema_da_class = Schemas
     required_validators_module = SingleCellSchemaValidators
     overall_validators_module = SingleCellOverallValidators

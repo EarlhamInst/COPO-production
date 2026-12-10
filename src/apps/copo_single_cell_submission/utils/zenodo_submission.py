@@ -9,7 +9,7 @@ from common.dal.submission_da import Submission
 from common.utils.helpers import get_not_deleted_flag, notify_singlecell_status
 from common.utils.logger import Logger
 
-from .da import Singlecell, SinglecellSchemas
+from .da import Singlecell, Schemas
 from .SingleCellSchemasHandler import SingleCellSchemasHandler
 from .zenodo.deposition import Zenodo_deposition
 
@@ -81,7 +81,7 @@ def process_pending_submission_zendo():
             study = studies[0]
 
             schemas = (
-                SinglecellSchemas()
+                Schemas()
                 .get_collection_handle()
                 .find_one({"name": singlecell["schema_name"]})
             )
@@ -94,12 +94,12 @@ def process_pending_submission_zendo():
                 file_path=bytesstring,
             )
 
-            schemas = SinglecellSchemas().get_schema(
+            schemas = Schemas().get_schema(
                 schema_name=singlecell["schema_name"],
                 schemas=dict(),
                 target_id=singlecell["checklist_id"],
             )
-            files = SinglecellSchemas().get_all_files(
+            files = Schemas().get_all_files(
                 singlecell=singlecell, schemas=schemas, repository='zenodo'
             )
             local_path = [regex.Regex(f'{x}$') for x in files]

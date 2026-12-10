@@ -76,7 +76,7 @@ def undecorated_view():
 def render_page(ui_component, description):
     view = undecorated_view()
     with mock.patch.object(views, 'Profile'), mock.patch.object(
-        views, 'SinglecellSchemas'
+        views, 'Schemas'
     ) as schemas, mock.patch.object(views, 'Singlecell'), mock.patch.object(
         views.Component, 'objects'
     ) as objects, mock.patch.object(

@@ -32,7 +32,7 @@ from .utils.copo_single_cell import generate_singlecell_record
 from .utils.da import (
     ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
     Singlecell,
-    SinglecellSchemas,
+    Schemas,
 )
 from .utils.upload_paths import (
     UploadFolderNotSetError,
@@ -291,12 +291,12 @@ def save_singlecell_records(request, profile_id, schema_name):
     uid = str(request.user.id)
     username = request.user.username
     checklist_id = request.session["checklist_id"]
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=checklist_id
     )
-    identifier_map, _ = SinglecellSchemas().get_key_map(schemas)
+    identifier_map, _ = Schemas().get_key_map(schemas)
     submission_repository = {}
-    submission_repository_df = SinglecellSchemas().get_submission_repository(
+    submission_repository_df = Schemas().get_submission_repository(
         schema_name
     )
     submisison_repository_component_map = submission_repository_df.to_dict('index')
@@ -752,7 +752,7 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 
     profile = Profile().get_record(profile_id)
     # schema_name = profile.get("schema_name", "COPO_SINGLE_CELL")
-    singlecell_checklists = SinglecellSchemas().get_checklists(
+    singlecell_checklists = Schemas().get_checklists(
         schema_name=schema_name, checklist_id=""
     )
     profile_checklist_ids = (
@@ -814,7 +814,7 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
     if not singlecell:
         return HttpResponse(status=404, content="No record found")
     schemas = (
-        SinglecellSchemas().get_collection_handle().find_one({"name": schema_name})
+        Schemas().get_collection_handle().find_one({"name": schema_name})
     )
     bytesstring = BytesIO()
     get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
@@ -843,9 +843,9 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
 def download_init_blank_manifest(request, schema_name, profile_id, checklist_id):
 
     schemas = (
-        SinglecellSchemas().get_collection_handle().find_one({"name": schema_name})
+        Schemas().get_collection_handle().find_one({"name": schema_name})
     )
-    schema = SinglecellSchemas().get_schema(
+    schema = Schemas().get_schema(
         schema_name=schema_name, schemas=schemas["schemas"], target_id=checklist_id
     )
     sample_schema = schema.get("sample", [])
@@ -858,7 +858,7 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
         }
     )
 
-    identifier_map = SinglecellSchemas().get_identifier_map(schemas=schema)
+    identifier_map = Schemas().get_identifier_map(schemas=schema)
     identifier = identifier_map.get("sample", "")
 
     sample_component = []
@@ -896,7 +896,7 @@ def display_term(request, schema_name, term):
     # Here we just return a simple message for demonstration purposes
 
     singlecell_schemas = (
-        SinglecellSchemas().get_collection_handle().find_one({"name": schema_name})
+        Schemas().get_collection_handle().find_one({"name": schema_name})
     )
     if not singlecell_schemas:
         return HttpResponse(status=404, content="Schema not found")

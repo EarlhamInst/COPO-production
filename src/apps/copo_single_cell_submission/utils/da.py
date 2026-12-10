@@ -21,9 +21,10 @@ ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE = {
 DEFAULT_DATA_FILE_REPOSITORY = 'zenodo'
 
 
-class SinglecellSchemas(DAComponent):
+class Schemas(DAComponent):
+    # The schemas of every schema-based submission e.g. single-cell, reads and images
     def __init__(self, profile_id=None, subcomponent=None):
-        super(SinglecellSchemas, self).__init__(
+        super(Schemas, self).__init__(
             profile_id, "schemas", subcomponent=subcomponent
         )
 
@@ -64,7 +65,7 @@ class SinglecellSchemas(DAComponent):
             singlecell_schemas = schemas
         elif schema_name:
             singlecell_schemas = (
-                SinglecellSchemas()
+                Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"components": 1})
             )
@@ -88,7 +89,7 @@ class SinglecellSchemas(DAComponent):
     def get_term_mapping(self, schema_name):
         # get all the components from the schema
         singlecell = (
-            SinglecellSchemas()
+            Schemas()
             .get_collection_handle()
             .find_one({"name": schema_name}, {"term_mapping": 1})
         )
@@ -103,7 +104,7 @@ class SinglecellSchemas(DAComponent):
 
         elif schema_name:
             singlecell = (
-                SinglecellSchemas()
+                Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"schemas": 1})
             )
@@ -129,7 +130,7 @@ class SinglecellSchemas(DAComponent):
         singlecell_schemas = schemas
         if not singlecell_schemas and schema_name:
             singlecell = (
-                SinglecellSchemas()
+                Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"schemas": 1})
             )
@@ -248,7 +249,7 @@ class SinglecellSchemas(DAComponent):
                     or term.get('term_name')
                     for term in schema
                 }
-                for term_name in SinglecellSchemas.get_file_terms(
+                for term_name in Schemas.get_file_terms(
                     schema, repository=repository
                 ):
                     label = term_labels.get(term_name, term_name)
@@ -374,7 +375,7 @@ class Singlecell(DAComponent):
             {"profile_id": self.profile_id, "study_id": study_id},
             {"schema_name": 1, "checklist_id": 1, "components": 1},
         )
-        schemas = SinglecellSchemas().get_schema(
+        schemas = Schemas().get_schema(
             schema_name=singlecell["schema_name"],
             schemas=dict(),
             target_id=singlecell["checklist_id"],
@@ -393,12 +394,12 @@ class Singlecell(DAComponent):
             field["control"] = "text"
             fields.append(field)
         """
-        identifier_map = SinglecellSchemas().get_identifier_map(schemas=schemas)
+        identifier_map = Schemas().get_identifier_map(schemas=schemas)
         subcomponent_identifioer = identifier_map.get(self.subcomponent, "")
         if not subcomponent_identifioer:
             return fields, data
 
-        repositories = SinglecellSchemas().get_submission_repository(
+        repositories = Schemas().get_submission_repository(
             schema_name=singlecell["schema_name"]
         )
         component_data = singlecell["components"].get(self.subcomponent, [])
@@ -487,13 +488,13 @@ class Singlecell(DAComponent):
 
         if with_child_components:
             # get all the child components
-            schemas = SinglecellSchemas().get_schema(
+            schemas = Schemas().get_schema(
                 schema_name=singlecell["schema_name"],
                 schemas=dict(),
                 target_id=singlecell["checklist_id"],
             )
-            _, foreignkey_map = SinglecellSchemas().get_key_map(schemas=schemas)
-            child_map = SinglecellSchemas().get_child_map(foreignkey_map=foreignkey_map)
+            _, foreignkey_map = Schemas().get_key_map(schemas=schemas)
+            child_map = Schemas().get_child_map(foreignkey_map=foreignkey_map)
             if component in child_map:
                 for child_component, foreign_key in child_map[component].items():
                     child_component_data = singlecell["components"].get(

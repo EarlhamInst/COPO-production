@@ -21,7 +21,7 @@ from lxml import etree
 
 from common.ena_utils import ena_helper
 from src.apps.copo_single_cell_submission.utils import ena_submission
-from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Schemas
 
 # File fields of the `file` component, by repository
 ENA_FILES = ['read_1_file', 'read_2_file']
@@ -153,7 +153,7 @@ def test_file_labels_are_grouped_by_the_repository_each_file_is_submitted_to():
         ),
     }
 
-    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {
+    assert Schemas.get_file_labels_by_repository(schemas) == {
         'ena': {'label': 'ENA', 'files': ['Read 1 file', 'Read 2 file']},
         'zenodo': {
             'label': 'Zenodo',
@@ -170,7 +170,7 @@ def test_file_labels_are_grouped_by_the_repository_each_file_is_submitted_to():
 
 def test_file_name_is_used_when_a_file_field_has_no_label():
     assert (
-        SinglecellSchemas.get_file_labels_by_repository({'file': FILE_SCHEMA})['ena'][
+        Schemas.get_file_labels_by_repository({'file': FILE_SCHEMA})['ena'][
             'files'
         ]
         == ENA_FILES
@@ -180,7 +180,7 @@ def test_file_name_is_used_when_a_file_field_has_no_label():
 def test_repository_without_data_file_fields_is_left_out():
     schemas = {'analysis_derived_data': ANALYSIS_DERIVED_DATA_SCHEMA}
 
-    assert list(SinglecellSchemas.get_file_labels_by_repository(schemas)) == ['zenodo']
+    assert list(Schemas.get_file_labels_by_repository(schemas)) == ['zenodo']
 
 
 def test_file_label_shared_by_components_is_listed_once():
@@ -189,39 +189,39 @@ def test_file_label_shared_by_components_is_listed_once():
         'other_file': [term('data_file', 'file', 'zenodo')],
     }
 
-    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {
+    assert Schemas.get_file_labels_by_repository(schemas) == {
         'zenodo': {'label': 'Zenodo', 'files': ['data_file']}
     }
 
 
 @pytest.mark.parametrize('schemas', [None, {}])
 def test_no_schemas_give_no_file_labels(schemas):
-    assert SinglecellSchemas.get_file_labels_by_repository(schemas) == {}
+    assert Schemas.get_file_labels_by_repository(schemas) == {}
 
 
-# SinglecellSchemas.get_file_terms
+# Schemas.get_file_terms
 
 
 def test_ena_file_terms_are_the_fields_marked_ena_in_schema_order():
-    assert SinglecellSchemas.get_file_terms(FILE_SCHEMA, repository='ena') == ENA_FILES
+    assert Schemas.get_file_terms(FILE_SCHEMA, repository='ena') == ENA_FILES
 
 
 def test_zenodo_file_terms_are_the_fields_marked_zenodo():
     assert (
-        SinglecellSchemas.get_file_terms(FILE_SCHEMA, repository='zenodo')
+        Schemas.get_file_terms(FILE_SCHEMA, repository='zenodo')
         == ZENODO_FILES
     )
 
 
 def test_analysis_derived_data_file_goes_to_zenodo_not_ena():
     assert (
-        SinglecellSchemas.get_file_terms(
+        Schemas.get_file_terms(
             ANALYSIS_DERIVED_DATA_SCHEMA, repository='zenodo'
         )
         == ANALYSIS_ZENODO_FILES
     )
     assert (
-        SinglecellSchemas.get_file_terms(ANALYSIS_DERIVED_DATA_SCHEMA, repository='ena')
+        Schemas.get_file_terms(ANALYSIS_DERIVED_DATA_SCHEMA, repository='ena')
         == []
     )
 
@@ -230,17 +230,17 @@ def test_analysis_derived_data_file_goes_to_zenodo_not_ena():
 def test_file_field_without_a_repository_goes_to_zenodo_not_ena(blank):
     schema = [term('analysis_file', 'file', blank)]
 
-    assert SinglecellSchemas.get_file_terms(schema, repository='zenodo') == [
+    assert Schemas.get_file_terms(schema, repository='zenodo') == [
         'analysis_file'
     ]
-    assert SinglecellSchemas.get_file_terms(schema, repository='ena') == []
+    assert Schemas.get_file_terms(schema, repository='ena') == []
 
 
 def test_file_field_can_go_to_both_repositories():
     schema = [term('shared_file', 'file', 'ena, zenodo')]
 
-    assert SinglecellSchemas.get_file_terms(schema, repository='ena') == ['shared_file']
-    assert SinglecellSchemas.get_file_terms(schema, repository='zenodo') == [
+    assert Schemas.get_file_terms(schema, repository='ena') == ['shared_file']
+    assert Schemas.get_file_terms(schema, repository='zenodo') == [
         'shared_file'
     ]
 
@@ -248,7 +248,7 @@ def test_file_field_can_go_to_both_repositories():
 def test_repository_match_ignores_case_and_surrounding_spaces():
     schema = [term('read_1_file', 'file', ' ENA ')]
 
-    assert SinglecellSchemas.get_file_terms(schema, repository='ena') == ['read_1_file']
+    assert Schemas.get_file_terms(schema, repository='ena') == ['read_1_file']
 
 
 def test_only_file_fields_are_routed():
@@ -258,11 +258,11 @@ def test_only_file_fields_are_routed():
         term('read_1_file', 'file', 'ena'),
     ]
 
-    assert SinglecellSchemas.get_file_terms(schema, repository='ena') == ['read_1_file']
+    assert Schemas.get_file_terms(schema, repository='ena') == ['read_1_file']
 
 
 def test_all_file_terms_are_returned_when_no_repository_is_given():
-    assert SinglecellSchemas.get_file_terms(FILE_SCHEMA) == ENA_FILES + ZENODO_FILES
+    assert Schemas.get_file_terms(FILE_SCHEMA) == ENA_FILES + ZENODO_FILES
 
 
 def test_schema_without_a_term_repository_column_sends_every_file_to_zenodo():
@@ -271,24 +271,24 @@ def test_schema_without_a_term_repository_column_sends_every_file_to_zenodo():
         for field in FILE_SCHEMA
     ]
 
-    assert SinglecellSchemas.get_file_terms(schema, repository='ena') == []
+    assert Schemas.get_file_terms(schema, repository='ena') == []
     assert (
-        SinglecellSchemas.get_file_terms(schema, repository='zenodo')
+        Schemas.get_file_terms(schema, repository='zenodo')
         == ENA_FILES + ZENODO_FILES
     )
 
 
 def test_empty_schema_has_no_file_terms():
-    assert SinglecellSchemas.get_file_terms([], repository='ena') == []
+    assert Schemas.get_file_terms([], repository='ena') == []
 
 
-# SinglecellSchemas.get_all_files
+# Schemas.get_all_files
 
 
 @pytest.fixture
 def schemas_da():
     # Skip DAComponent.__init__, which connects to MongoDB
-    return SinglecellSchemas.__new__(SinglecellSchemas)
+    return Schemas.__new__(Schemas)
 
 
 def test_only_ena_files_are_collected_for_ena(schemas_da):
@@ -352,15 +352,15 @@ def mock_schema_loading():
     parent_map = {'file': {'study': 'study_id'}}
 
     with mock.patch.object(
-        SinglecellSchemas, '__init__', return_value=None
+        Schemas, '__init__', return_value=None
     ), mock.patch.object(
-        SinglecellSchemas, 'get_schema', return_value=SCHEMAS
+        Schemas, 'get_schema', return_value=SCHEMAS
     ) as get_schema, mock.patch.object(
-        SinglecellSchemas, 'get_term_mapping', return_value={}
+        Schemas, 'get_term_mapping', return_value={}
     ), mock.patch.object(
-        SinglecellSchemas, 'get_key_map', return_value=(identifier_map, {})
+        Schemas, 'get_key_map', return_value=(identifier_map, {})
     ), mock.patch.object(
-        SinglecellSchemas, 'get_parent_map', return_value=parent_map
+        Schemas, 'get_parent_map', return_value=parent_map
     ):
         yield get_schema
 
@@ -598,7 +598,7 @@ def pending_check():
         # The study's schema isn't known so, it is found in any records collection
         singlecell_class = mock.MagicMock(return_value=singlecell)
         singlecell_class.find_record.return_value = singlecell_record
-        schemas = SinglecellSchemas.__new__(SinglecellSchemas)
+        schemas = Schemas.__new__(Schemas)
         schemas.get_schema = mock.MagicMock(return_value=SCHEMAS)
         file_transfer = mock.MagicMock()
         file_transfer.get_all_records_columns.return_value = transfers
@@ -608,7 +608,7 @@ def pending_check():
         ), mock.patch.object(
             copo_single_cell, 'Singlecell', singlecell_class
         ), mock.patch.object(
-            copo_single_cell, 'SinglecellSchemas', return_value=schemas
+            copo_single_cell, 'Schemas', return_value=schemas
         ), mock.patch.object(
             copo_single_cell, 'EnaFileTransfer', return_value=file_transfer
         ):
