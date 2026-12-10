@@ -113,7 +113,7 @@ def _poll_singlecell_study_accession(
     # straight away rather than waiting for the timeout.
     code = (
         "from src.apps.copo_schema_submission.utils.da import SchemaRecords\n"
-        f"records = SchemaRecords(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
+        f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='COPO_SINGLE_CELL').execute_query({{'profile_id': {profile_id!r}}})\n"
         "study = {}\n"
         "for r in records:\n"
         "    for s in r.get('components', {}).get('study', []):\n"
