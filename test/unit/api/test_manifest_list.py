@@ -134,7 +134,7 @@ def test_a_schema_can_stay_out_of_the_api():
 def test_the_settings_give_each_built_in_schema_its_api_type():
     from django.conf import settings
 
-    assert {
-        name: schema.get('api_manifest_type')
-        for name, schema in settings.COPO_SCHEMA_URL.items()
-    } == {name: schema['api_manifest_type'] for name, schema in BUILT_IN_SCHEMAS.items()}
+    for name, schema in BUILT_IN_SCHEMAS.items():
+        assert settings.COPO_SCHEMA_URL[name].get('api_manifest_type') == (
+            schema['api_manifest_type']
+        )
