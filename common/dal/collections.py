@@ -29,20 +29,16 @@ COMPONENT_COLLECTIONS = {
     'enaChecklist': 'EnaChecklistCollection',
     'enaFileTransfer': 'EnaFileTransferCollection',
     'group': 'GroupCollection',
-    # Records made from image manifests (the COPO_IMAGE_* schemas' records)
     'images': 'ImageCollection',
     'metadata_template': 'MetadataTemplateCollection',
     'person': 'PersonCollection',
     'profile': 'Profiles',
     'publication': 'PublicationCollection',
     'read': 'SampleCollection',  # Read objects are stored on sample records
-    # Records made from reads manifests (the COPO_READ schema's records). The
-    # reads of the older reads component are stored on sample records instead
-    'reads_schema': 'ReadCollection',
+    'reads_schema': 'ReadCollection', # Records made from reads manifests (i.e. COPO_READ schema's records)
     'repository': 'RepositoryCollection',
     'sample': 'SampleCollection',
-    # Schemas of every schema-based submission e.g. single-cell, not only single-cell's
-    'schemas': 'SchemasCollection',
+    'schemas': 'SchemasCollection', # Schemas of every schema-based submission
     'seqannotation': 'SeqAnnotationCollection',
     'singlecell': 'SingleCellCollection',
     'source': 'SourceCollection',

@@ -578,7 +578,9 @@ class SchemaHandler:
                         1,
                         0,
                         [
-                            checklist_id,
+                            # The checklist the manifest is written for, also
+                            # when every checklist's manifest is written
+                            checklist,
                             'Used by COPO to check the manifest. Do not edit.',
                         ],
                     )
