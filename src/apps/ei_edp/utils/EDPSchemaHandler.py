@@ -233,9 +233,17 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         checklists = singlecell_schema['checklists']
         # component_names = singlecell_schema["components"]
 
+        # LIMS manifests are only generated for a profile's batch of samples so,
+        # unlike other schemas, no blank manifest file is written when the
+        # schema is updated (as it does not pass a profile or a file).
+        if not profile_id and file_path is None:
+            return
+
         profile = Profile().get_record(profile_id)
         if not profile:
-            raise Exception(MESSAGES['profile_not_found'].format(profile_id=profile_id))
+            raise Exception(
+                MESSAGES['profile_not_found'].format(profile_id=profile_id, profile_title='')
+            )
 
         sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, None)
 
