@@ -28,6 +28,9 @@ def get_titled_data_function(text=""):
         .replace("Other ", "other ")
         .replace(" Vib ", " VIB ")
         .replace("Usa", "USA")
+        .replace("Associated GAL", "associated GAL")
+        .replace("Análisis Genómico", "Analisis Genomico")
+        .replace("Center Tübingen", "Center Tuebingen")
     )
 
 
