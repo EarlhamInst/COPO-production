@@ -23,7 +23,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from common.dal.profile_da import Profile
 from common.ena_utils.generic_helper import notify_singlecell_status
 from common.utils.logger import Logger
-from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Schemas
 from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
@@ -793,7 +793,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
             if sample_df is not None and {SAMPLE_ID, SUBMITTER_SAMPLE_REFERENCE} <= set(
                 sample_df.columns
             ):
-                schemas = SinglecellSchemas().get_schema(
+                schemas = Schemas().get_schema(
                     schema_name=self.schema_name, target_id=self.checklist_id
                 )
                 submitted_references = get_submitted_sample_references(

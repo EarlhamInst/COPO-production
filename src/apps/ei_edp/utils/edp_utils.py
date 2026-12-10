@@ -15,7 +15,7 @@ from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.logger import Logger
 from src.apps.copo_core.models import User
-from src.apps.copo_single_cell_submission.utils.da import Singlecell, SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Singlecell, Schemas
 
 from .constants import (
     BATCH_DATE_MODIFIED,
@@ -640,7 +640,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         }
 
     record_components = records.get('components', {})
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=records['schema_name'], target_id=records['checklist_id']
     )
 
@@ -783,7 +783,7 @@ def check_lims_blank_manifest(profile, batch_id=''):
         return {'status': 'warning', 'message': MESSAGES['no_linked_samples']}
 
     schemas = (
-        SinglecellSchemas()
+        Schemas()
         .get_collection_handle()
         .find_one({'name': EDP_SCHEMA_NAME})['schemas']
     )

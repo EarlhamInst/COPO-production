@@ -189,7 +189,7 @@ def load(path):
         },
     }
     with mock.patch.object(edp_module, 'Profile') as profile, mock.patch.object(
-        edp_module, 'SinglecellSchemas'
+        edp_module, 'Schemas'
     ), mock.patch.object(edp_module, 'notify_singlecell_status') as notify:
         profile.return_value.get_record.return_value = {
             'sapio_project_id': PROJECT_ID,

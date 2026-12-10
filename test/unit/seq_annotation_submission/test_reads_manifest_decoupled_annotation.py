@@ -294,7 +294,7 @@ def test_each_row_has_its_own_webin_cli_folder(register):
 
 @pytest.fixture
 def schemas():
-    with mock.patch.object(ena_submission, 'SinglecellSchemas') as singlecell_schemas:
+    with mock.patch.object(ena_submission, 'Schemas') as singlecell_schemas:
         singlecell_schemas.return_value.get_key_map.return_value = (
             {COMPONENT: IDENTIFIER, 'study': 'study_id'},
             {},
@@ -359,7 +359,7 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
     ) as submission, mock.patch.object(
         ena_submission, 'Singlecell'
     ) as singlecell_da, mock.patch.object(
-        ena_submission, 'SinglecellSchemas'
+        ena_submission, 'Schemas'
     ) as singlecell_schemas, mock.patch.object(
         ena_submission, 'EnaSubmissionHelper'
     ) as helper_class, mock.patch.object(

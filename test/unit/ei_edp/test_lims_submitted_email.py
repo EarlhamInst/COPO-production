@@ -169,7 +169,7 @@ def submit(result):
     with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
         edp_utils, 'Singlecell'
     ) as singlecell, mock.patch.object(
-        edp_utils, 'SinglecellSchemas'
+        edp_utils, 'Schemas'
     ) as schemas_da, mock.patch.object(
         edp_utils, 'find_batch_by_study_id', return_value=BATCH
     ), mock.patch.object(

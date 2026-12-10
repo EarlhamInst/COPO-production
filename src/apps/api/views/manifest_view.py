@@ -26,7 +26,7 @@ from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
 from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
 from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
-    SinglecellSchemas,
+    Schemas,
 )
 
 
@@ -148,7 +148,7 @@ def populate_manifest_table(request):
 
     checklist_service = EnaChecklist()
     profile_service = ProfileType()
-    singlecell_service = SinglecellSchemas()
+    singlecell_service = Schemas()
 
     # COPO samples
     copo_sample_checklists = checklist_service.get_general_sample_checklists_no_fields()

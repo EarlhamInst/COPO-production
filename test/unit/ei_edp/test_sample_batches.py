@@ -880,7 +880,7 @@ def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
     with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
         edp_utils, 'Singlecell'
     ) as singlecell_da, mock.patch.object(
-        edp_utils, 'SinglecellSchemas'
+        edp_utils, 'Schemas'
     ), mock.patch.object(
         edp_utils, 'get_lims_adapter'
     ) as get_lims_adapter:

@@ -28,7 +28,7 @@ from common.utils.logger import Logger
 from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
 
 from . import ena_submission, zenodo_submission
-from .da import ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE, Singlecell, SinglecellSchemas
+from .da import ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE, Singlecell, Schemas
 
 l = Logger()
 
@@ -205,7 +205,7 @@ def generate_singlecell_record(
 
     # Load the full schema definition for all components under this checklist
     schemas = (
-        SinglecellSchemas().get_schema(
+        Schemas().get_schema(
             schema_name=schema_name, schemas=dict(), target_id=checklist_id
         )
         if schema_name and checklist_id
@@ -213,7 +213,7 @@ def generate_singlecell_record(
     )
 
     # Determine the data files that repositories should receive
-    repository_data_files = SinglecellSchemas.get_file_labels_by_repository(schemas)
+    repository_data_files = Schemas.get_file_labels_by_repository(schemas)
 
     if not studies:
         return dict(
@@ -231,7 +231,7 @@ def generate_singlecell_record(
     if checklist_id:
         repositories = set()
         # Get the mapping of which repositories each component submits to (e.g. ena, zenodo)
-        submission_repository_df = SinglecellSchemas().get_submission_repository(
+        submission_repository_df = Schemas().get_submission_repository(
             schema_name=schema_name
         )
         submisison_repository_component_map = submission_repository_df.to_dict('index')
@@ -365,7 +365,7 @@ def generate_singlecell_record(
                     )
 
         # Collect all filenames referenced in any component of this single-cell record
-        files = SinglecellSchemas().get_all_files(
+        files = Schemas().get_all_files(
             singlecell=singlecell[0], schemas=schemas
         )
 
@@ -760,13 +760,13 @@ def delete_singlecell_records(
         return dict(status='error', message="Profile not found!")
 
     # Load schema definitions and build relationship maps for the component hierarchy
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=checklist_id
     )
-    identifier_map, foreignkey_map = SinglecellSchemas().get_key_map(
+    identifier_map, foreignkey_map = Schemas().get_key_map(
         schemas
     )  # Maps component → primary key, component → foreign keys
-    child_map = SinglecellSchemas().get_child_map(
+    child_map = Schemas().get_child_map(
         foreignkey_map
     )  # Maps parent component → {child_component: foreign_key}
 
@@ -923,7 +923,7 @@ def delete_singlecell_records(
         if singlecell_data["components"]:
             # Reset study-level submission status to "pending" for all repositories,
             # since the data has changed and needs re-submission
-            submission_repository_df = SinglecellSchemas().get_submission_repository(
+            submission_repository_df = Schemas().get_submission_repository(
                 schema_name=schema_name
             )
             submission_repository_component_map = submission_repository_df.to_dict(
@@ -1071,7 +1071,7 @@ def submit_singlecell(
     repository_label = settings.REPOSITORY_LABELS.get(repository, repository.upper())
 
     # Get the repository configuration for each component to determine valid submission targets
-    submission_repository_df = SinglecellSchemas().get_submission_repository(
+    submission_repository_df = Schemas().get_submission_repository(
         schema_name=singlecell["schema_name"]
     )
     submission_repository_component_map = submission_repository_df.to_dict('index')
@@ -1178,12 +1178,12 @@ def submit_singlecell(
     )
 
     # Prepare file transfer records for all files referenced in the singlecell record
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=singlecell.get("schema_name", singlecell["schema_name"]),
         schemas=dict(),
         target_id=singlecell["checklist_id"],
     )
-    files = SinglecellSchemas().get_all_files(
+    files = Schemas().get_all_files(
         singlecell=singlecell, schemas=schemas, repository=repository
     )
     if files:
@@ -1320,7 +1320,7 @@ def submit_singlecell(
             process_zenodo_submission.delay()
 
         submission_id = str(submissions[0]["_id"])
-        repository_data_files = SinglecellSchemas.get_file_labels_by_repository(schemas)
+        repository_data_files = Schemas.get_file_labels_by_repository(schemas)
 
         return dict(
             status='success',
@@ -1363,16 +1363,16 @@ def get_accession(
 
     schema_name = singlecell["schema_name"]
 
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=singlecell["checklist_id"]
     )
 
     repositories = set()
-    submission_repository_df = SinglecellSchemas().get_submission_repository(
+    submission_repository_df = Schemas().get_submission_repository(
         schema_name=schema_name
     )
     submission_repository_component_map = submission_repository_df.to_dict('index')
-    identifier_map, foreignkey_map = SinglecellSchemas().get_key_map(schemas=schemas)
+    identifier_map, foreignkey_map = Schemas().get_key_map(schemas=schemas)
     submission_repository = {}
 
     for component, repositories in submission_repository_component_map.items():
@@ -1581,12 +1581,12 @@ def update_submission_pending():
                 continue
 
             # Get the files routed to the submission's repository
-            schemas = SinglecellSchemas().get_schema(
+            schemas = Schemas().get_schema(
                 schema_name=singlecell["schema_name"],
                 schemas=dict(),
                 target_id=singlecell["checklist_id"],
             )
-            files = SinglecellSchemas().get_all_files(
+            files = Schemas().get_all_files(
                 singlecell=singlecell, schemas=schemas, repository=sub.get("repository")
             )
 
@@ -1648,7 +1648,7 @@ def make_snapshot(profile_id, target_ids, target_id, checklist_id, study_id):
 
     #update snapshot version of the singlecell record
     bytesstring = BytesIO()
-    schemas = SinglecellSchemas().get_collection_handle().find_one({"name": singlecell["schema_name"]})
+    schemas = Schemas().get_collection_handle().find_one({"name": singlecell["schema_name"]})
     SingleCellSchemasHandler().write_manifest(singlecell_schema=schemas, checklist_id=singlecell["checklist_id"], singlecell=singlecell, file_path=bytesstring)
 
     with open("my_file.txt", "wb") as binary_file:

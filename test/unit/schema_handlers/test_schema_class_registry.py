@@ -19,7 +19,7 @@ from common.schemas.schema_handlers.registry import (
     register_default_schema_classes,
     register_schema_classes,
 )
-from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Schemas
 from src.apps.copo_single_cell_submission.utils.schema_checks import check_schema_sheets
 from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
@@ -131,7 +131,7 @@ def test_single_cell_classes_extend_the_shared_base_classes():
 def test_single_cell_handler_sets_its_schema_specific_pieces():
     handler = SingleCellSchemasHandler()
 
-    assert handler.schema_da_class is SinglecellSchemas
+    assert handler.schema_da_class is Schemas
     assert handler.check_schema_sheets is check_schema_sheets
     assert handler.term_url_name == 'copo_single_cell_submission:display_term'
 
@@ -141,7 +141,7 @@ def test_single_cell_spreadsheet_loads_the_single_cell_validators():
     with mock.patch(
         'common.schemas.schema_handlers.base.ThreadLocal'
     ), mock.patch.object(
-        SinglecellSchemas, 'get_collection_handle'
+        Schemas, 'get_collection_handle'
     ) as get_collection_handle:
         get_collection_handle.return_value.find_one.return_value = {
             'schemas': {},
@@ -156,7 +156,7 @@ def test_single_cell_spreadsheet_loads_the_single_cell_validators():
             component='singlecell',
         )
 
-    assert spreadsheet.schema_da_class is SinglecellSchemas
+    assert spreadsheet.schema_da_class is Schemas
     assert spreadsheet.required_validators
     assert spreadsheet.overall_validators
     assert {v.__module__ for v in spreadsheet.required_validators} == {

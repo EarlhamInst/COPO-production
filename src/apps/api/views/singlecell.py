@@ -10,7 +10,7 @@ from common.dal.copo_da import DataFile
 from common.utils.helpers import get_not_deleted_flag
 from common.utils.logger import Logger
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_single_cell_submission.utils.da import Singlecell, SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Singlecell, Schemas
 from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
@@ -21,7 +21,7 @@ l = Logger()
 
 def get_current_supported_checklists(request, schema_name):
     schema_name = schema_name.upper()
-    checklists = SinglecellSchemas().get_checklists(schema_name=schema_name)
+    checklists = Schemas().get_checklists(schema_name=schema_name)
     if not checklists:
         return JsonResponse(
             {

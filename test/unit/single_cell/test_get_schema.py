@@ -8,7 +8,7 @@ when a field is split into one row per checklist, each with its own regex.
 
 import copy
 
-from src.apps.copo_single_cell_submission.utils.da import SinglecellSchemas
+from src.apps.copo_single_cell_submission.utils.da import Schemas
 
 # Checklist names for PacBio Pre-made and Illumina Pre-made manifests
 PACBIO = 'version_pacbio_premade'
@@ -42,7 +42,7 @@ def term_regexes(schema, component='index'):
 
 
 def test_includes_only_the_fields_in_the_checklist():
-    schema = SinglecellSchemas().get_schema(
+    schema = Schemas().get_schema(
         schemas=copy.deepcopy(SCHEMAS), target_id=ILLUMINA
     )
 
@@ -57,14 +57,14 @@ def test_includes_only_the_fields_in_the_checklist():
 def test_leaves_the_schemas_passed_in_unchanged():
     schemas = copy.deepcopy(SCHEMAS)
 
-    SinglecellSchemas().get_schema(schemas=schemas, target_id=PACBIO)
+    Schemas().get_schema(schemas=schemas, target_id=PACBIO)
 
     assert schemas == SCHEMAS
 
 
 def test_same_schemas_can_be_filtered_for_each_checklist():
     schemas = copy.deepcopy(SCHEMAS)
-    da = SinglecellSchemas()
+    da = Schemas()
 
     pacbio = da.get_schema(schemas=schemas, target_id=PACBIO)
     illumina = da.get_schema(schemas=schemas, target_id=ILLUMINA)
@@ -80,7 +80,7 @@ def test_same_schemas_can_be_filtered_for_each_checklist():
 
 
 def test_get_schemas_filters_each_checklist_from_the_full_schemas():
-    result = SinglecellSchemas().get_schemas(
+    result = Schemas().get_schemas(
         schema_name='', schemas=copy.deepcopy(SCHEMAS), target_ids=[PACBIO, ILLUMINA]
     )
 
@@ -97,4 +97,4 @@ def test_get_schemas_filters_each_checklist_from_the_full_schemas():
 def test_returns_the_schemas_unchanged_without_a_checklist():
     schemas = copy.deepcopy(SCHEMAS)
 
-    assert SinglecellSchemas().get_schema(schemas=schemas) is schemas
+    assert Schemas().get_schema(schemas=schemas) is schemas

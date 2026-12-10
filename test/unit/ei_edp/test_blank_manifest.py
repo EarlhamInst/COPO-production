@@ -24,7 +24,7 @@ PROFILE = {'sapio_project_id': PROJECT_ID, 'sample_batches': [BATCH]}
 
 def check(profile, lims_samples=(), batch_id=''):
     with mock.patch.object(
-        edp_utils, 'SinglecellSchemas'
+        edp_utils, 'Schemas'
     ) as schemas_da, mock.patch.object(
         edp_module, 'get_lims_adapter'
     ) as get_lims_adapter:

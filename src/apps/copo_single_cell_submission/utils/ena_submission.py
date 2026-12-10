@@ -11,7 +11,7 @@ from common.repositories import credentials as credential_resolver
 from common.utils.helpers import get_env, get_not_deleted_flag
 from common.utils.logger import Logger
 
-from .da import Singlecell, SinglecellSchemas
+from .da import Singlecell, Schemas
 
 l = Logger()
 
@@ -148,17 +148,17 @@ def process_pending_submission_ena():
 
                 modify_submission_xml_path = context['value']
                 schema_name = singlecell["schema_name"]
-                schemas = SinglecellSchemas().get_schema(
+                schemas = Schemas().get_schema(
                     schema_name=schema_name,
                     schemas=dict(),
                     target_id=singlecell["checklist_id"],
                 )
-                term_mapping = SinglecellSchemas().get_term_mapping(
+                term_mapping = Schemas().get_term_mapping(
                     schema_name=schema_name
                 )
 
                 submission_repository_df = (
-                    SinglecellSchemas().get_submission_repository(
+                    Schemas().get_submission_repository(
                         schema_name=schema_name
                     )
                 )
@@ -384,12 +384,12 @@ def _prepare_decoupled_annotation_submission(
     singlecell, component_name='sequencing_annotation_gff3_file'
 ):
     # Return a reads manifest's (under Biodata profiles) decoupled annotation rows and their identifier column.
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=singlecell.get('schema_name', ''),
         schemas=dict(),
         target_id=singlecell.get('checklist_id', ''),
     )
-    identifier_map, _ = SinglecellSchemas().get_key_map(schemas=schemas)
+    identifier_map, _ = Schemas().get_key_map(schemas=schemas)
     identifier = identifier_map.get(component_name, '')
 
     components = singlecell.get('components', {})
@@ -417,14 +417,14 @@ def _prepare_analysis_submission(
     schema_name = singlecell.get("schema_name", "")
     components = singlecell.get("components", {})
 
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=checklist_id
     )
-    term_mapping = SinglecellSchemas().get_term_mapping(schema_name=schema_name)
+    term_mapping = Schemas().get_term_mapping(schema_name=schema_name)
 
-    identifier_map, foreign_key_map = SinglecellSchemas().get_key_map(schemas=schemas)
-    parent_map = SinglecellSchemas().get_parent_map(foreign_key_map)
-    child_map = SinglecellSchemas().get_child_map(foreign_key_map)
+    identifier_map, foreign_key_map = Schemas().get_key_map(schemas=schemas)
+    parent_map = Schemas().get_parent_map(foreign_key_map)
+    child_map = Schemas().get_child_map(foreign_key_map)
     analysis_component_data = components.get(component_name, [])
     if not analysis_component_data:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), dict()
@@ -571,14 +571,14 @@ def _prepare_assembly_submission(singlecell, component_name="assembly"):
     schema_name = singlecell.get("schema_name", "")
     components = singlecell.get("components", {})
 
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=checklist_id
     )
-    term_mapping = SinglecellSchemas().get_term_mapping(schema_name=schema_name)
+    term_mapping = Schemas().get_term_mapping(schema_name=schema_name)
 
-    identifier_map, foreign_key_map = SinglecellSchemas().get_key_map(schemas=schemas)
-    parent_map = SinglecellSchemas().get_parent_map(foreign_key_map)
-    child_map = SinglecellSchemas().get_child_map(foreign_key_map)
+    identifier_map, foreign_key_map = Schemas().get_key_map(schemas=schemas)
+    parent_map = Schemas().get_parent_map(foreign_key_map)
+    child_map = Schemas().get_child_map(foreign_key_map)
     assembly_component_data = components.get(component_name, [])
     if not assembly_component_data:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), dict()
@@ -717,11 +717,11 @@ def merge_parent_component(singlecell, schemas, component_name, component_df):
     checklist_id = singlecell.get("checklist_id", "")
     schema_name = singlecell.get("schema_name", "")
 
-    # schemas = SinglecellSchemas().get_schema(schema_name=schema_name, target_id=checklist_id)
-    term_mapping = SinglecellSchemas().get_term_mapping(schema_name=schema_name)
+    # schemas = Schemas().get_schema(schema_name=schema_name, target_id=checklist_id)
+    term_mapping = Schemas().get_term_mapping(schema_name=schema_name)
 
-    identifier_map, foreign_key_map = SinglecellSchemas().get_key_map(schemas=schemas)
-    parent_map = SinglecellSchemas().get_parent_map(foreign_key_map)
+    identifier_map, foreign_key_map = Schemas().get_key_map(schemas=schemas)
+    parent_map = Schemas().get_parent_map(foreign_key_map)
 
     component_df = _merge_paranent_data(
         component_df=component_df,
@@ -740,13 +740,13 @@ def _prepare_file_submission(singlecell, file_component_name="file"):
     schema_name = singlecell.get("schema_name", "")
     components = singlecell.get("components", {})
 
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=schema_name, schemas=dict(), target_id=checklist_id
     )
-    term_mapping = SinglecellSchemas().get_term_mapping(schema_name=schema_name)
+    term_mapping = Schemas().get_term_mapping(schema_name=schema_name)
 
-    identifier_map, foreign_key_map = SinglecellSchemas().get_key_map(schemas=schemas)
-    parent_map = SinglecellSchemas().get_parent_map(foreign_key_map)
+    identifier_map, foreign_key_map = Schemas().get_key_map(schemas=schemas)
+    parent_map = Schemas().get_parent_map(foreign_key_map)
     file_component_data = components.get(file_component_name, [])
     if not file_component_data:
         return pd.DataFrame(), identifier_map, []
@@ -762,7 +762,7 @@ def _prepare_file_submission(singlecell, file_component_name="file"):
     # Fields from the schema that have `term_repository` set as 'ena'
     # and expect data files to be provided
     # NB: Fields can also be referred to as terms
-    ena_file_columns = SinglecellSchemas.get_file_terms(
+    ena_file_columns = Schemas.get_file_terms(
         file_component_schema, repository='ena'
     )
     if not ena_file_columns:
@@ -776,7 +776,7 @@ def _prepare_file_submission(singlecell, file_component_name="file"):
     # checksum fields because they should not be deposited to ENA
     non_ena_file_columns = [
         term
-        for term in SinglecellSchemas.get_file_terms(file_component_schema)
+        for term in Schemas.get_file_terms(file_component_schema)
         if term not in ena_file_columns
     ]
     file_component_df = file_component_df.drop(
@@ -1016,12 +1016,12 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
             l.error(f"Cannot find singlecell for study: {analysis_sub['study_id']}")
             return status
 
-        schemas = SinglecellSchemas().get_schema(
+        schemas = Schemas().get_schema(
             schema_name=singlecells[0]["schema_name"],
             schemas=dict(),
             target_id=singlecells[0]["checklist_id"],
         )
-        identifier_map = SinglecellSchemas().get_identifier_map(schemas=schemas)
+        identifier_map = Schemas().get_identifier_map(schemas=schemas)
 
         for id in analysis_ids:
             analysis_component_id = id.split(":")[1]
@@ -1066,12 +1066,12 @@ def _get_accession(tree, submission, analysis_sub):
     if not singlecells:
         l.error(f"Cannot find singlecell for study: {analysis_sub['study_id']}")
         return status
-    schemas = SinglecellSchemas().get_schema(
+    schemas = Schemas().get_schema(
         schema_name=singlecells[0]["schema_name"],
         schemas=dict(),
         target_id=singlecells[0]["checklist_id"],
     )
-    identifier_map = SinglecellSchemas().get_identifier_map(schemas=schemas)
+    identifier_map = Schemas().get_identifier_map(schemas=schemas)
 
     for child in tree.iter():
         if child.tag == 'ANALYSIS':
