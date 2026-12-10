@@ -147,15 +147,15 @@ def test_a_status_is_saved_in_the_collection_that_has_the_record(collections):
 def test_a_schema_based_components_page_url_names_the_component():
     url = reverse(
         'copo_single_cell_submission:copo_schema_component',
-        kwargs={'ui_component': 'images_rembi', 'profile_id': 'abc123'},
+        kwargs={'ui_component': 'rembi', 'profile_id': 'abc123'},
     )
 
-    assert url == '/copo/schemas/images_rembi/abc123/'
-    assert resolve(url).kwargs == {'ui_component': 'images_rembi', 'profile_id': 'abc123'}
+    assert url == '/copo/schemas/rembi/abc123/'
+    assert resolve(url).kwargs == {'ui_component': 'rembi', 'profile_id': 'abc123'}
 
 
 def test_the_older_page_url_with_the_schema_name_still_works():
-    match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/images_rembi')
+    match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/rembi')
 
     assert match.view_name == 'copo_single_cell_submission:copo_singlecell'
 
