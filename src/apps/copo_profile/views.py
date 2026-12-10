@@ -25,6 +25,7 @@ from common.utils.logger import Logger
 from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
 from src.apps.copo_core.profile_type_hooks import (
     get_all_profile_card_fields,
+    get_all_profile_page_scripts,
     get_profile_type_hooks,
 )
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
@@ -178,6 +179,8 @@ def copo_profile_index(request):
         context['profile_types'] = get_all_profile_types_for_options_for_user(
             request.user
         )
+        # Scripts that profile types add to the page (see `ProfileTypeHooks`)
+        context['profile_type_scripts'] = get_all_profile_page_scripts()
         return render(request, 'copo/profile/copo_profile_index.html', context)
     else:
         # Set up the profile grids that are loaded when a user scrolls down the web page

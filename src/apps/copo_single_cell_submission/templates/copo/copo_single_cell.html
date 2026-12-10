@@ -100,6 +100,7 @@
                 the icons in the navigation pane (top right):
               </p>
               <ul class="step-list">
+                {% if requires_data_files %}
                 <li>
                     <i class="material-symbols-outlined inline-nav-icon blue">folder_open</i>
                     <span class="content">— for <strong>data files</strong></span>
@@ -107,6 +108,7 @@
                      receive where applicable -->
                     <ul data-repository-files-list hidden></ul>
                 </li>
+                {% endif %}
                 <li>
                   <i class="material-symbols-outlined inline-nav-icon olive">labs</i>
                     <span class="content">— for <strong>samples</strong></span>
@@ -168,11 +170,13 @@ data-backdrop="static" data-keyboard="false">
               <div class="warning-content mb-20">
                 <p>Before uploading the <span id="span_checklist" class="text-bold"></span> manifest, please upload the following prerequisite data:</p>
                 <ul>
+                  {% if requires_data_files %}
                   <li><strong>Data files</strong>
                     <!-- Filled with the data files that each repository is supposed to 
                      receive where applicable -->
                     <ul data-repository-files-list hidden></ul>
                   </li>
+                  {% endif %}
                   <li><strong>Samples</strong></li>
                 </ul>
               </div>
@@ -278,6 +282,10 @@ data-backdrop="static" data-keyboard="false">
 <script src="{% static 'copo/js/copo_form_handlers.js' %}"></script>
 <script src="{% static 'copo/js/repository_credentials_popup.js' %}"></script>
 <script src="{% static 'copo/js/copo_single_cell.js' %}"></script>
+<!-- Scripts of the schema's own (see `SchemaHandler.page_scripts`) -->
+{% for script in page_scripts %}
+<script src="{% static script %}"></script>
+{% endfor %}
 
 
 {% endblock %}

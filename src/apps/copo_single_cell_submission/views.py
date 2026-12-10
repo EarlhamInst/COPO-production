@@ -842,6 +842,8 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
         request,
         'copo/copo_single_cell.html',
         {
+            'page_scripts': list(schema_handler.page_scripts),
+            'requires_data_files': schema_handler.requires_data_files,
             # The schema's handler can add to the page (e.g. a dropdown menu
             # that chooses what a manifest is for)
             **schema_handler.get_page_context(profile, checklist_ids_by_filter),

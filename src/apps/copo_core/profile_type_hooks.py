@@ -66,6 +66,11 @@ class ProfileTypeHooks:
         '''
         return {'details': [], 'data_attributes': {}}
 
+    def get_profile_page_scripts(self):
+        '''JavaScript files that the Work profiles page loads for the profile type
+        e.g. for its cards' action buttons, as paths for `{% static %}`.'''
+        return []
+
     # --- Samples page ---
 
     def get_sample_page_context(self, profile):
@@ -168,3 +173,17 @@ def get_all_profile_card_fields():
         get_profile_type_hooks(profile_type) for profile_type in PROFILE_TYPE_HOOKS
     ]
     return sorted({field for hook in hooks for field in hook.get_profile_card_fields()})
+
+
+def get_all_profile_page_scripts():
+    '''The JavaScript files that the Work profiles page loads for any profile type.
+
+    The page shows profiles of several types so, it loads the scripts of every
+    type, each once and in the order the types were registered.
+    '''
+    scripts = []
+    for profile_type in PROFILE_TYPE_HOOKS:
+        for script in get_profile_type_hooks(profile_type).get_profile_page_scripts():
+            if script not in scripts:
+                scripts.append(script)
+    return scripts
