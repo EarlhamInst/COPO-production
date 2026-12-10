@@ -118,15 +118,15 @@ app.conf.beat_schedule = {
         'schedule': timedelta(days=1),
     },
     'process_zenodo_submission': {
-        'task': 'src.apps.copo_single_cell_submission.tasks.process_zenodo_submission',
+        'task': 'src.apps.copo_schema_submission.tasks.process_zenodo_submission',
         'schedule': timedelta(seconds=10),
     },
     'process_ena_submission_singlecell': {
-        'task': 'src.apps.copo_single_cell_submission.tasks.process_ena_submission',
+        'task': 'src.apps.copo_schema_submission.tasks.process_ena_submission',
         'schedule': timedelta(seconds=10),
     },
     'update_zenodo_submission_pending': {
-        'task': 'src.apps.copo_single_cell_submission.tasks.update_zenodo_submission_pending',
+        'task': 'src.apps.copo_schema_submission.tasks.update_zenodo_submission_pending',
         'schedule': timedelta(seconds=10),
     },
     'process_pending_sample_submission': {
@@ -134,7 +134,7 @@ app.conf.beat_schedule = {
         'schedule': timedelta(seconds=10),
     },
     'poll_asyn_analysis_submission_receipt': {
-        'task': 'src.apps.copo_single_cell_submission.tasks.process_asyn_analysis_submission_receipt',
+        'task': 'src.apps.copo_schema_submission.tasks.process_asyn_analysis_submission_receipt',
         'schedule': timedelta(seconds=10),
     },
     'sync_system_records_with_ena': {

@@ -30,15 +30,25 @@ urlpatterns = [
     path(
         settings.SCHEMA_SUBMISSION_URL_PREFIX,
         include(
-            'src.apps.copo_single_cell_submission.urls',
+            'src.apps.copo_schema_submission.urls',
+            namespace='copo_schema_submission',
+        ),
+    ),
+    # The app's old namespace, so that `Component.reverse_url` values saved
+    # before the app was renamed still reverse. Re-running `setup_profile_types`
+    # saves the new namespace
+    path(
+        settings.SCHEMA_SUBMISSION_URL_PREFIX,
+        include(
+            'src.apps.copo_schema_submission.urls',
             namespace='copo_single_cell_submission',
         ),
     ),
     path(
         settings.SCHEMA_SUBMISSION_LEGACY_URL_PREFIX,
         include(
-            'src.apps.copo_single_cell_submission.urls',
-            namespace='copo_single_cell_submission_legacy',
+            'src.apps.copo_schema_submission.urls',
+            namespace='copo_schema_submission_legacy',
         ),
     ),
     path(

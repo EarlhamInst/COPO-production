@@ -11,11 +11,11 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from src.apps.copo_single_cell_submission.utils import schema_checks
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils import schema_checks
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     l as handler_logger,
 )
 

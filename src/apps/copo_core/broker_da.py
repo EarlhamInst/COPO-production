@@ -19,7 +19,7 @@ from src.apps.copo_file.utils import CopoFiles as copo_file
 from src.apps.copo_read_submission.utils import ena_read
 from src.apps.copo_sample.utils import copo_sample
 from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
-from src.apps.copo_single_cell_submission.utils import copo_single_cell
+from src.apps.copo_schema_submission.utils import copo_single_cell
 
 
 class BrokerDA:

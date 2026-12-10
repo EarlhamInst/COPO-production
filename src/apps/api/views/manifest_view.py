@@ -25,7 +25,7 @@ from common.lookup import lookup as lk
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
 from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
-from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
+from src.apps.copo_schema_submission.utils.copo_single_cell import (
     Schemas,
 )
 

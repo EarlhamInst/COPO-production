@@ -4,7 +4,7 @@ from django.shortcuts import render
 from common.dal.profile_da import Profile
 from common.utils.helpers import get_not_deleted_flag
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 
 @login_required
@@ -14,7 +14,7 @@ def copo_accessions_schema(request, profile_id, ui_component):
     profile = Profile().get_record(profile_id)
 
     # The profile's studies of every schema
-    studies = Singlecell.find_records(
+    studies = SchemaRecords.find_records(
         profile_id=profile_id,
         filter_by={"profile_id": profile_id, "deleted": get_not_deleted_flag()},
         projection={

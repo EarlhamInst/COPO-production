@@ -14,7 +14,7 @@ Repository columns are titled with the repository's label e.g. 'Status for CKAN'
 import pytest
 from django.test import override_settings
 
-from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
+from src.apps.copo_schema_submission.utils.copo_single_cell import (
     _apply_accession_links,
     _render_repo_accession_function,
     get_column_title,

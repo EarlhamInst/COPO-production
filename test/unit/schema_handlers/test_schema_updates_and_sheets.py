@@ -21,7 +21,7 @@ from common.schemas.schema_handlers import base, registry
 from common.schemas.schema_handlers.base import SchemaHandler
 from common.schemas.schema_handlers.registry import register_schema_classes
 from common.schemas.schema_handlers.update import update_all_schemas
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
 

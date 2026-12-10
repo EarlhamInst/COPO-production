@@ -28,7 +28,7 @@ from src.apps.copo_core.management.commands.move_biodata_profile_uploads import 
     SKIP,
     plan_moves,
 )
-from src.apps.copo_single_cell_submission.utils import upload_paths
+from src.apps.copo_schema_submission.utils import upload_paths
 
 ROOT = '/copo/local_uploads'
 PROFILE = 'p1'

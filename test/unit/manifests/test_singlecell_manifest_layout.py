@@ -7,7 +7,7 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from common.utils.manifest_layout import DATA_START_ROW, SEPARATOR_TEXT
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
 

@@ -9,7 +9,7 @@ from common.dal.submission_da import Submission
 from common.utils.helpers import get_not_deleted_flag, notify_singlecell_status
 from common.utils.logger import Logger
 
-from .da import Singlecell, Schemas
+from .da import SchemaRecords, Schemas
 from .SingleCellSchemasHandler import SingleCellSchemasHandler
 from .zenodo.deposition import Zenodo_deposition
 
@@ -38,7 +38,7 @@ def process_pending_submission_zendo():
             )
 
             singlecell = (
-                Singlecell.find_record(
+                SchemaRecords.find_record(
                     {
                         "profile_id": sub["profile_id"],
                         "study_id": study_id,
@@ -239,7 +239,7 @@ def process_pending_submission_zendo():
                 # Record the failed submission to Zenodo by recording
                 # the error on the study and setting the status to 'pending'
                 try:
-                    Singlecell().update_component_status(
+                    SchemaRecords().update_component_status(
                         id=str(singlecell["_id"]),
                         component="study",
                         identifier="study_id",
@@ -256,7 +256,7 @@ def process_pending_submission_zendo():
                 )
                 continue
 
-            Singlecell().update_component_status(
+            SchemaRecords().update_component_status(
                 id=singlecell["_id"],
                 component="study",
                 identifier="study_id",
@@ -325,7 +325,7 @@ def publish_zendo(profile_id, deposition_id, singlecell):
                 "doi": deposition.get("doi", ""),
             }
         deposition = Zenodo_deposition().publish(_id=deposition_id)
-        Singlecell().update_component_status(
+        SchemaRecords().update_component_status(
             id=singlecell["_id"],
             component="study",
             identifier="study_id",

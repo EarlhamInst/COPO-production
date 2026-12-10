@@ -22,7 +22,7 @@ from .validator.validation_messages import MESSAGES
 class SingleCellSchemasHandler(SchemaHandler):
     schema_da_class = Schemas
     check_schema_sheets = staticmethod(check_schema_sheets)
-    term_url_name = 'copo_single_cell_submission:display_term'
+    term_url_name = 'copo_schema_submission:display_term'
 
 
 class SinglecellschemasSpreadsheet(SchemaSpreadsheet):

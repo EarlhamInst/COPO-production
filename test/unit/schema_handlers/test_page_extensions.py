@@ -19,8 +19,8 @@ from src.apps.copo_core.profile_type_hooks import (
     get_all_profile_page_scripts,
     register_profile_type_hooks,
 )
-from src.apps.copo_single_cell_submission import views
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission import views
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
 from test.unit.single_cell.test_component_descriptions import undecorated_view
@@ -34,7 +34,7 @@ class OwnPageHandler(SingleCellSchemasHandler):
 def page_context(handler_class):
     with mock.patch.object(views, 'Profile'), mock.patch.object(
         views, 'Schemas'
-    ) as schemas, mock.patch.object(views, 'Singlecell'), mock.patch.object(
+    ) as schemas, mock.patch.object(views, 'SchemaRecords'), mock.patch.object(
         views.Component, 'objects'
     ), mock.patch.object(
         views, 'get_schema_class', return_value=handler_class

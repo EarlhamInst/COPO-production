@@ -40,7 +40,7 @@ from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_core.record_actions import get_record_action
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 from .broker_da import BrokerDA, BrokerVisuals
 from .models import Banner, Component, TourProgress
@@ -55,7 +55,7 @@ da_dict = dict(
     files=s3,
     taggedseq=TaggedSequence,
     read=Sample,
-    singlecell=Singlecell,
+    singlecell=SchemaRecords,
 )
 """
 @login_required

@@ -33,8 +33,8 @@ from django.conf import settings
 from django.core.management import BaseCommand
 
 from common.dal.copo_da import DataFile, EnaFileTransfer
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
-from src.apps.copo_single_cell_submission.utils.upload_paths import get_upload_folders
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
+from src.apps.copo_schema_submission.utils.upload_paths import get_upload_folders
 
 MOVE = 'move'
 SKIP = 'skip'
@@ -44,7 +44,7 @@ def plan_moves(datafiles, schema_by_study, upload_folders, local_upload_path):
     '''Decide what to do with each data file.
 
     datafiles:        DataFile records (_id, profile_id, study_id, file_location)
-    schema_by_study:  {(profile_id, study_id): schema_name} from Singlecell records
+    schema_by_study:  {(profile_id, study_id): schema_name} from SchemaRecords records
     upload_folders:   {schema_name: upload_folder} from Component records
     local_upload_path: settings.LOCAL_UPLOAD_PATH
 
@@ -107,7 +107,7 @@ class Command(BaseCommand):
         # Studies of every schema's records collection
         schema_by_study = {
             (r.get('profile_id', ''), r.get('study_id', '')): r.get('schema_name', '')
-            for records in Singlecell.all_collections()
+            for records in SchemaRecords.all_collections()
             for r in records.get_collection_handle().find(
                 {}, {'profile_id': 1, 'study_id': 1, 'schema_name': 1}
             )

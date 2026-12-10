@@ -2,7 +2,7 @@
 
 The records made from a schema's manifests (e.g. single-cell studies) are
 stored in the collection of the records component that the schema registers,
-or in `SingleCellCollection` by default. `Singlecell` uses the schema's
+or in `SingleCellCollection` by default. `SchemaRecords` uses the schema's
 collection when the schema is known and searches every schema's collection
 when only a study or record ID is known.
 '''
@@ -22,8 +22,8 @@ from common.schemas.schema_handlers.registry import (
 from django.urls import resolve, reverse
 
 from src.apps.copo_core.management.commands import migrate_schema_collections
-from src.apps.copo_single_cell_submission.utils import da
-from src.apps.copo_single_cell_submission.utils.da import Singlecell
+from src.apps.copo_schema_submission.utils import da
+from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 RECORD_ID = ObjectId()
 
@@ -86,37 +86,37 @@ def test_schemas_of_every_submission_are_stored_in_the_schemas_collection():
 
 
 def test_a_schemas_records_are_read_from_its_collection(collections, other_schema):
-    assert Singlecell(schema_name=other_schema).get_collection_handle() is (
+    assert SchemaRecords(schema_name=other_schema).get_collection_handle() is (
         collections['other_records']
     )
-    assert Singlecell().get_collection_handle() is collections['singlecell']
+    assert SchemaRecords().get_collection_handle() is collections['singlecell']
 
 
 def test_a_study_is_found_in_whichever_collection_it_is_in(collections, other_schema):
     record = {'_id': RECORD_ID, 'schema_name': other_schema}
     collections['other_records'].find_one.return_value = record
 
-    found = Singlecell.find_record({'study_id': 'S1'}, {'components': 1})
+    found = SchemaRecords.find_record({'study_id': 'S1'}, {'components': 1})
 
     assert found == record
     # The schema name is always returned to find the record again
     collections['other_records'].find_one.assert_called_once_with(
         {'study_id': 'S1'}, {'components': 1, 'schema_name': 1}
     )
-    assert Singlecell.for_record(found).get_collection_handle() is (
+    assert SchemaRecords.for_record(found).get_collection_handle() is (
         collections['other_records']
     )
 
 
 def test_a_missing_study_is_not_found(collections):
-    assert Singlecell.find_record({'study_id': 'S1'}) is None
+    assert SchemaRecords.find_record({'study_id': 'S1'}) is None
 
 
 def test_studies_are_listed_from_every_collection(collections):
     for name, handle in collections.items():
         handle.find.return_value.sort.return_value = [{'study_id': name}]
 
-    studies = Singlecell.find_records(profile_id='p1', filter_by={'checklist_id': 'C1'})
+    studies = SchemaRecords.find_records(profile_id='p1', filter_by={'checklist_id': 'C1'})
 
     assert sorted(study['study_id'] for study in studies) == [
         'other_records',
@@ -131,7 +131,7 @@ def test_a_status_is_saved_in_the_collection_that_has_the_record(collections):
     )
 
     with mock.patch.object(da, 'ThreadLocal'):
-        Singlecell().update_component_status(
+        SchemaRecords().update_component_status(
             id=str(RECORD_ID),
             identifier_value='S1',
             status_column_value={'status': 'processing'},
@@ -146,7 +146,7 @@ def test_a_status_is_saved_in_the_collection_that_has_the_record(collections):
 
 def test_a_schema_based_components_page_url_names_the_component():
     url = reverse(
-        'copo_single_cell_submission:copo_schema_component',
+        'copo_schema_submission:copo_schema_component',
         kwargs={'ui_component': 'rembi', 'profile_id': 'abc123'},
     )
 
@@ -157,7 +157,7 @@ def test_a_schema_based_components_page_url_names_the_component():
 def test_the_older_page_url_with_the_schema_name_still_works():
     match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/rembi')
 
-    assert match.view_name == 'copo_single_cell_submission:copo_singlecell'
+    assert match.view_name == 'copo_schema_submission:copo_singlecell'
 
 
 # --- Moving schemas and records into their collections ---

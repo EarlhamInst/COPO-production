@@ -291,7 +291,7 @@ class Schemas(DAComponent):
         return filelist
 
 
-class Singlecell(DAComponent):
+class SchemaRecords(DAComponent):
     '''Records made from schema manifests e.g. single-cell studies.
 
     Each schema's records are stored in the collection of the records
@@ -304,7 +304,7 @@ class Singlecell(DAComponent):
     def __init__(
         self, profile_id=None, subcomponent=None, schema_name=None, records_component=None
     ):
-        super(Singlecell, self).__init__(
+        super(SchemaRecords, self).__init__(
             profile_id, "singlecell", subcomponent=subcomponent
         )
         self.records_component = records_component or get_records_component(
@@ -328,7 +328,7 @@ class Singlecell(DAComponent):
     def find_record(cls, query, projection=None, profile_id=None):
         # The first record that matches `query` in any schema's records
         # collection. Its `schema_name` is always returned so that the
-        # record can be found again with `Singlecell(schema_name=...)`.
+        # record can be found again with `SchemaRecords(schema_name=...)`.
         if projection is not None and isinstance(projection, dict):
             if all(value for value in projection.values()):
                 projection = {**projection, 'schema_name': 1}
@@ -462,7 +462,7 @@ class Singlecell(DAComponent):
         records = (
             self
             if self.is_records_collection_known
-            else Singlecell.for_record_id(id, profile_id=self.profile_id)
+            else SchemaRecords.for_record_id(id, profile_id=self.profile_id)
         )
 
         records.get_collection_handle().update_one(

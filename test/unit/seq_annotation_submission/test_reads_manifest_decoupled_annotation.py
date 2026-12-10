@@ -34,7 +34,7 @@ import pytest
 
 from common.ena_utils import ena_helper
 from common.validators.ena_validators.validation_messages import MESSAGES
-from src.apps.copo_single_cell_submission.utils import ena_submission
+from src.apps.copo_schema_submission.utils import ena_submission
 
 PROFILE_ID = 'profile1'
 STUDY_ID = 'study1'
@@ -100,7 +100,7 @@ def register(tmp_path, monkeypatch):
     with mock.patch.object(
         ena_helper, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'Singlecell'
+        ena_helper, 'SchemaRecords'
     ) as singlecell, mock.patch.object(
         ena_helper, 'Submission'
     ) as submission:
@@ -357,7 +357,7 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
     with mock.patch.object(
         ena_submission, 'Submission'
     ) as submission, mock.patch.object(
-        ena_submission, 'Singlecell'
+        ena_submission, 'SchemaRecords'
     ) as singlecell_da, mock.patch.object(
         ena_submission, 'Schemas'
     ) as singlecell_schemas, mock.patch.object(
@@ -410,7 +410,7 @@ def validate_sheet():
     Yields a function taking the sheet's file names and the files already in S3
     ({file name: content}). It returns (errors, flag).
     '''
-    from src.apps.copo_single_cell_submission.utils.validator import (
+    from src.apps.copo_schema_submission.utils.validator import (
         SingleCellSchemaValidators as validators,
     )
 

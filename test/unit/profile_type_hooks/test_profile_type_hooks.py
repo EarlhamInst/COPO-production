@@ -23,10 +23,10 @@ from src.apps.copo_core.profile_type_hooks import (
     get_all_profile_card_fields,
     get_profile_type_hooks,
 )
-from src.apps.copo_single_cell_submission.utils.validator import (
+from src.apps.copo_schema_submission.utils.validator import (
     SingleCellSchemaValidators,
 )
-from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
     IncorrectValueValidator,
     MandatoryValuesValidator,
 )

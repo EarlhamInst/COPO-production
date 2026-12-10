@@ -46,7 +46,7 @@ def register_assembly(tmp_path):
     with mock.patch.object(ena_helper, 'Assembly') as assembly, mock.patch.object(
         ena_helper, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'Singlecell'
+        ena_helper, 'SchemaRecords'
     ) as singlecell, mock.patch.object(
         ena_helper, 'ghlper'
     ), mock.patch.object(

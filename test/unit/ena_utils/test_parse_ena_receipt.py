@@ -91,7 +91,7 @@ def test_process_project_rejects_study_instead_of_crashing(
 
     with mock.patch.object(
         helper, 'submit_xml_to_ena', return_value=(body, str(http_code))
-    ), mock.patch.object(ena_helper, 'Singlecell') as singlecell, mock.patch.object(
+    ), mock.patch.object(ena_helper, 'SchemaRecords') as singlecell, mock.patch.object(
         ena_helper.ghlper, 'update_submission_status'
     ) as update_status:
         result = helper.process_project(
