@@ -8,12 +8,16 @@ hooks it needs. `FakeHooks` below stands in for such a profile type.
 
 from unittest import mock
 
+import pytest
+
 import pandas as pd
 from bson import ObjectId
 
 from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.schemas.schema_handlers.base import SchemaHandler
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.copo_core import profile_type_hooks, utils
+from src.apps.copo_sample import views as sample_views
 from src.apps.copo_core.profile_type_hooks import (
     ProfileTypeHooks,
     get_all_profile_card_fields,
@@ -42,6 +46,14 @@ class FakeHooks(ProfileTypeHooks):
 
     def check_sample_submission(self, profile, sample_ids):
         return ERROR
+
+    def check_blank_sample_manifest(self, profile, request_data):
+        return ERROR
+
+    def get_blank_sample_manifest_row_limit(self, profile, request_data):
+        if request_data.get('group') == 'full':
+            return None, 'No samples are left to upload'
+        return 3, ''
 
     def submit_lims_manifest(self, profile, study_id):
         return {'status': 'success', 'message': f'submitted {study_id}'}
@@ -278,3 +290,86 @@ def test_the_taxon_id_of_a_linked_biosample_must_match():
     assert flag is False
     assert len(errors) == 1
     assert '9606' in errors[0] and '4565' in errors[0]
+
+
+# --- Blank manifests and manifest uploads ---
+
+
+def test_a_blank_sample_manifest_check_asks_the_profile_type():
+    with with_fake_hooks(), mock.patch.object(
+        broker_module, 'DAComponent'
+    ), mock.patch.object(broker_module, 'Profile') as profile_da:
+        profile_da.return_value.get_record.return_value = PROFILE
+        broker_da = broker()
+        broker_da.component = 'general_sample'
+        feedback = broker_da.do_check_blank_manifest()['action_feedback']
+
+    assert feedback == ERROR
+
+
+@pytest.mark.parametrize(
+    'task, hook', [
+        ('do_check_blank_manifest', 'check_blank_manifest'),
+        ('do_check_manifest_upload', 'check_manifest_upload'),
+    ],
+)
+def test_a_schema_manifest_check_asks_the_schemas_handler(task, hook):
+    with mock.patch.object(broker_module, 'DAComponent'), mock.patch.object(
+        broker_module, 'Profile'
+    ) as profile_da, mock.patch.object(broker_module, 'get_schema_class') as get_schema_class:
+        profile_da.return_value.get_record.return_value = PROFILE
+        getattr(get_schema_class.return_value.return_value, hook).return_value = ERROR
+        broker_da = broker({'schema_name': 'COPO_SINGLE_CELL'})
+        broker_da.component = 'singlecell'
+        feedback = getattr(broker_da, task)()['action_feedback']
+
+    assert feedback == ERROR
+    assert get_schema_class.call_args.args[0] == 'COPO_SINGLE_CELL'
+
+
+def test_by_default_a_schemas_page_and_manifests_are_not_changed():
+    handler = SchemaHandler()
+
+    assert handler.get_page_context(PROFILE, []) == {}
+    assert handler.check_blank_manifest(PROFILE, {}) == SUCCESS
+    assert handler.check_manifest_upload(PROFILE, {}) == SUCCESS
+
+
+def undecorated(view):
+    # The view without its `login_required` and `web_page_access_checker` decorators
+    view = view.__wrapped__
+    return next(
+        cell.cell_contents
+        for cell in view.__closure__
+        if callable(cell.cell_contents) and cell.cell_contents.__name__ == 'download_blank_manifest'
+    )
+
+
+def download_blank_manifest(group=''):
+    request = mock.Mock(GET={'group': group})
+    with with_fake_hooks(), mock.patch.object(
+        sample_views, 'Profile'
+    ) as profile_da, mock.patch.object(
+        sample_views, 'EnaChecklist'
+    ) as checklist_da, mock.patch.object(sample_views, 'write_manifest') as write_manifest:
+        profile_da.return_value.get_record.return_value = PROFILE
+        checklist_da.return_value.get_checklist.return_value = {'primary_id': 'ERC000011'}
+        response = undecorated(sample_views.download_blank_manifest)(
+            request, PROFILE_ID, 'ERC000011'
+        )
+    return response, write_manifest
+
+
+def test_a_blank_sample_manifest_has_the_profile_types_row_limit():
+    response, write_manifest = download_blank_manifest()
+
+    assert response.status_code == 200
+    assert write_manifest.call_args.kwargs['editable_row_count'] == 3
+
+
+def test_a_blank_sample_manifest_that_the_profile_type_refuses_is_not_downloaded():
+    response, write_manifest = download_blank_manifest(group='full')
+
+    assert response.status_code == 400
+    assert response.content == b'No samples are left to upload'
+    write_manifest.assert_not_called()

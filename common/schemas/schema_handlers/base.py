@@ -735,6 +735,25 @@ class SchemaHandler:
                 with open(file_path, "w") as output_file:
                     output_file.write(json.dumps(compacted))
 
+    # Hooks for the schema's page. Schemas that need different behaviour
+    # override them in their handler
+
+    def get_page_context(self, profile, checklist_ids_by_filter):
+        # Extra template context for the schema's page e.g. a `manifest_group`
+        # dropdown menu (see `ProfileTypeHooks.get_sample_page_context`).
+        # `checklist_ids_by_filter` pairs each dict of values that the page's
+        # checklists are filtered by with the checklist IDs that it matched.
+        return {}
+
+    def check_blank_manifest(self, profile, request_data):
+        # Checks whether a blank manifest can be downloaded.
+        # `request_data` is the request's POST data.
+        return {'status': 'success', 'message': ''}
+
+    def check_manifest_upload(self, profile, request_data):
+        # Checks whether a manifest can be uploaded
+        return {'status': 'success', 'message': ''}
+
 
 class SchemaSpreadsheet:
     '''Reads, validates and collects an uploaded COPO schema manifest.

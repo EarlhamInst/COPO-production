@@ -76,7 +76,13 @@ def mongo():
         profile_da, 'handle_dict', fake_handle_dict
     ), mock.patch.object(
         Profile, 'get_collection_handle', return_value=profile_collection
-    ):
+    ), mock.patch.object(
+        Profile, 'get_record', return_value={'_id': PROFILE_ID, 'type': 'biodata'}
+    ), mock.patch.object(
+        profile_da, 'ProfileType'
+    ) as profile_type:
+        # No post-delete action, as for most profile types
+        profile_type.objects.filter.return_value.first.return_value = None
         yield collections_with_records, profile_collection
 
 
@@ -95,7 +101,7 @@ def test_profile_without_records_is_deleted(mongo):
     _, profile_collection = mongo
 
     assert Profile().get_collections_blocking_profile_deletion(PROFILE_ID) == []
-    assert Profile().validate_and_delete(PROFILE_ID) is True
+    assert Profile().validate_and_delete(PROFILE_ID)['status'] == 'success'
     profile_collection.delete_one.assert_called_once()
 
 
@@ -107,7 +113,7 @@ def test_records_in_a_blocking_collection_stop_deletion(mongo, collection):
     assert Profile().get_collections_blocking_profile_deletion(PROFILE_ID) == [
         collection
     ]
-    assert Profile().validate_and_delete(PROFILE_ID) is False
+    assert Profile().validate_and_delete(PROFILE_ID)['status'] == 'error'
     profile_collection.delete_one.assert_not_called()
 
 
@@ -116,7 +122,7 @@ def test_records_in_a_not_blocking_collection_do_not_stop_deletion(mongo, collec
     collections_with_records, profile_collection = mongo
     collections_with_records.add(collection)
 
-    assert Profile().validate_and_delete(PROFILE_ID) is True
+    assert Profile().validate_and_delete(PROFILE_ID)['status'] == 'success'
     profile_collection.delete_one.assert_called_once()
 
 
@@ -128,7 +134,7 @@ def test_profile_with_records_everywhere_is_not_deleted(mongo):
         sorted(Profile().get_collections_blocking_profile_deletion(PROFILE_ID))
         == BLOCKING_COLLECTIONS
     )
-    assert Profile().validate_and_delete(PROFILE_ID) is False
+    assert Profile().validate_and_delete(PROFILE_ID)['status'] == 'error'
     profile_collection.delete_one.assert_not_called()
 
 
@@ -136,7 +142,9 @@ def test_records_for_another_profile_do_not_stop_deletion(mongo):
     collections_with_records, profile_collection = mongo
     collections_with_records.update(ALL_COLLECTIONS)  # All for PROFILE_ID
 
-    assert Profile().validate_and_delete('64b7f0c2a1b2c3d4e5f60799') is True
+    assert (
+        Profile().validate_and_delete('64b7f0c2a1b2c3d4e5f60799')['status'] == 'success'
+    )
     profile_collection.delete_one.assert_called_once()
 
 

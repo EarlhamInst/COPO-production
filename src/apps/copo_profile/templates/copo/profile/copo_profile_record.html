@@ -2,7 +2,7 @@
 {% load static %}
 {% load web_tags %}
 <div class="grid">
-    <div class="copo-records-panel" data-profile-type="{{ profile|coalesce:'type,shared_type' }}" data-is-shared-profile="{{ profile.shared_type|yesno:'true,false' }}"  study-status="{{ profile.study_status | get_first_value_from_array }}" study_release_date="{{ profile.study_release_date | get_first_value_from_array }}">
+    <div class="copo-records-panel" data-profile-type="{{ profile|coalesce:'type,shared_type' }}" data-is-shared-profile="{{ profile.shared_type|yesno:'true,false' }}"{% for name, value in profile.card.data_attributes.items %} data-{{ name }}="{{ value }}"{% endfor %}  study-status="{{ profile.study_status | get_first_value_from_array }}" study_release_date="{{ profile.study_release_date | get_first_value_from_array }}">
         <!--Panel -->
         <div class="panel panel-profile">
             <!--Panel heading -->
@@ -31,7 +31,7 @@
                                     <div class="date-created-div" date-created="{{ profile.date_created }}">
                                         <span class="text-bold">Created: </span> {{ profile.date_created }}
                                     </div>
-                                    {% if profile.owner_name or profile.shared_owner_name or profile.associated_type or profile.sequencing_centre|is_list_empty or profile.study_status%}
+                                    {% if profile.owner_name or profile.shared_owner_name or profile.associated_type or profile.sequencing_centre|is_list_empty or profile.study_status or profile.card.details %}
                                         <a id="showMoreProfileInfoBtn" class="btn view-more-details-btn" href="#" rel="popover"
                                             data-popover-content="#showMoreProfileInfoContent" data-placement="bottom" data-tour-id="profile_addtl_info_button">View more details</a>
                                     {% endif %}
@@ -57,6 +57,16 @@
                                                 <span>{{ profile.description }}</span>
                                             </div>
                                         {% endif %}
+                                        {% for detail in profile.card.details %}
+                                        <div class="profile-card-detail-div mt-10">
+                                            <span class="text-bold">{{ detail.label }}:</span>
+                                            {% if detail.url %}
+                                            <a {% if detail.id %}id="{{ detail.id }}" {% endif %}href="{{ detail.url }}" target="_blank" rel="noopener noreferrer">{{ detail.value }}</a>
+                                            {% else %}
+                                            <span {% if detail.id %}id="{{ detail.id }}"{% endif %}>{{ detail.value }}</span>
+                                            {% endif %}
+                                        </div>
+                                        {% endfor %}
                                         {% if profile.owner_name %}
                                             <div class="owner-div mt-10">
                                                 <span class="text-bold">Owner: </span>

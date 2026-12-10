@@ -834,7 +834,12 @@ def write_manifest(
     with_sample=True,
     samples=None,
     file_path=None,
+    editable_row_count=None,
 ):
+    # If `editable_row_count` is set, only that number of rows below the
+    # `FILL OUT INFORMATION BELOW THIS LINE` separator row can be filled in.
+    # The rows below the editable rows are greyed out and the
+    # worksheet is protected so that no more rows can be added or filled in.
     df = pd.DataFrame(list(checklist["fields"].values()))
 
     """
@@ -943,7 +948,14 @@ def write_manifest(
                 )
 
         # Format the layout for the manifest
-        apply_manifest_layout(writer, sheet_name, last_column_letter)
+        # If `editable_row_count` is set, only that number of rows below the
+        # separator row can be filled in. The rows below are greyed out and locked
+        apply_manifest_layout(
+            writer,
+            sheet_name,
+            last_column_letter,
+            editable_row_count=editable_row_count,
+        )
 
         # Add a worksheet called `field_descriptions` to manifest which
         # show information like  name, label, description, mandatory,

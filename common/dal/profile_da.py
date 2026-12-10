@@ -15,6 +15,7 @@ from common.lookup.lookup import (
 from common.utils import helpers
 from common.utils.helpers import get_class
 from common.utils.logger import Logger
+from src.apps.copo_core.models import ProfileType
 
 from .collections import handle_dict
 from .copo_base_da import DAComponent
@@ -181,8 +182,6 @@ class Profile(DAComponent):
 
         new_record = False
         profile_type = auto_fields.get("copo.profile.type", "")
-
-        from src.apps.copo_core.models import ProfileType
 
         rec = {"status": "success", "message": ""}
 
@@ -416,10 +415,17 @@ class Profile(DAComponent):
         '''Check if any object reference a profile.
         Profiles can only be deleted if no other database collection, excluding
         what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
-        has records that are associated with it
+        has records that are associated with it.
+
+        Returns feedback for the page: an 'error' status when the profile
+        cannot be deleted, a 'warning' status when it was deleted but its
+        profile type's post-delete action did not complete, otherwise a
+        'success' status.
         '''
         if self.get_collections_blocking_profile_deletion(profile_id):
-            return False
+            return {'status': 'error', 'message': 'Profile could not be removed.'}
+
+        rec = self.get_record(profile_id)
 
         # Delete the profile
         self.get_collection_handle().delete_one({'_id': ObjectId(profile_id)})
@@ -427,7 +433,27 @@ class Profile(DAComponent):
         # Delete 'person' records associated with the profile since a `person`
         # record is created based on a profile ID each time a profile is created
         handle_dict['person'].delete_many({'profile_id': profile_id})
-        return True
+
+        feedback = {'status': 'success', 'message': 'Profile deleted!'}
+        profile_type_def = ProfileType.objects.filter(type=rec["type"]).first()
+
+        if profile_type_def:
+            post_action = profile_type_def.post_delete_action
+            if post_action:
+                index = post_action.rfind(".")
+                provider = post_action[0:index]
+                method = post_action[index + 1 :]
+                result = getattr(get_class(provider), method)(rec)
+                # The profile has already been deleted so a failed post-delete
+                # action is displayed as a warning rather than an error
+                if result and result.get('status', 'success') != 'success':
+                    feedback = {
+                        'status': 'warning',
+                        'message': result.get('message', '')
+                        or 'Profile was deleted but, some follow-up tasks could not be completed.',
+                    }
+
+        return feedback
 
     def validate_record(self, auto_fields=dict(), validation_result=dict(), **kwargs):
         """

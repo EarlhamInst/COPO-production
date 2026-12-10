@@ -18,6 +18,26 @@ function get_selected_checklist_name() {
   }
 }
 
+// If the chosen manifest group (e.g. a group of samples) lists the checklists
+// it can use, only offer those and select the first of them if the current
+// one cannot be used
+function restrictChecklistsToManifestGroup() {
+  const $group = $('#manifest_group').find(':selected');
+  const checklistIds = String($group.data('checklist-ids') || '')
+    .split(',')
+    .filter(Boolean);
+  if (!checklistIds.length) {
+    return;
+  }
+  $('#checklist_id option').each(function () {
+    $(this).prop('disabled', !checklistIds.includes($(this).val()));
+  });
+  if (!checklistIds.includes(get_checklist_id())) {
+    $('#checklist_id').val(checklistIds[0]);
+  }
+  $('.searchable-select').trigger('change.select2');
+}
+
 function initialise_checklist_id() {
   if ($('#checklist_id').length > 0) {
     first = true;
@@ -319,6 +339,7 @@ $(document).on('document_ready', function () {
   //load_records(componentMeta); // call to load component records
 
   initialise_checklist_id();
+  restrictChecklistsToManifestGroup();
   var args_dict = {
     singlecell_checklist_id: get_checklist_id(),
     schema_name: schema_name,
@@ -353,19 +374,40 @@ $(document).on('document_ready', function () {
     $(this).closest('.alert').remove();
   });
 
-  //add new component button
+  // Upload manifest logic
   $(document)
     .off('click', '.new-singlecell-spreadsheet-template')
     .on('click', '.new-singlecell-spreadsheet-template', function (event) {
-      $('#singlecell_spreadsheet_modal #span_checklist').html(
-        get_selected_checklist_name()
+      // Check whether a manifest can be uploaded for the component e.g. a
+      // schema can require samples to have been submitted first.
+      // If the check fails, display a warning message.
+      proceedIfCheckPasses(
+        'check_manifest_upload',
+        component,
+        'Manifest upload unavailable',
+        'The manifest could not be uploaded.',
+        showManifestUploadModal
       );
-      $('#singlecell_spreadsheet_modal').modal({
-        //"closable": false,
-        show: true,
-        size: BootstrapDialog.SIZE_WIDE,
-      });
     });
+
+  // Download blank manifest logic
+  $(document).on('click', '.download-blank-manifest-template', function (e) {
+    e.preventDefault();
+    let manifestURL = withManifestGroup($(this).attr('href'));
+
+    // Check whether a blank manifest can be downloaded for the component.
+    // If the check fails, display a warning message.
+    proceedIfCheckPasses(
+      'check_blank_manifest',
+      component,
+      'Blank manifest unavailable',
+      'The blank manifest could not be downloaded.',
+      function () {
+        window.location.href = manifestURL;
+      },
+      getManifestGroupData()
+    );
+  });
 
   $('#singlecell_spreadsheet_modal').on('show.bs.modal', function (event) {
     var modal = $(this);
@@ -428,6 +470,15 @@ $(document).on('document_ready', function () {
         e.stopPropagation();
         confirmCloseDialog(modal);
       });
+  });
+
+  // A manifest group can limit the checklists that can be used
+  $('#manifest_group').change(function () {
+    const previousChecklistId = get_checklist_id();
+    restrictChecklistsToManifestGroup();
+    if (get_checklist_id() !== previousChecklistId) {
+      $('#checklist_id').trigger('change');
+    }
   });
 
   $('#checklist_id').change(function () {
@@ -698,6 +749,17 @@ function upload_spreadsheet(file) {
         .prop('disabled', false);
       $('#file').val('');
     });
+}
+
+function showManifestUploadModal() {
+  $('#singlecell_spreadsheet_modal #span_checklist').html(
+    get_selected_checklist_name()
+  );
+  $('#singlecell_spreadsheet_modal').modal({
+    //"closable": false,
+    show: true,
+    size: BootstrapDialog.SIZE_WIDE,
+  });
 }
 
 function save_singlecell_data() {

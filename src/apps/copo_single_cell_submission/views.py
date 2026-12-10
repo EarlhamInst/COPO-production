@@ -743,7 +743,11 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
         )
     )
 
+    schema_handler = get_schema_class(schema_name, SchemaClassType.HANDLER)()
     checklists = []
+    # Pairs of the values that the checklists are filtered by and the checklist
+    # IDs they match. The checklists are not filtered yet so, there are none
+    checklist_ids_by_filter = []
     if singlecell_checklists:
         for key, item in singlecell_checklists.items():
             checklist = {
@@ -766,6 +770,9 @@ def copo_singlecell(request, schema_name, profile_id, ui_component):
         request,
         'copo/copo_single_cell.html',
         {
+            # The schema's handler can add to the page (e.g. a dropdown menu
+            # that chooses what a manifest is for)
+            **schema_handler.get_page_context(profile, checklist_ids_by_filter),
             'profile_id': profile_id,
             'profile': profile,
             'schema_name': schema_name,

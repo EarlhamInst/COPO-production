@@ -7,6 +7,7 @@ import common.lookup.lookup as lkup
 from common.dal.copo_base_da import DAComponent
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.schemas.utils import data_utils
 from common.utils import helpers
 from common.utils import html_tags_utils as htags
@@ -734,6 +735,39 @@ class BrokerDA:
                 profile_id=self.profile_id, checklist_id=checklist_id, study_id=study_id
             )
             self.context['component'] = 'singlecell'
+        return self.context
+
+    def do_check_blank_manifest(self):
+        profile = Profile().get_record(self.profile_id) or {}
+
+        # Checks whether a blank manifest can be downloaded. The Samples page
+        # asks the profile's type and the schema pages ask the schema's handler
+        # e.g. a profile type can require samples to be left to upload.
+        if self.component == 'general_sample':
+            feedback = get_profile_type_hooks(
+                profile.get('type')
+            ).check_blank_sample_manifest(profile, self.request_dict)
+        else:
+            schema_name = self.request_dict.get('schema_name', str())
+            feedback = get_schema_class(
+                schema_name, SchemaClassType.HANDLER
+            )().check_blank_manifest(profile, self.request_dict)
+
+        self.context['action_feedback'] = feedback
+        return self.context
+
+    def do_check_manifest_upload(self):
+        profile = Profile().get_record(self.profile_id) or {}
+
+        # Checks whether a manifest can be uploaded e.g. a schema can require
+        # samples to be submitted before a manifest describing them
+        # can be uploaded. The schema's handler decides.
+        schema_name = self.request_dict.get('schema_name', str())
+        feedback = get_schema_class(
+            schema_name, SchemaClassType.HANDLER
+        )().check_manifest_upload(profile, self.request_dict)
+
+        self.context['action_feedback'] = feedback
         return self.context
 
     def do_make_snapshot(self):

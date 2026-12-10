@@ -1,6 +1,7 @@
 import uuid
 
 import numpy as np
+from openpyxl.utils.cell import column_index_from_string
 from pandas import Series
 
 # Cell formats
@@ -16,9 +17,11 @@ SEPARATOR_FORMAT = {
 }
 
 UNLOCKED_FORMAT = {'locked': False, **CELL_FORMAT}
+LOCKED_ROW_FORMAT = {'bg_color': '#D3D3D3'}
 
 COLUMN_WIDTH = 70
 DATA_START_ROW = 5
+MAX_ROW_INDEX = 1048575  # Last row of a worksheet (0-based)
 DATA_RANGE = f'%s{DATA_START_ROW}:%s1048576'  # Range that data will be written to
 DATA_VALIDATION_RANGE = "=%s!$%s$2:$%s$%s"
 # Name of the worksheet for storing dropdown menu/enums/choices for fields
@@ -99,9 +102,15 @@ def protect_worksheet(writer, sheet_name, hide=False, allow_format=False):
             worksheet.hide()
 
 
-def apply_manifest_layout(writer, sheet_name, last_column_letter):
+def apply_manifest_layout(
+    writer, sheet_name, last_column_letter, editable_row_count=None
+):
     # In a spreadsheet, Write and format row 4, format rows 2-3,
-    # unlock the rows below row 4 then, protect the spreadsheet
+    # unlock the rows below row 4 then, protect the spreadsheet.
+    # If `editable_row_count` is set e.g. by a profile type that limits a manifest
+    # to the number of samples left to upload, only that number of rows from
+    # row `DATA_START_ROW` can be filled in. The rows below them are greyed out
+    # and stay locked so that no more rows can be added or filled in.
     worksheet = writer.sheets[sheet_name]
     cell_format = writer.book.add_format(SEPARATOR_FORMAT)
     worksheet.write('A4', SEPARATOR_TEXT, cell_format)
@@ -118,10 +127,30 @@ def apply_manifest_layout(writer, sheet_name, last_column_letter):
         {'type': 'no_errors', 'format': cell_format},
     )
 
-    # Set all rows below row 4 to unlocked
+    # Set all rows below row 4 to unlocked (rows are 0-based here)
+    first_data_row = DATA_START_ROW - 1
+    last_data_row = (
+        first_data_row + editable_row_count
+        if editable_row_count is not None
+        else first_data_row + 1000
+    )
     cell_format = writer.book.add_format(UNLOCKED_FORMAT)
-    for row in range(4, 1004):
+    for row in range(first_data_row, last_data_row):
         worksheet.set_row(row, None, cell_format)
+
+    if editable_row_count is not None:
+        # Grey out the rows that cannot be filled in by users
+        worksheet.conditional_format(
+            last_data_row,
+            0,
+            MAX_ROW_INDEX,
+            column_index_from_string(last_column_letter) - 1,
+            {
+                'type': 'formula',
+                'criteria': 'TRUE',
+                'format': writer.book.add_format(LOCKED_ROW_FORMAT),
+            },
+        )
 
     # Protect the worksheet but allow users to resize columns and rows
     protect_worksheet(writer, sheet_name, allow_format=True)

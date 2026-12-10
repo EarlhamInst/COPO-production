@@ -285,7 +285,8 @@ def save_sample_records(request):
 @login_required
 @web_page_access_checker
 def download_manifest(request, profile_id, sample_checklist_id):
-
+    # Download a manifest filled with the samples uploaded under the
+    # checklist so that they can be updated and uploaded again
     samples = Sample(profile_id=profile_id).execute_query(
         {
             "checklist_id": sample_checklist_id,
@@ -307,4 +308,42 @@ def download_manifest(request, profile_id, sample_checklist_id):
     response['Content-Disposition'] = (
         f"attachment; filename={sample_checklist_id}_sample_manifest.xlsx"
     )
+    return response
+
+
+@login_required
+@web_page_access_checker
+def download_blank_manifest(request, profile_id, sample_checklist_id):
+    profile = Profile().get_record(profile_id)
+    if not profile:
+        return HttpResponse(status=404, content="Profile not found")
+    checklist = EnaChecklist().get_checklist(sample_checklist_id, with_read=False)
+    if not checklist:
+        return HttpResponse(status=404, content="Checklist not found")
+
+    # NB: A profile type can limit the number of rows that can be filled in a manifest
+    # like to the number of samples left to upload
+    editable_row_count, error = get_profile_type_hooks(
+        profile.get("type")
+    ).get_blank_sample_manifest_row_limit(profile, request.GET)
+
+    if error:
+        return HttpResponse(status=400, content=error)
+
+    bytesstring = BytesIO()
+    write_manifest(
+        checklist=checklist,
+        with_read=False,
+        file_path=bytesstring,
+        editable_row_count=editable_row_count,
+    )
+    version = settings.MANIFEST_VERSION.get(sample_checklist_id, str())
+    file_name = settings.MANIFEST_FILE_NAME.format(
+        sample_checklist_id, "_v" + version if version else ""
+    )
+    response = HttpResponse(
+        bytesstring.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response['Content-Disposition'] = f"attachment; filename={file_name}"
     return response
