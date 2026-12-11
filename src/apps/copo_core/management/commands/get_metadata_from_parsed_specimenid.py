@@ -15,7 +15,6 @@ from common.dal.sample_da import Sample, Source
 from common.schema_versions.lookup import dtol_lookups as dtol_lookups_data
 
 DTOL_ENA_MAPPINGS = dtol_lookups_data.DTOL_ENA_MAPPINGS
-TOL_PROFILE_TYPES = dtol_lookups_data.TOL_PROFILE_TYPES
 
 
 class Command(BaseCommand):

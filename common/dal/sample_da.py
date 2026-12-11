@@ -23,8 +23,6 @@ from common.schema_versions.lookup.dtol_lookups import (
     EXCLUDED_SAMPLE_TYPES,
     GENOMICS_PROJECT_SAMPLE_TYPE_DICT,
     PERMIT_FILENAME_COLUMN_NAMES,
-    SANGER_TOL_PROFILE_TYPES,
-    TOL_PROFILE_TYPES,
 )
 from common.utils import helpers
 from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre
@@ -300,6 +298,7 @@ class Sample(DAComponent):
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in list(cursor):
@@ -317,7 +316,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -630,7 +629,7 @@ class Sample(DAComponent):
                 [
                     {
                         '$match': {
-                            'sample_type': {'$in': TOL_PROFILE_TYPES},
+                            'sample_type': {'$in': helpers.get_tol_profile_types()},
                             'time_created': {'$gte': d_from, '$lt': d_to},
                         }
                     },
@@ -747,10 +746,10 @@ class Sample(DAComponent):
         # Execute aggregation pipeline
         return cursor_to_list(self.get_collection_handle().aggregate(pipeline))
 
-    def get_gal_names(self, projects):
+    def get_gal_names(self):
         gal_names = self.get_collection_handle().distinct(
             'GAL',
-            {'sample_type': {"$in": projects}},
+            {'sample_type': {"$in": helpers.get_tol_profile_types()}},
             collation={'locale': 'en_US', 'strength': CollationStrength.PRIMARY},
         )
         return gal_names
@@ -1203,7 +1202,7 @@ class Sample(DAComponent):
         sc = self.get_component_schema()
         columns = []
         # columns.append(dict(data='_id', label='ID'))
-        group_set = set(TOL_PROFILE_TYPES)
+        group_set = set(helpers.get_tol_profile_types())
         if group_filter:
             group_set = {group_filter}
         for field in sc:
@@ -1227,6 +1226,7 @@ class Sample(DAComponent):
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in list(cursor):
@@ -1244,7 +1244,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -1265,6 +1265,7 @@ class Sample(DAComponent):
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in records:
@@ -1282,7 +1283,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -1442,7 +1443,7 @@ class Sample(DAComponent):
 
         # Get the manifest ids based on the profile ids
         filter = dict()
-        filter['sample_type'] = {'$in': SANGER_TOL_PROFILE_TYPES}
+        filter['sample_type'] = {'$in': helpers.get_tol_profile_types()}
         filter['profile_id'] = {'$in': profile_ids}
 
         if isQueryByManifestLevel:
@@ -1554,7 +1555,7 @@ class Sample(DAComponent):
         return cursor_to_list(
             self.get_collection_handle().find(
                 {
-                    'sample_type': {'$in': TOL_PROFILE_TYPES},
+                    'sample_type': {'$in': helpers.get_tol_profile_types()},
                     'species_list.SYMBIONT': {'$in': ['TARGET', 'target']},
                     'SPECIMEN_ID': specimenid,
                 }
@@ -1565,7 +1566,7 @@ class Sample(DAComponent):
         return cursor_to_list(
             self.get_collection_handle().find(
                 {
-                    'sample_type': {'$in': TOL_PROFILE_TYPES},
+                    'sample_type': {'$in': helpers.get_tol_profile_types()},
                     'species_list': {'$elemMatch': {'SYMBIONT': 'TARGET'}},
                     field: value,
                 }
@@ -1575,7 +1576,7 @@ class Sample(DAComponent):
     def get_manifests(self):
         cursor = self.get_collection_handle().aggregate(
             [
-                {'$match': {'sample_type': {'$in': SANGER_TOL_PROFILE_TYPES}}},
+                {'$match': {'sample_type': {'$in': helpers.get_tol_profile_types()}}},
                 {'$sort': {'time_created': -1}},
                 {
                     '$group': {
@@ -1592,7 +1593,7 @@ class Sample(DAComponent):
             [
                 {
                     '$match': {
-                        'sample_type': {'$in': TOL_PROFILE_TYPES},
+                        'sample_type': {'$in': helpers.get_tol_profile_types()},
                         'time_created': {'$gte': d_from, '$lt': d_to},
                     }
                 },
@@ -1800,7 +1801,7 @@ class Sample(DAComponent):
         }
         self.get_collection_handle().update_many(
             {
-                'sample_type': {'$in': TOL_PROFILE_TYPES},
+                'sample_type': {'$in': helpers.get_tol_profile_types()},
                 'status': 'sending',
                 'date_modified': {
                     '$lt': datetime.now(timezone.utc).replace(microsecond=0)

@@ -1360,7 +1360,9 @@ BLANK_VALS = ['NOT_APPLICABLE', 'NOT_COLLECTED', 'NOT_PROVIDED']
 COPO_DATE_FIELDS = ['time_created', 'time_updated']
 
 DATE_FIELDS = ["DATE_OF_PRESERVATION"]
-
+# Used when the `ProfileType table has no ASG/DTOL/DTOLENV/ERGA rows yet
+DEFAULT_TOL_PROFILE_TYPES = ['asg', 'dtol', 'dtolenv', 'erga']
+    
 EXCLUDED_FIELDS_FOR_GET_BY_FIELD_QUERY = ["_id"]
 
 EXCLUDED_SAMPLE_TYPES = ['biosample']
@@ -1434,8 +1436,6 @@ SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES = [
     "dtol_manifest",
 ]
 
-SANGER_TOL_PROFILE_TYPES = ["asg", "dtol", "dtolenv", "erga"]
-
 SLASHES_LIST = ["/", "\\"]
 
 SPECIES_LIST_FIELDS = [
@@ -1483,11 +1483,12 @@ SYMBIONT_FIELDS = [
 
 SYMBIONT_VALS = ["TARGET", "SYMBIONT"]
 
+"""
 TOL_PROFILE_TYPES = ["asg", "dtol", "dtolenv", "erga"]
 
-"""
 TOL_PROFILE_TYPES_FULL =["Aquatic Symbiosis Genomics (ASG)", "Darwin Tree of Life (DTOL)",
                          "European Reference Genome Atlas (ERGA)",
                          "Darwin Tree of Life Environmental Samples (DTOLENV)"]
-"""
+
 TOL_PROFILE_TYPES_FULL = ["asg", "dtol", "dtolenv", "erga"]
+"""

@@ -21,6 +21,8 @@ from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
 from common.lookup.lookup import API_ERRORS
 from common.schema_versions.lookup import dtol_lookups as lookup
+from common.utils.helpers import get_tol_profile_types
+
 from common.utils.logger import Logger
 from src.apps.api.utils import (
     extract_to_template,
@@ -275,7 +277,7 @@ def get_current_manifest_version(request):
     else:
         manifest_versions = {
             i.upper(): settings.MANIFEST_VERSION.get(i.upper(), str())
-            for i in lookup.TOL_PROFILE_TYPES
+            for i in get_tol_profile_types()
         }
         out.append(manifest_versions)
 

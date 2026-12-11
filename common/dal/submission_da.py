@@ -8,7 +8,6 @@ from django_tools.middlewares import threadlocal as ThreadLocal
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
 from common.schema_versions.lookup.dtol_lookups import (
     NON_SAMPLE_ACCESSION_TYPES,
-    TOL_PROFILE_TYPES,
 )
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
@@ -131,7 +130,7 @@ class Submission(DAComponent):
         # stuck submissions in sending state, so get both types
         sub = self.get_collection_handle().find(
             {
-                "type": {"$in": TOL_PROFILE_TYPES},
+                "type": {"$in": helpers.get_tol_profile_types()},
                 "repository": "ena",
                 "dtol_status": {"$in": ["bioimage_sending", "bioimage_pending"]},
             },
@@ -187,7 +186,7 @@ class Submission(DAComponent):
             self.get_collection_handle()
             .find(
                 {
-                    "type": {"$in": TOL_PROFILE_TYPES},
+                    "type": {"$in": helpers.get_tol_profile_types()},
                     "repository": "ena",
                     "dtol_status": {"$in": ["pending"]},
                 },
@@ -259,7 +258,7 @@ class Submission(DAComponent):
     def get_awaiting_tolids(self):
         sub = self.get_collection_handle().find(
             {
-                "type": {"$in": TOL_PROFILE_TYPES},
+                "type": {"$in": helpers.get_tol_profile_types()},
                 "repository": "ena",
                 "dtol_status": {"$in": ["awaiting_tolids"]},
             },
@@ -746,7 +745,7 @@ class Submission(DAComponent):
         return self.get_collection_handle().find_one(
             {
                 "profile_id": profile_id,
-                "type": {"$in": TOL_PROFILE_TYPES},
+                "type": {"$in": helpers.get_tol_profile_types()},
                 "repository": "ena",
             }
         )
@@ -1410,7 +1409,7 @@ class Submission(DAComponent):
         }
         self.get_collection_handle().update_many(
             {
-                "type": {"$in": TOL_PROFILE_TYPES},
+                "type": {"$in": helpers.get_tol_profile_types()},
                 "repository": "ena",
                 "dtol_status": "sending",
                 "date_modified": {

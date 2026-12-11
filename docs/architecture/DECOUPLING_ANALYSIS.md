@@ -36,7 +36,7 @@ Supporting/peripheral apps (low coupling, not focus areas): `api`, `copo_profile
 
 4. **Notification is a god-function family.** `helpers.py` has 8 near-identical `notify_*` functions differing only by a hardcoded channel-group string, mirrored by 9 near-identical websocket consumers in `copo_core/consumers.py`.
 
-5. **DToL specifics permeate generic code.** Validators branch on profile-type strings (`"DTOL"/"ASG"/"ERGA"`); validator discovery is reflection-based over hardcoded modules (`validation_celery_handler.py` lines 57–70); `dtol_lookups.py` mixes mappings, rules, and reference data (and has a latent bug: `TOL_PROFILE_TYPES_FULL` defined at line 1486 then overwritten at 1490).
+5. **DToL specifics permeate generic code.** Validators branch on profile-type strings (`"DTOL"/"ASG"/"ERGA"`); validator discovery is reflection-based over hardcoded modules (`validation_celery_handler.py` lines 57–70); `dtol_lookups.py` mixes mappings, rules, and reference data.
 
 6. **Dual Postgres/Mongo split** with no cross-DB transactional consistency — structural, but deep and not worth unwinding (see §6).
 
@@ -52,7 +52,7 @@ Supporting/peripheral apps (low coupling, not focus areas): `api`, `copo_profile
 |----|--------|------|--------|------|--------|
 | **QW1** | Centralize WEBIN/ENA **credentials + endpoints** | new `common/config/` accessor; replace 23 module-scope `get_env(...)` reads with lazy call-time accessors | S | low | **high** — unblocks testability of everything ENA-touching |
 | **QW2** | Collapse 8 `notify_*` into **one parameterized notifier** + `{type→channel_group}` registry | `common/utils/helpers.py` lines 86–236; keep named shims for back-compat | S | low | med-high — shrinks god-module, creates registry SP3 needs |
-| **QW3** | Move hardcoded **institution coordinates** out of `dtol_lookups.py`; fix the `TOL_PROFILE_TYPES_FULL` double-definition bug | lines 1093–1252 → data file; fix 1486/1490 | S | low | low-med (hygiene + one real bug) |
+| **QW3** | Move hardcoded **institution coordinates** out of `dtol_lookups.py` | lines 1093–1252 → data file | S | low | low-med (hygiene) |
 | **QW4** | Extract a single **`run_webin_cli()`** helper | replace copy-pasted subprocess command in ≥4 files | S-M | med (live path, no tests) | **high** — kills the most-duplicated operational concern; first brick of the submission core |
 
 ### Tier 2 — Structural plays (gated on Tier 1 + characterization tests)
@@ -151,7 +151,7 @@ This is an analysis, so "verification" means sanity-checking the claims against 
 - God-app / cycle: inspect `src/apps/copo_core/broker_da.py` imports vs. submission-app imports of `copo_core`.
 - Duplication: diff the webin-cli command strings across `common/ena_utils/ena_helper.py`, `copo_assembly_submission/utils/EnaAssembly.py`, `copo_barcoding_submission/utils/EnaTaggedSequence.py`.
 - Config scatter: `grep -rl "WEBIN_USER\|ENA_CLI" common/ src/`.
-- Coupling epicenter + bug: `common/schema_versions/lookup/dtol_lookups.py` lines 1486/1490 and 1093–1252.
+- Coupling epicenter + bug: `common/schema_versions/lookup/dtol_lookups.py` lines 1093–1252.
 - Test gap: `find test -name 'test_*.py'`.
 
 Recommended first iteration if you choose to act: **QW1 → QW2 → QW3/QW4** (all low-risk), then write characterization tests on the read-submission flow, then scope **SP1+SP2** as a single project migrating one app at a time.
