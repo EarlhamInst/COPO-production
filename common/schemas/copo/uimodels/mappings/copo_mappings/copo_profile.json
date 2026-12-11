@@ -6,7 +6,7 @@
   },
   "properties": [
     {
-      "help_tip": "Enter a title of the profile that is at least 20 characters long. It will appear in submissions of research objects associated with the profile in remote repositories.",
+      "help_tip": "Enter a profile title of at least 20 characters.\n\nThis title will appear in submissions of research objects associated with your profile to public repositories.",
       "is_unique": true,
       "required": "true",
       "default_value": "",
@@ -161,7 +161,7 @@
       }
     },
     {
-      "help_tip": "Choose the sequencing centre that will handle the samples uploaded to this profile.<br><br><p style='margin-top: 10px'>If no sequencing centres are displayed, please contact <b style='font-weight:bold;'>ei.copo@earlham.ac.uk</b> in order to be added to the sequencing centre group to complete the profile creation.</p>",
+      "help_tip": "Choose the sequencing centre that will handle the samples uploaded to this profile.\n\n<p style='margin-top: 10px'>If no sequencing centres are displayed, please contact <b style='font-weight:bold;'>ei.copo@earlham.ac.uk</b> in order to be added to the sequencing centre group to complete the profile creation.</p>",
       "required": "true",
       "default_value": "",
       "control_meta": {},
@@ -316,7 +316,7 @@
       "control": "datetime"
     },
     {
-      "help_tip": "Locus tags are identifiers applied systematically to every gene in a sequencing project. For more details, please refer to COPO's documentation.<br><br>If entering multiple locus tags, separate them using a comma (,).",
+      "help_tip": "Locus tags are identifiers applied systematically to every gene in a sequencing project. For more details, please refer to COPO's documentation.\n\nIf entering multiple locus tags, separate them using a comma (,).",
       "required": "false",
       "default_value": "",
       "control_meta": {},
@@ -339,7 +339,8 @@
       "type": "string",
       "show_in_table": true,
       "control": "textarea",
-      "regex": "^[A-Z][A-Z0-9]{2,11}(,[A-Z][A-Z0-9]{2,11})*$"
+      "regex": "^[A-Z][A-Z0-9]{2,11}(,[A-Z][A-Z0-9]{2,11})*$",
+      "error_message": "Locus tag should start with a capital letter and be followed by 2 to 11 capital letters or digits."
     },
     {
       "help_tip": "Please input a test field",

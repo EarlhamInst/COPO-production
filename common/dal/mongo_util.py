@@ -1,6 +1,5 @@
 import pymongo
 from bson import ObjectId
-
 from django.conf import settings
 
 

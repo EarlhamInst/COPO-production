@@ -1,15 +1,16 @@
+import json
 from collections import defaultdict
+
+from django.conf import settings
+
+import common.schemas.utils.data_utils as d_utils
 from common.dal.copo_da import CopoGroup
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.utils.copo_email import CopoEmail
-from common.utils.logger import Logger
-from django.conf import settings
-from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre
-from src.apps.copo_core.models import User
 from common.utils.helpers import get_base_url
-import common.schemas.utils.data_utils as d_utils
-import json
+from common.utils.logger import Logger
+from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre, User
 
 logger = Logger()
 
@@ -215,10 +216,14 @@ class Email:
                 + profile.get("title", " ")
             )
             try:
-                CopoEmail().send(to=list(email_addresses), sub=sub, content=msg, html=True)
+                CopoEmail().send(
+                    to=list(email_addresses), sub=sub, content=msg, html=True
+                )
             except Exception as e:
                 logger.exception(e)
-                logger.error(f"Error sending email notification for rejected samples: {e}")
+                logger.error(
+                    f"Error sending email notification for rejected samples: {e}"
+                )
 
     def notify_manifest_pending_for_associated_project_type_checker(
         self, data, **kwargs

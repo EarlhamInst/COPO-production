@@ -23,7 +23,8 @@ class Migration(migrations.Migration):
             model_name='component',
             name='order',
             field=models.PositiveIntegerField(
-                default=0, editable=False,
+                default=0,
+                editable=False,
             ),
         ),
     ]

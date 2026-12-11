@@ -1,34 +1,36 @@
-from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
+import inspect
 import json
 import subprocess
+from io import BytesIO
+from os.path import join
+
+import jsonpickle
+from bson import ObjectId, json_util
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.shortcuts import render
+from pymongo import ReturnDocument
+
+import common.ena_utils.FileTransferUtils as tx
 from common.dal.copo_da import DataFile, EnaChecklist
-from common.dal.submission_da import Submission
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
-from common.utils import helpers
-from django.http import HttpResponse, JsonResponse, HttpResponseBadRequest
-from common.s3.s3Connection import S3Connection as s3
-from common.s3.checksum import verify_s3_checksums
-from common.schemas.utils.data_utils import render_html_list
-from pymongo import ReturnDocument
-import common.ena_utils.FileTransferUtils as tx
-from django.conf import settings
-from os.path import join
-from bson import json_util, ObjectId
-from common.utils.logger import Logger
-import jsonpickle
+from common.dal.submission_da import Submission
 from common.ena_utils import generic_helper as ghlper
-import inspect
-from common.validators.validator import Validator
-from .utils.ena_validator import ena_seq_validators as required_validators
 from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet, write_manifest
-
+from common.s3.checksum import verify_s3_checksums
+from common.s3.s3Connection import S3Connection as s3
+from common.schemas.utils.data_utils import render_html_list
+from common.utils import helpers
 from common.utils.helpers import get_datetime, get_not_deleted_flag, map_to_dict
-from .utils import ena_read
-from io import BytesIO
-from src.apps.copo_core.views import web_page_access_checker
+from common.utils.logger import Logger
+from common.validators.validator import Validator
 from src.apps.copo_core.models import ProfileType
+from src.apps.copo_core.views import web_page_access_checker
+
+from .utils import ena_read
+from .utils.ena_validator import ena_seq_validators as required_validators
 
 l = Logger()
 
@@ -86,11 +88,11 @@ def parse_ena_spreadsheet(request):
             status=415, content="Please make sure your manifest is in xlxs format"
         )
 
-    if ena.loadManifest(fmt):
+    if ena.load_manifest(fmt):
         l.log("Dtol manifest loaded")
         if ena.validate():
             is_warning = False
-            
+
             l.log("About to collect Dtol manifest")
             # check s3 for bucket and files files
             bucket_name = profile_id
@@ -166,7 +168,7 @@ def parse_ena_spreadsheet(request):
                     html_id="sample_info",
                 )
                 return HttpResponseBadRequest()
-            
+
             if not is_warning:
                 ghlper.notify_read_status(
                     data={"profile_id": profile_id},
@@ -174,7 +176,7 @@ def parse_ena_spreadsheet(request):
                     action="success",
                     html_id="sample_info",
                 )
-                
+
             ena.collect()
             return HttpResponse()
         return HttpResponseBadRequest()

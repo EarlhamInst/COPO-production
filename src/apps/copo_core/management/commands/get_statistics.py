@@ -1,15 +1,20 @@
 import os
+import urllib.parse
+from datetime import datetime, timezone
+
 import pandas as pd
 import pymongo
-import urllib.parse
-
-from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth.models import User
 from django.core.management import BaseCommand
 from django.http import HttpResponse
 from tabulate import tabulate
 
+from common.dal.collections import COMPONENT_COLLECTIONS
+from common.schemas.schema_handlers.registry import (
+    get_all_records_components,
+    get_records_component,
+)
 from common.schemas.utils.data_utils import join_with_and
 from src.apps.api.utils import validate_date_from_api
 
@@ -73,7 +78,12 @@ class MongoDB:
         self.sample_collection = database['SampleCollection']
         self.source_collection = database['SourceCollection']
         self.ena_file_collection = database['EnaFileTransferCollection']
-        self.single_cell_collection = database['SingleCellCollection']
+        # Each schema's records are stored in its records component's
+        # collection e.g. single-cell's in `SingleCellCollection`
+        self.records_collections = {
+            component: database[COMPONENT_COLLECTIONS[component]]
+            for component in get_all_records_components()
+        }
 
         # Date filters
         # NB: Replace the date strings with the desired date range
@@ -95,8 +105,12 @@ class MongoDB:
         ]
         self.tol_specimen_types = [x + '_specimen' for x in self.tol_sample_types]
 
-        self.single_cell_checklist_types = self.single_cell_collection.distinct(
-            'schema_name'
+        self.single_cell_checklist_types = sorted(
+            {
+                schema_name
+                for collection in self.records_collections.values()
+                for schema_name in collection.distinct('schema_name')
+            }
         )
         self.single_cell_status = ['PUBLIC', 'PRIVATE', 'pending']
         self.submission_repositories = ['ena', 'zenodo']
@@ -888,6 +902,9 @@ class SampleStatistics(MongoDB):
 
 class SingleCellStatistics(MongoDB):
 
+    def get_records_collection(self, schema_name):
+        return self.records_collections[get_records_component(schema_name)]
+
     def get_single_cell_statistics(self, schema_type=None, apply_date_filter=False):
         single_cell_date_filter_query = {}
         suffix = ''
@@ -916,14 +933,14 @@ class SingleCellStatistics(MongoDB):
 
             # ______________________________________
 
-            record_count = self.single_cell_collection.count_documents(
+            record_count = self.get_records_collection(checklist_type).count_documents(
                 {'schema_name': checklist_type, **single_cell_date_filter_query}
             )
             print(f'      Number of submissions: {record_count}\n')
 
             # ______________________________________
 
-            affiliations = self.single_cell_collection.distinct(
+            affiliations = self.get_records_collection(checklist_type).distinct(
                 'components.person.affiliation',
                 {'schema_name': checklist_type, **single_cell_date_filter_query},
             )
@@ -934,7 +951,7 @@ class SingleCellStatistics(MongoDB):
 
             # ______________________________________
 
-            checklist_options = self.single_cell_collection.distinct(
+            checklist_options = self.get_records_collection(checklist_type).distinct(
                 'checklist_id',
                 {'schema_name': checklist_type, **single_cell_date_filter_query},
             )
@@ -946,7 +963,7 @@ class SingleCellStatistics(MongoDB):
             # ______________________________________
 
             if checklist_type == 'COPO_SINGLE_CELL':
-                technologies = self.single_cell_collection.distinct(
+                technologies = self.get_records_collection(checklist_type).distinct(
                     'components.study.technology',
                     {'schema_name': checklist_type, **single_cell_date_filter_query},
                 )
@@ -958,7 +975,7 @@ class SingleCellStatistics(MongoDB):
 
             for repository in self.submission_repositories:
                 for status in self.single_cell_status:
-                    result = self.single_cell_collection.distinct(
+                    result = self.get_records_collection(checklist_type).distinct(
                         f'components.study.accession_{repository}',
                         {
                             'schema_name': checklist_type,
@@ -1379,28 +1396,26 @@ class UserStatistics(MongoDB):
 
     # Get count of active users who submitted both samples and data files in the last 12 months
     def get_active_users_with_samples_and_data_files_submitted(self, months=12):
-        '''     
+        '''
         Users are considered as active if they have logged into COPO within a specified
         period (default: 12 months), counting backwards from the current date
         and submitted samples as well as data files
-        
-        NB: Users must submit samples before they can submit data files. This is due to the 
+
+        NB: Users must submit samples before they can submit data files. This is due to the
             following reasons for the various submission types:
 
             - Reads: Samples must be submitted first and data files must be linked to those samples.
-            - Assemblies: Reads must be submitted first, which requires samples to have been submitted 
+            - Assemblies: Reads must be submitted first, which requires samples to have been submitted
               and data files linked to those reads. Assembly data files must also be linked to the relevant assemblies.
-              
+
             - Single-cell: Samples must be submitted first, along with the relevant data files and reads.
             - Barcoding: Samples must be submitted first.
-            - Sequence annotation: Samples must be submitted first, along with the relevant data files 
+            - Sequence annotation: Samples must be submitted first, along with the relevant data files
               and reads/experiments.
         '''
         d_to = datetime.now(timezone.utc)
         d_from = d_to - relativedelta(months=months)
-        date_period = (
-            f"between {d_from.strftime('%B %Y')} and {d_to.strftime('%B %Y')}"
-        )
+        date_period = f"between {d_from.strftime('%B %Y')} and {d_to.strftime('%B %Y')}"
 
         # Map profile IDs to their owner's user ID
         profile_user_map = {
@@ -1423,13 +1438,13 @@ class UserStatistics(MongoDB):
                 'status': 'ena_complete',
                 # For the 'transfer_status' field, `5` means transfer file to ENA
                 # Other possible values: 2 which means get file from minio
-                # 3 which means NIL, 4 which means NIL 
+                # 3 which means NIL, 4 which means NIL
                 # 5 which means transfer file to ENA
                 'transfer_status': 5,
                 'last_checked': {'$gte': d_from, '$lt': d_to},
             },
         )
-        
+
         def _get_user_ids(profile_ids):
             # Resolve profile IDs to user IDs for profiles that exist
             return {
@@ -1437,7 +1452,7 @@ class UserStatistics(MongoDB):
                 for pid in profile_ids
                 if profile_user_map.get(str(pid)) is not None
             }
-            
+
         sample_user_ids = _get_user_ids(sample_profile_ids)
         data_file_user_ids = _get_user_ids(data_file_profile_ids)
 
@@ -1449,13 +1464,13 @@ class UserStatistics(MongoDB):
                 last_login__lt=d_to,
             ).values_list('id', flat=True)
         )
-        
-        # All users who logged in during the period, whether 
+
+        # All users who logged in during the period, whether
         # or not they made any submissions
         total_active_users = User.objects.filter(
             last_login__gte=d_from, last_login__lt=d_to
         ).count()
-        
+
         active_sample_users = sample_user_ids & active_user_ids
         active_data_file_users = data_file_user_ids & active_user_ids
         active_users_with_both = active_sample_users & active_data_file_users
@@ -1466,14 +1481,18 @@ class UserStatistics(MongoDB):
 
         print(f'   Number of active users: {total_active_users}')
         print(f'      - Who submitted samples or data files: {len(active_user_ids)}')
-        print(f'      - Who did not submit samples or data files: {total_active_users - len(active_user_ids)}\n')
+        print(
+            f'      - Who did not submit samples or data files: {total_active_users - len(active_user_ids)}\n'
+        )
 
         print(f'   Submitted samples: {len(active_sample_users)}')
         print(f'   Submitted data files: {len(active_data_file_users)}')
-        print(f'   Submitted both samples and data files: {len(active_users_with_both)}')
+        print(
+            f'   Submitted both samples and data files: {len(active_users_with_both)}'
+        )
 
         print('\n________________________________________\n')
-    
+
     # ______________________________________
 
 
@@ -1537,7 +1556,7 @@ class Command(BaseCommand):
         # single_cell_stats.get_single_cell_statistics(
         #     schema_type='COPO_SINGLE_CELL', apply_date_filter=False
         # )
-        
+
         # single_cell_stats.get_single_cell_statistics(
         #     schema_type=None, apply_date_filter=True
         # )
@@ -1566,7 +1585,8 @@ class Command(BaseCommand):
 
         ## Get active users who have submitted samples and data files in the last 12 months
         user_stats.get_active_users_with_samples_and_data_files_submitted()
-        
+
         # Get average number of samples submitted per user with date filter applied
         # user_stats.get_average_samples_submitted_per_user(apply_date_filter=True)
+
     # ______________________________________

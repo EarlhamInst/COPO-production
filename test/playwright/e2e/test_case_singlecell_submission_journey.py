@@ -6,16 +6,22 @@ import warnings
 
 import openpyxl
 import pytest
-from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError, expect
+from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import expect
 
 from test.playwright.e2e.utils.helpers import (
     create_biodata_profile,
-    delete_profile_by_title as _delete_profile_by_title,
-    dismiss_tour_if_present,
-    poll_sample_accession as _poll_sample_accession,
-    run_django_shell as _run_django_shell,
-    upload_manifest,
 )
+from test.playwright.e2e.utils.helpers import (
+    delete_profile_by_title as _delete_profile_by_title,
+)
+from test.playwright.e2e.utils.helpers import dismiss_tour_if_present
+from test.playwright.e2e.utils.helpers import (
+    poll_sample_accession as _poll_sample_accession,
+)
+from test.playwright.e2e.utils.helpers import run_django_shell as _run_django_shell
+from test.playwright.e2e.utils.helpers import upload_manifest
 
 TITLE = "Submission Journey Manifest Validation"
 DESCRIPTION = "A description that is at least twenty characters long."
@@ -80,7 +86,9 @@ SINGLECELL_ZENODO_FILE_NAMES = {
 # service). This test's own process may have a different ZENODOURL, so the
 # sandbox checks below set it explicitly rather than inherit it: they must
 # never read from or delete on production Zenodo.
-ZENODO_SANDBOX_URL = os.environ.get("ZENODO_SANDBOX_URL", "https://sandbox.zenodo.org/api")
+ZENODO_SANDBOX_URL = os.environ.get(
+    "ZENODO_SANDBOX_URL", "https://sandbox.zenodo.org/api"
+)
 
 
 def _poll_singlecell_study_accession(
@@ -93,7 +101,7 @@ def _poll_singlecell_study_accession(
     #
     # Status lands on a *repository-suffixed* field inside the study
     # element of a *list*, not a bare top-level field like Sample uses:
-    # Singlecell.update_component_status() does
+    # SchemaRecords.update_component_status() does
     #   components.study.$.<key>_<repository>
     # via positional-array update matched on components.study[].study_id
     # (common/dal .../utils/da.py -- update_component_status()), so the
@@ -104,8 +112,8 @@ def _poll_singlecell_study_accession(
     # 'pending' with error_<repository> set, so a failure fails this poll
     # straight away rather than waiting for the timeout.
     code = (
-        "from src.apps.copo_single_cell_submission.utils.da import Singlecell\n"
-        f"records = Singlecell(profile_id={profile_id!r}).execute_query({{'profile_id': {profile_id!r}}})\n"
+        "from src.apps.copo_schema_submission.utils.da import SchemaRecords\n"
+        f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='COPO_SINGLE_CELL').execute_query({{'profile_id': {profile_id!r}}})\n"
         "study = {}\n"
         "for r in records:\n"
         "    for s in r.get('components', {}).get('study', []):\n"
@@ -144,7 +152,7 @@ def _zenodo_sandbox_shell(code):
     # ZENODOURL says (see ZENODO_SANDBOX_URL). ZENODOTOKEN is inherited, so
     # it must be a sandbox token -- the same one the app under test uses.
     return _run_django_shell(
-        "from src.apps.copo_single_cell_submission.utils.zenodo.deposition import Zenodo_deposition\n"
+        "from src.apps.copo_schema_submission.utils.zenodo.deposition import Zenodo_deposition\n"
         + code,
         env={"ZENODOURL": ZENODO_SANDBOX_URL},
     )
@@ -158,7 +166,9 @@ def _read_zenodo_deposition(deposition_id):
         "print('POLL_RESULT:' + json.dumps({'state': d.get('state'), "
         "'files': [f['filename'] for f in d.get('files', [])]}))\n"
     )
-    marker_line = next(line for line in out.splitlines() if line.startswith("POLL_RESULT:"))
+    marker_line = next(
+        line for line in out.splitlines() if line.startswith("POLL_RESULT:")
+    )
     return json.loads(marker_line[len("POLL_RESULT:") :])
 
 
@@ -251,7 +261,10 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
     response = response_info.value
 
     assert response.status == 400
-    assert "Invalid ENA sample" in response.text() or "Expected a valid Biosample Accession" in response.text()
+    assert (
+        "Invalid ENA sample" in response.text()
+        or "Expected a valid Biosample Accession" in response.text()
+    )
     expect(page.locator("#save_singlecell_button")).to_be_disabled()
 
     # Not the UI delete flow here (already covered by
@@ -264,10 +277,10 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
     _delete_profile_by_title(TITLE)
 
 
-# The real submissions are split into one test per repository so that the 
-# submissions to ENA and Zenodo are tested independently since either of them 
+# The real submissions are split into one test per repository so that the
+# submissions to ENA and Zenodo are tested independently since either of them
 # can fail, be slow or be rerun without the other.
-# 
+#
 # Both share `_prepare_singlecell_study()` which gets a study ready to
 # submit. That setup registers the sample with ENA because the single-cell
 # manifest must reference to a real BioSample accession.
@@ -280,13 +293,13 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
 def _prepare_singlecell_study(page, tmp_path, title):
     '''
     Submission process:
-    1) Create a profile -> Upload sample manifest 
-       -> Submit sample using "Submit to ENA" button against EBI's dev instance 
-       -> Wait for a BioSample accession to be assigned 
-    2) Patch that BioSample accession into the Single-cell manifest 
+    1) Create a profile -> Upload sample manifest
+       -> Submit sample using "Submit to ENA" button against EBI's dev instance
+       -> Wait for a BioSample accession to be assigned
+    2) Patch that BioSample accession into the Single-cell manifest
        (using openpyxl since ENA wipes its dev instance DB every
-       24h so no static accession would stay valid) 
-       -> Single-cell manifest validates successfully 
+       24h so no static accession would stay valid)
+       -> Single-cell manifest validates successfully
     3) Upload the data files referenced in the Single-cell manifest.
     4) Leave the browser on the profile's Single-cell page and return the
        profile ID.
@@ -361,7 +374,10 @@ def _prepare_singlecell_study(page, tmp_path, title):
     # copy. Harmless: COPO validates the values, not the dropdowns.
     with warnings.catch_warnings():
         warnings.filterwarnings(
-            "ignore", message="Data Validation extension is not supported", category=UserWarning)
+            "ignore",
+            message="Data Validation extension is not supported",
+            category=UserWarning,
+        )
         wb = openpyxl.load_workbook(SINGLECELL_MANIFEST, data_only=True)
     sample_sheet = wb["sample"]
     sample_sheet["C5"] = SAMPLE_MANIFEST_SCIENTIFIC_NAME
@@ -416,7 +432,7 @@ def _prepare_singlecell_study(page, tmp_path, title):
         "Files have been uploaded", timeout=300000
     )
 
-    page.goto(f"/copo/copo_single_cell/view/{profile_id}/COPO_SINGLE_CELL/singlecell")
+    page.goto(f"/copo/schemas/view/{profile_id}/COPO_SINGLE_CELL/singlecell")
     page.wait_for_load_state("networkidle")
     dismiss_tour_if_present(page)
 
@@ -444,7 +460,9 @@ def _prepare_singlecell_study(page, tmp_path, title):
 
 
 def _assert_submit_accepted(resp, action):
-    assert resp.status == 200, f"{action} request failed: {resp.status} {resp.text()[:500]}"
+    assert (
+        resp.status == 200
+    ), f"{action} request failed: {resp.status} {resp.text()[:500]}"
     body = resp.json()
     assert (
         body.get("action_feedback", {}).get("status") == "success"
@@ -480,7 +498,7 @@ def test_singlecell_ena_submission_journey(page: Page, tmp_path, ena_dev_sandbox
 
     # The completion notification (not just the earlier "Submission has been
     # scheduled" queuing one) only exists because of a matching app fix in
-    # common/ena_utils/ena_helper.py -- Singlecell.update_component_status()'s
+    # common/ena_utils/ena_helper.py -- SchemaRecords.update_component_status()'s
     # own notify_frontend() call sends an empty message that never reaches
     # #submission-activity-log, it only silently repaints the status column.
     # Wait for the real logged completion line, mentioning both acceptance
@@ -503,12 +521,12 @@ def test_singlecell_ena_submission_journey(page: Page, tmp_path, ena_dev_sandbox
 
 @pytest.mark.external
 def test_singlecell_zenodo_submission_journey(page: Page, tmp_path, ena_dev_sandbox):
-    # Submit the study to the Zenodo sandbox then, check that the draft deposition 
+    # Submit the study to the Zenodo sandbox then, check that the draft deposition
     # holds the non-read files and the manifest then, delete the draft.
     title = "External Zenodo Submission Journey Profile"
     profile_id = _prepare_singlecell_study(page, tmp_path, title)
 
-    # No credentials popup modal will appear here because `copo_single_cell.js` 
+    # No credentials popup modal will appear here because `copo_single_cell.js`
     # only shows it for ENA
     with page.expect_response(lambda r: "copo_forms" in r.url, timeout=30000) as ri:
         _click_singlecell_study_action(page, "submit_singlecell_zenodo")
@@ -519,18 +537,22 @@ def test_singlecell_zenodo_submission_journey(page: Page, tmp_path, ena_dev_sand
     deposition_id = _poll_singlecell_study_accession(
         profile_id, SINGLECELL_STUDY_ID, repository="zenodo"
     )
-    assert deposition_id.isdigit(), f"Unexpected Zenodo deposition id: {deposition_id!r}"
+    assert (
+        deposition_id.isdigit()
+    ), f"Unexpected Zenodo deposition id: {deposition_id!r}"
 
     try:
         deposition = _read_zenodo_deposition(deposition_id)
-        assert deposition["state"] == "unsubmitted", f"Deposition should still be a draft: {deposition}"
+        assert (
+            deposition["state"] == "unsubmitted"
+        ), f"Deposition should still be a draft: {deposition}"
         uploaded = set(deposition["files"])
-        assert SINGLECELL_ZENODO_FILE_NAMES <= uploaded, (
-            f"Missing from the Zenodo deposition: {sorted(SINGLECELL_ZENODO_FILE_NAMES - uploaded)}"
-        )
-        assert not SINGLECELL_ENA_FILE_NAMES & uploaded, (
-            f"Read FASTQs belong in ENA, not Zenodo: {sorted(SINGLECELL_ENA_FILE_NAMES & uploaded)}"
-        )
+        assert (
+            SINGLECELL_ZENODO_FILE_NAMES <= uploaded
+        ), f"Missing from the Zenodo deposition: {sorted(SINGLECELL_ZENODO_FILE_NAMES - uploaded)}"
+        assert (
+            not SINGLECELL_ENA_FILE_NAMES & uploaded
+        ), f"Read FASTQs belong in ENA, not Zenodo: {sorted(SINGLECELL_ENA_FILE_NAMES & uploaded)}"
     finally:
         # Delete drafts from Zenodo to clean up, even if the assertions above fail
         _delete_zenodo_draft(deposition_id)

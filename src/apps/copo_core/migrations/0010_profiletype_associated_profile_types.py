@@ -13,6 +13,8 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='profiletype',
             name='associated_profile_types',
-            field=models.ManyToManyField(blank=True, to='copo_core.associatedprofiletype'),
+            field=models.ManyToManyField(
+                blank=True, to='copo_core.associatedprofiletype'
+            ),
         ),
     ]

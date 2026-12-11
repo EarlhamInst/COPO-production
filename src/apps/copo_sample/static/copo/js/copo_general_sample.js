@@ -354,6 +354,27 @@ $(document).on('document_ready', function () {
         });
     });
 
+  // Download blank manifest logic
+  $(document).on('click', '.download-blank-manifest-template', function (e) {
+    e.preventDefault();
+    let manifestURL = withManifestGroup($(this).attr('href'));
+
+    // Check whether a blank manifest can be downloaded for the component
+    // e.g. a profile type can require some of the samples registered on the
+    // profile to still be left to upload.
+    // If the check fails, display a warning message.
+    proceedIfCheckPasses(
+      'check_blank_manifest',
+      component,
+      'Blank manifest unavailable',
+      'The blank manifest could not be downloaded.',
+      function () {
+        window.location.href = manifestURL;
+      },
+      getManifestGroupData()
+    );
+  });
+
   $('#checklist_id').change(function () {
     $('.searchable-select').trigger('change.select2'); // Refresh select2 dropdown
     if ($.fn.dataTable.isDataTable('#' + componentMeta.tableID)) {
@@ -506,6 +527,7 @@ function upload_spreadsheet(file) {
   var csrftoken = $.cookie('csrftoken');
   form = new FormData();
   form.append('checklist_id', get_checklist_id());
+  $.each(getManifestGroupData(), (param, value) => form.append(param, value));
   form.append('file', file);
   var percent = $('.percent');
   jQuery

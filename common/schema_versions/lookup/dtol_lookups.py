@@ -1,7 +1,8 @@
 # This module contains lookups and mappings pertaining to things like
 # validation, enumerations and mappings between different field names
-from common.utils import helpers
 from titlecase import titlecase
+
+from common.utils import helpers
 
 
 def get_collection_location_1(text=""):
@@ -18,17 +19,18 @@ def get_default_data_function(text=""):
 
 def get_titled_data_function(text=""):
     return (
-        (
-            titlecase((text or "").replace("_", " "))
-            .strip()
-            .replace(" De ", " de ")
-            .replace("Dna ", "DNA ")
-            .replace("Scilifelab", "SciLifeLab")
-            .replace("Industry Partner", "industry partner")
-            .replace("Other ", "other ")
-            .replace(" Vib ", " VIB ")
-            .replace("Usa", "USA")
-        )
+        titlecase((text or "").replace("_", " "))
+        .strip()
+        .replace(" De ", " de ")
+        .replace("Dna ", "DNA ")
+        .replace("Scilifelab", "SciLifeLab")
+        .replace("Industry Partner", "industry partner")
+        .replace("Other ", "other ")
+        .replace(" Vib ", " VIB ")
+        .replace("Usa", "USA")
+        .replace("Associated GAL", "associated GAL")
+        .replace("Análisis Genómico", "Analisis Genomico")
+        .replace("Center Tübingen", "Center Tuebingen")
     )
 
 
@@ -710,14 +712,7 @@ DTOL_ENUMS = {
             'SINGLE_CELL',
             'DNA',
         ],
-        'DTOL': [
-            'VS',
-            'S',
-            'M',
-            'L',
-            'SINGLE_CELL',
-            'NOT_APPLICABLE'
-        ],
+        'DTOL': ['VS', 'S', 'M', 'L', 'SINGLE_CELL', 'NOT_APPLICABLE'],
         'ERGA': [
             'VS',
             'S',
@@ -1365,7 +1360,9 @@ BLANK_VALS = ['NOT_APPLICABLE', 'NOT_COLLECTED', 'NOT_PROVIDED']
 COPO_DATE_FIELDS = ['time_created', 'time_updated']
 
 DATE_FIELDS = ["DATE_OF_PRESERVATION"]
-
+# Used when the `ProfileType table has no ASG/DTOL/DTOLENV/ERGA rows yet
+DEFAULT_TOL_PROFILE_TYPES = ['asg', 'dtol', 'dtolenv', 'erga']
+    
 EXCLUDED_FIELDS_FOR_GET_BY_FIELD_QUERY = ["_id"]
 
 EXCLUDED_SAMPLE_TYPES = ['biosample']
@@ -1439,8 +1436,6 @@ SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES = [
     "dtol_manifest",
 ]
 
-SANGER_TOL_PROFILE_TYPES = ["asg", "dtol", "dtolenv", "erga"]
-
 SLASHES_LIST = ["/", "\\"]
 
 SPECIES_LIST_FIELDS = [
@@ -1488,11 +1483,12 @@ SYMBIONT_FIELDS = [
 
 SYMBIONT_VALS = ["TARGET", "SYMBIONT"]
 
+"""
 TOL_PROFILE_TYPES = ["asg", "dtol", "dtolenv", "erga"]
 
-"""
 TOL_PROFILE_TYPES_FULL =["Aquatic Symbiosis Genomics (ASG)", "Darwin Tree of Life (DTOL)",
                          "European Reference Genome Atlas (ERGA)",
                          "Darwin Tree of Life Environmental Samples (DTOLENV)"]
-"""
+
 TOL_PROFILE_TYPES_FULL = ["asg", "dtol", "dtolenv", "erga"]
+"""

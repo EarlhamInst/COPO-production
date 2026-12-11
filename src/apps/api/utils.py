@@ -1,12 +1,12 @@
-import bson.json_util as jsonb
 import json
+import uuid
+from datetime import date, datetime
+
+import bson.json_util as jsonb
 import pandas as pd
 import shortuuid
-import uuid
-
-from django.http import HttpResponse
-from datetime import date, datetime
 from dateutil.parser import parse as parse_date
+from django.http import HttpResponse
 from django_tools.middlewares import threadlocal as ThreadLocal
 from rest_framework import status
 
@@ -14,12 +14,13 @@ import common.schemas.utils.data_utils as d_utils
 from common.dal.profile_da import Profile
 from common.lookup.lookup import API_RETURN_TEMPLATES
 from common.schemas.utils.data_utils import get_export_fields
+
 from .enums import (
     AssociatedProjectEnum,
     ProjectEnum,
-    StandardEnum,
     ReturnTypeEnum,
     ReturnTypeWithRocrateEnum,
+    StandardEnum,
 )
 from .views.mapping import get_mapped_result
 
@@ -663,10 +664,10 @@ def validate_manifest_id(manifest_id, optional=False):
             status=status.HTTP_400_BAD_REQUEST,
             content=f"Invalid value for 'manifest_id'. Must be a string UUID of length 36 (including hyphens).",
         )
-    
+
     if manifest_id.startswith('MANIFEST-ID-VIRTUAL-'):
         return None  # No issues, validation passed, virtual manifest ID is valid
-    
+
     try:
         val = uuid.UUID(manifest_id, version=4)
     except ValueError:

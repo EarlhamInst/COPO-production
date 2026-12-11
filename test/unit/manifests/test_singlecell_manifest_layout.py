@@ -7,16 +7,24 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from common.utils.manifest_layout import DATA_START_ROW, SEPARATOR_TEXT
-from src.apps.copo_single_cell_submission.utils.SingleCellSchemasHandler import SingleCellSchemasHandler
+from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
+    SingleCellSchemasHandler,
+)
 
 CHECKLIST_ID = 'version_test'
 
 
 def term(name, label, mandatory='M', description='', example='', term_type='string'):
     return {
-        'term_name': name, 'term_label': label, 'term_description': description,
-        'term_example': example, 'term_type': term_type, CHECKLIST_ID: mandatory,
-        'identifier': False, 'identifier_prefix': '', 'referenced_component': '',
+        'term_name': name,
+        'term_label': label,
+        'term_description': description,
+        'term_example': example,
+        'term_type': term_type,
+        CHECKLIST_ID: mandatory,
+        'identifier': False,
+        'identifier_prefix': '',
+        'referenced_component': '',
     }
 
 
@@ -26,8 +34,19 @@ SINGLECELL_SCHEMA = {
     'enums': {'sex': ['female', 'male']},
     'schemas': {
         'study': [
-            term('study_id', 'Study ID', description='Unique study identifier', example='STUDY001'),
-            term('sex', 'Sex', mandatory='O', description='Sex of the organism', term_type='enum'),
+            term(
+                'study_id',
+                'Study ID',
+                description='Unique study identifier',
+                example='STUDY001',
+            ),
+            term(
+                'sex',
+                'Sex',
+                mandatory='O',
+                description='Sex of the organism',
+                term_type='enum',
+            ),
         ],
     },
 }
@@ -35,7 +54,9 @@ SINGLECELL_SCHEMA = {
 
 def write_workbook(schema=SINGLECELL_SCHEMA):
     file = BytesIO()
-    SingleCellSchemasHandler().write_manifest(schema, checklist_id=CHECKLIST_ID, file_path=file)
+    SingleCellSchemasHandler().write_manifest(
+        schema, checklist_id=CHECKLIST_ID, file_path=file
+    )
     file.seek(0)
     return load_workbook(file)
 
@@ -48,7 +69,10 @@ def test_singlecell_manifest_keeps_its_layout():
     sheet = write()
 
     assert [cell.value for cell in sheet[1]][:2] == ['Study ID', 'Sex (optional)']
-    assert [cell.value for cell in sheet[2]][:2] == ['Unique study identifier', 'Sex of the organism']
+    assert [cell.value for cell in sheet[2]][:2] == [
+        'Unique study identifier',
+        'Sex of the organism',
+    ]
     assert sheet['A3'].value == 'STUDY001'
     assert sheet['A4'].value == SEPARATOR_TEXT
     assert sheet.protection.sheet
@@ -57,7 +81,9 @@ def test_singlecell_manifest_keeps_its_layout():
 def test_singlecell_dropdowns_start_on_the_first_data_row():
     sheet = write()
 
-    ranges = [str(validation.sqref) for validation in sheet.data_validations.dataValidation]
+    ranges = [
+        str(validation.sqref) for validation in sheet.data_validations.dataValidation
+    ]
     assert ranges == [f'B{DATA_START_ROW}:B1048576']
 
 
@@ -69,6 +95,7 @@ def test_singlecell_columns_are_wide_enough_for_their_descriptions():
 
 # Long dropdown lists (choices over 255 characters are stored on `data_values`)
 
+
 def long_choices(prefix):
     # 30 choices of 20 characters each, well over the 255-character limit
     return [f'{prefix}_choice_{i:03d}_xxxx' for i in range(30)]
@@ -77,7 +104,11 @@ def long_choices(prefix):
 LONG_CHOICE_SCHEMA = {
     'name': 'TEST_SCHEMA',
     'checklists': {CHECKLIST_ID: {}},
-    'enums': {'country': long_choices('country'), 'tissue': long_choices('tissue'), 'sex': ['female', 'male']},
+    'enums': {
+        'country': long_choices('country'),
+        'tissue': long_choices('tissue'),
+        'sex': ['female', 'male'],
+    },
     'schemas': {
         'study': [
             term('study_id', 'Study ID'),

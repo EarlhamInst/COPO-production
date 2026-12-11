@@ -682,12 +682,14 @@ function deleteProfileRecord(profileRecordId) {
               target_id: profileRecordId,
             },
           })
-            .done(function () {
-              // Show a feedback message to the user
-              const actionFeedback = {
-                message: 'Profile deleted!',
-                status: 'success',
-              };
+            .done(function (data) {
+              // Show a feedback message to the user.
+              // A warning is displayed when a profile is deleted but its
+              // profile type's clean-up (post-delete action) did not complete.
+              const actionFeedback =
+                data && data.action_feedback && data.action_feedback.status
+                  ? data.action_feedback
+                  : { message: 'Profile deleted!', status: 'success' };
 
               do_crud_action_feedback(actionFeedback);
 

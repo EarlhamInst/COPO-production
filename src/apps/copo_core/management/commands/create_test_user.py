@@ -10,7 +10,7 @@
 #   python manage.py create_test_user --password "$COPO_TEST_USER_PASSWORD"
 
 from django.conf import settings
-from django.contrib.auth.models import User, Group 
+from django.contrib.auth.models import Group, User
 from django.core.management import BaseCommand, CommandError
 
 DEFAULT_USERNAME = 'copo_browser_test_user'
@@ -70,9 +70,13 @@ class Command(BaseCommand):
         Creating a User is enough to get UserDetails and an API token, which the
         post_save receivers in copo_core.models add automatically.
         """
-        
-        user, created = User.objects.get_or_create(username=username, defaults={'email': email})
-        self.stdout.write(f'{"Creating" if created else "Updating"} test user {username!r}...')
+
+        user, created = User.objects.get_or_create(
+            username=username, defaults={'email': email}
+        )
+        self.stdout.write(
+            f'{"Creating" if created else "Updating"} test user {username!r}...'
+        )
         user.email = email
         # set_password() re-hashes unconditionally, even for an unchanged
         # password — Django ties session validity to a hash of the password
@@ -82,7 +86,7 @@ class Command(BaseCommand):
         # reset it when the password has actually changed.
         if not user.check_password(password):
             user.set_password(password)
-        
+
         groups = Group.objects.all()
         if not groups:
             raise CommandError(

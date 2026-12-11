@@ -3,15 +3,17 @@ import json
 import os
 import uuid
 import xml.etree.ElementTree as ET
-
 from collections import namedtuple
-from datetime import datetime, tzinfo, timedelta
-from common.utils.logger import Logger
-from bson.json_util import dumps
+from datetime import datetime, timedelta, tzinfo
+
 from bson import ObjectId
+from bson.json_util import dumps
+
 import common.lookup.lookup as lookup
 from common.lookup.resolver import RESOLVER
 from common.utils import helpers
+from common.utils.logger import Logger
+
 from .copo_isa_ena import ISAHelpers
 
 l = Logger()
@@ -34,17 +36,17 @@ def pretty_print(data, path=None):
             file.write(s)
 
 
-def convertListToString(lst):
+def convert_list_to_string(lst):
     # Convert list to string
     return ','.join(lst)
 
 
-def convertStringToBoolean(string):
+def convert_string_to_boolean(string):
     # Convert string boolean to boolean
     return str(string).lower() in ('yes', 'true', 't', '1')
 
 
-def convertStringToList(string):
+def convert_string_to_list(string):
     # Split the string into a list
     lst = string.split(',')
     lst = list(map(lambda x: x.strip().lower(), lst))
@@ -56,7 +58,7 @@ def convertStringToList(string):
     return lst
 
 
-def convertStringToTitleCase(str):
+def convert_string_to_title_case(str):
     # Convert given a string to title case/sentence case
     return (
         str.title()
@@ -83,41 +85,48 @@ def join_with_and(lst, conjunction='and'):
     else:
         return ', '.join(lst[:-1]) + f' {conjunction} ' + str(lst[-1])
 
+
 def render_html_list(lst, escape_html=False, list_type='ul'):
     # NB: This function should not have a full stop (.)
     # after it when it is used because the full stop will
     # end up alone on the next line in HTML.
     if not lst:
         return ''
-    
+
     if list_type not in ['ul', 'ol']:
         # `ul` refers to a bullet list
         # `ol` refers to a numbered list
         list_type = 'ul'
 
     if escape_html:
-        ''' 
-        HTML characters should be escaped so that 
-        their plain/raw text is rendered in HTML. 
-        This prevents XSS attacks like interpreting 
-        the `<script>` tag as an actual HTML/JavaScript 
+        '''
+        HTML characters should be escaped so that
+        their plain/raw text is rendered in HTML.
+        This prevents XSS attacks like interpreting
+        the `<script>` tag as an actual HTML/JavaScript
         element rather than displaying it as text.
         '''
         from html import escape
+
         lst = [escape(item) for item in lst]
 
-    return f'<{list_type}>' + ''.join(f'<li>{item}</li>' for item in lst) + f'</{list_type}>'
+    return (
+        f'<{list_type}>'
+        + ''.join(f'<li>{item}</li>' for item in lst)
+        + f'</{list_type}>'
+    )
+
 
 def render_repository_files_note(files_by_repository, repository):
-    # Display a note indicating which repository each 
-    # data file will be deposited in, including files 
+    # Display a note indicating which repository each
+    # data file will be deposited in, including files
     # submitted to other repositories.
     if not files_by_repository:
         return ''
 
     note = ''
     current = files_by_repository.get(repository)
-    
+
     if current:
         note += (
             f"Data files submitted to <strong>{current['label']}</strong>: "
@@ -132,6 +141,7 @@ def render_repository_files_note(files_by_repository, repository):
             f"{render_html_list(other['files'], escape_html=True)}"
         )
     return note
+
 
 def json_to_object(data_object):
     # converts a dictionary to object
@@ -153,7 +163,7 @@ def is_valid_uuid(value):
         return False
 
 
-def is_valid_ObjectId(value):
+def is_valid_object_id(value):
     # Check if value is a valid ObjectId
     if ObjectId.is_valid(value):
         return True
@@ -705,8 +715,10 @@ def get_sensitive_fields(component):
 def get_unqualified_id(qual):
     return qual.split('.')[-1]
 
+
 def normalise(val):
     return val.strip().replace('_', ' ').lower()
+
 
 class DecoupleFormSubmission:
     def __init__(self, auto_fields, schema):

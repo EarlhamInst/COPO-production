@@ -14,14 +14,13 @@ ASSEMBLY_FIELD_EXT_MAP = {
 ASSEMBLY_FILE_FIELDS = list(ASSEMBLY_FIELD_EXT_MAP.keys())
 
 
-
-
 def has_valid_extension(file_name, valid_exts):
     return any(str(file_name).endswith(ext) for ext in valid_exts)
 
 
 def to_html_list(values):
     return '<ul>' + ''.join(f'<li>{v}</li>' for v in values) + '</ul>'
+
 
 def read_file_header(file_path, n=FILE_SIGNATURE_LENGTH):
     try:
@@ -43,11 +42,14 @@ def get_assembly_file_error(file_type, file_name):
 
     if valid_exts is None:
         return MESSAGES['unsupported_assembly_file_type'].format(
-            file_type=file_type, file_name=file_name,
-            valid_types=to_html_list(f.upper() for f in ASSEMBLY_FILE_FIELDS))
+            file_type=file_type,
+            file_name=file_name,
+            valid_types=to_html_list(f.upper() for f in ASSEMBLY_FILE_FIELDS),
+        )
 
     if not has_valid_extension(file_name, valid_exts):
         return MESSAGES['invalid_file_extension'].format(
-            file_name=file_name, valid_exts=to_html_list(valid_exts))
+            file_name=file_name, valid_exts=to_html_list(valid_exts)
+        )
 
     return ''

@@ -2,11 +2,11 @@
 
 Unit tests check pure logic (date formats, string cleaning, manifest validation
 rules) and must not need Mongo, Postgres, Redis or the network. Importing
-``settings.data`` normally makes that impossible: it calls ``sys.exit()`` when
+`settings.data` normally makes that impossible: it calls `sys.exit()` when
 ENVIRONMENT_TYPE is unset, and raises ValueError converting empty strings to
 ints for the Mongo/Redis ports.
 
-So this module seeds placeholder values for what ``data`` insists on, imports
+So this module seeds placeholder values for what `data` insists on, imports
 the real settings so nothing drifts out of sync with production config, then
 replaces every external service with an in-memory or unreachable equivalent.
 
@@ -74,4 +74,6 @@ MONGO_CLIENT = MongoClient(
     host='mongo.invalid',
     serverSelectionTimeoutMS=1,
     connectTimeoutMS=1,
-)[MONGO_DB_TEST]  # noqa: F405
+)[
+    MONGO_DB_TEST
+]  # noqa: F405

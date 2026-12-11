@@ -1,18 +1,24 @@
-import pymongo
 import re
+
+import pymongo
 from bson.errors import InvalidId
 from bson.objectid import ObjectId
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
-from common.lookup.lookup import PROFILE_TITLE_MIN_LENGTH, PROFILE_DESCRIPTION_MIN_LENGTH
 
 import common.schemas.utils.data_utils as d_utils
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
+from common.lookup.lookup import (
+    PROFILE_DESCRIPTION_MIN_LENGTH,
+    PROFILE_TITLE_MIN_LENGTH,
+)
 from common.utils import helpers
 from common.utils.helpers import get_class
 from common.utils.logger import Logger
-from .copo_base_da import DAComponent, handle_dict
+from src.apps.copo_core.models import ProfileType
 
+from .collections import handle_dict
+from .copo_base_da import DAComponent
 
 logger = Logger()
 
@@ -26,11 +32,12 @@ COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
     'person',
     'profile',
     'repository',
-    'singlecellSchemas',
+    'schemas',
     'stats',
     'submissionQueue',
     'validationQueue',
 }
+
 
 class ProfileInfo:
     def __init__(self, profile_id=None):
@@ -69,7 +76,7 @@ class ProfileInfo:
                             {"profile_id": self.profile_id, "repository": "ena",
                              "accessions": {"$exists": True, "$ne": {}}}]})
 
-                    if any(x.upper() in profile_type for x in TOL_PROFILE_TYPES):
+                    if any(x.upper() in profile_type for x in helpers.get_tol_profile_types(is_uppercase=True)):
                         # Other projects
                         status[k] = handle_dict.get(v).count_documents({"$and": [
                             {'profile_id': self.profile_id, "biosampleAccession": {"$exists": True, "$ne": ""}}]})
@@ -175,8 +182,6 @@ class Profile(DAComponent):
 
         new_record = False
         profile_type = auto_fields.get("copo.profile.type", "")
-
-        from src.apps.copo_core.models import ProfileType
 
         rec = {"status": "success", "message": ""}
 
@@ -314,7 +319,7 @@ class Profile(DAComponent):
         return cursor_to_list(p)
 
     def get_profiles_based_on_sample_data(self, projects, manifest_ids):
-        profile_ids = handle_dict["sample"].get_profileID_by_project_and_manifest_id(
+        profile_ids = handle_dict["sample"].get_profile_id_by_project_and_manifest_id(
             projects, manifest_ids
         )
         # Convert string profileID to ObjectId
@@ -400,19 +405,27 @@ class Profile(DAComponent):
         # that still have records for a profile
         condition = {'profile_id': profile_id}
         return [
-            name for name, collection in handle_dict.items()
+            name
+            for name, collection in handle_dict.items()
             if name not in COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION
             and collection.count_documents(condition, limit=1) > 0
         ]
 
     def validate_and_delete(self, profile_id):
         '''Check if any object reference a profile.
-           Profiles can only be deleted if no other database collection, excluding
-           what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
-           has records that are associated with it
+        Profiles can only be deleted if no other database collection, excluding
+        what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
+        has records that are associated with it.
+
+        Returns feedback for the page: an 'error' status when the profile
+        cannot be deleted, a 'warning' status when it was deleted but its
+        profile type's post-delete action did not complete, otherwise a
+        'success' status.
         '''
         if self.get_collections_blocking_profile_deletion(profile_id):
-            return False
+            return {'status': 'error', 'message': 'Profile could not be removed.'}
+
+        rec = self.get_record(profile_id)
 
         # Delete the profile
         self.get_collection_handle().delete_one({'_id': ObjectId(profile_id)})
@@ -420,7 +433,27 @@ class Profile(DAComponent):
         # Delete 'person' records associated with the profile since a `person`
         # record is created based on a profile ID each time a profile is created
         handle_dict['person'].delete_many({'profile_id': profile_id})
-        return True
+
+        feedback = {'status': 'success', 'message': 'Profile deleted!'}
+        profile_type_def = ProfileType.objects.filter(type=rec["type"]).first()
+
+        if profile_type_def:
+            post_action = profile_type_def.post_delete_action
+            if post_action:
+                index = post_action.rfind(".")
+                provider = post_action[0:index]
+                method = post_action[index + 1 :]
+                result = getattr(get_class(provider), method)(rec)
+                # The profile has already been deleted so a failed post-delete
+                # action is displayed as a warning rather than an error
+                if result and result.get('status', 'success') != 'success':
+                    feedback = {
+                        'status': 'warning',
+                        'message': result.get('message', '')
+                        or 'Profile was deleted but, some follow-up tasks could not be completed.',
+                    }
+
+        return feedback
 
     def validate_record(self, auto_fields=dict(), validation_result=dict(), **kwargs):
         """
@@ -477,7 +510,10 @@ class Profile(DAComponent):
                 )
                 is_error_found = True
                 break
-            if field == "description" and len(field_value) < PROFILE_DESCRIPTION_MIN_LENGTH:
+            if (
+                field == "description"
+                and len(field_value) < PROFILE_DESCRIPTION_MIN_LENGTH
+            ):
                 local_result["message"] = (
                     f"Profile description must be at least {PROFILE_DESCRIPTION_MIN_LENGTH} characters."
                 )
@@ -503,9 +539,8 @@ class Profile(DAComponent):
             if f.get("type", "string") == "string":
                 regex = f.get("regex", str())
                 if regex and field_value and not re.match(regex, field_value):
-                    local_result["message"] = (
-                        f"{label} : Invalid value. It should be in the format {regex}"
-                    )
+                    error_message = f.get("error_message") or f"{label}: Invalid value. It should be in the format {regex}"
+                    local_result["message"] = error_message
                     is_error_found = True
                     break
 

@@ -1,17 +1,17 @@
 from django.urls import path, re_path
+from django.views.decorators.csrf import csrf_exempt
+from django.views.generic import TemplateView
 
 # from web.apps.web_copo import ajax_handlers
 # from .annotate_views import search_all, post_annotations, handle_upload
-from .views import audit, person, general, stats, profile, mapping, file, singlecell
+from .views import audit, file, general, manifest_view, mapping, person, profile
 from .views import sample as s
+from .views import singlecell, stats
 from .views.sample import (
-    APIValidateManifest,
     APIGetManifestValidationReport,
     APIGetUserValidations,
+    APIValidateManifest,
 )
-from django.views.decorators.csrf import csrf_exempt
-from django.views.generic import TemplateView
-from .views import manifest_view
 
 app_name = 'api'
 
@@ -78,7 +78,7 @@ dtol_api_patterns = [
     re_path(r'^sample/get/(?P<id>[A-Za-z0-9]+)', s.get, name='sample/get'),
     re_path(
         r'^sample/biosampleAccession/(?P<biosampleAccessions>[A-Z0-9, ]+)',
-        s.get_by_biosampleAccessions,
+        s.get_by_biosample_accessions,
         name='get_by_biosampleAccessions',
     ),
     re_path(
@@ -169,60 +169,56 @@ dtol_api_patterns = [
         audit.get_sample_updates_by_sample_field_and_value,
         name='get_sample_updates_by_sample_field_and_value',
     ),
-    path('profiles',
+    path(
+        'profiles',
         profile.api_profiles,
         name='profiles',
     ),
-
-    re_path(r'profiles/schema/(?P<schema_name>\w+)/checklists$',
-    singlecell.get_current_supported_checklists,
-    name='singlecells_checklist'
+    re_path(
+        r'profiles/schema/(?P<schema_name>\w+)/checklists$',
+        singlecell.get_current_supported_checklists,
+        name='singlecells_checklist',
     ),
-
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/files/presignedurls',
-    file.api_file_presigned_urls,
-    name='file_presigned_urls',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/files/presignedurls',
+        file.api_file_presigned_urls,
+        name='file_presigned_urls',
     ),
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/files',
-    file.api_files,
-    name='files',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/files',
+        file.api_files,
+        name='files',
     ),
-
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/submit$',
-    singlecell.api_submit_study,
-    name='singlecells_submit_study',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/submit$',
+        singlecell.api_submit_study,
+        name='singlecells_submit_study',
     ),
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/accession$',
-    singlecell.api_study_accessions,
-    name='singlecells_study_accession',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/accession$',
+        singlecell.api_study_accessions,
+        name='singlecells_study_accession',
     ),
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/publish$',
-    singlecell.api_publish_study,
-    name='singlecells_publish_study',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/publish$',
+        singlecell.api_publish_study,
+        name='singlecells_publish_study',
     ),
-
-    
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)$',
-    singlecell.api_download_study,
-    name='singlecells_download_study',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)$',
+        singlecell.api_download_study,
+        name='singlecells_download_study',
     ),
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies$',
-    singlecell.api_studies,
-    name='singlecells_studies',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies$',
+        singlecell.api_studies,
+        name='singlecells_studies',
     ),
-
-    re_path(r'profiles/(?P<profile_id>[a-z0-9]+)',
-    profile.api_profile,
-    name='profile',
+    re_path(
+        r'profiles/(?P<profile_id>[a-z0-9]+)',
+        profile.api_profile,
+        name='profile',
     ),
-
- 
 ]
 
 stats_api_patterns = [
@@ -302,6 +298,11 @@ manifest_patterns = [
         r'^download_manifest/(?P<manifest_id>[A-Z0-9a-f-]+)',
         manifest_view.download_manifest,
         name="download_manifest",
+    ),
+    re_path(
+        r'^download_blank_tol_manifest/(?P<manifest_type>[a-zA-Z]+)$',
+        manifest_view.download_blank_tol_manifest,
+        name="download_blank_tol_manifest",
     ),
     path('download_permits/', manifest_view.download_permits, name="download_permits"),
     path('view_images/', manifest_view.view_images, name="view_images"),

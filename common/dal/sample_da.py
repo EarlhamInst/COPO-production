@@ -1,10 +1,17 @@
+import re
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from itertools import chain
+
 import pandas as pd
 import shortuuid
-import re
-
-from .copo_base_da import DAComponent, handle_dict
 from bson.objectid import ObjectId
-from collections import defaultdict
+from django.conf import settings
+from django_tools.middlewares import threadlocal as ThreadLocal
+from pymongo import ReturnDocument
+from pymongo.collation import Collation, CollationStrength
+from pymongo.collection import ReturnDocument
+
 from common.dal.mongo_util import (
     cursor_to_list,
     cursor_to_list_no_ids,
@@ -16,19 +23,12 @@ from common.schema_versions.lookup.dtol_lookups import (
     EXCLUDED_SAMPLE_TYPES,
     GENOMICS_PROJECT_SAMPLE_TYPE_DICT,
     PERMIT_FILENAME_COLUMN_NAMES,
-    SANGER_TOL_PROFILE_TYPES,
-    TOL_PROFILE_TYPES,
 )
 from common.utils import helpers
-from datetime import datetime, timezone, timedelta
-from django.conf import settings
-from django_tools.middlewares import threadlocal as ThreadLocal
-from itertools import chain
-from pymongo.collection import ReturnDocument
-from pymongo import ReturnDocument
-from src.apps.copo_core.models import SequencingCentre, AssociatedProfileType
-from pymongo.collation import Collation, CollationStrength
+from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre
 
+from .collections import handle_dict
+from .copo_base_da import DAComponent
 
 lg = settings.LOGGER
 
@@ -298,6 +298,7 @@ class Sample(DAComponent):
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in list(cursor):
@@ -315,7 +316,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -361,7 +362,7 @@ class Sample(DAComponent):
 
         return permit_filenames
 
-    def get_sample_by_GAL(self, gal, getProfileIDOnly=False):
+    def get_sample_by_gal(self, gal, getProfileIDOnly=False):
         projection = {'_id': 0, 'profile_id': 1} if getProfileIDOnly else dict()
         samples = self.get_collection_handle().find({'GAL': {'$in': [gal]}}, projection)
         return cursor_to_list(samples)
@@ -475,8 +476,9 @@ class Sample(DAComponent):
         )
 
     def save_record(self, auto_fields=dict(), **kwargs):
-        from .profile_da import Profile
         from common.schemas.utils import data_utils
+
+        from .profile_da import Profile
 
         fields = dict()
         schema = kwargs.get('schema', list()) or self.get_component_schema()
@@ -627,7 +629,7 @@ class Sample(DAComponent):
                 [
                     {
                         '$match': {
-                            'sample_type': {'$in': TOL_PROFILE_TYPES},
+                            'sample_type': {'$in': helpers.get_tol_profile_types()},
                             'time_created': {'$gte': d_from, '$lt': d_to},
                         }
                     },
@@ -744,9 +746,13 @@ class Sample(DAComponent):
         # Execute aggregation pipeline
         return cursor_to_list(self.get_collection_handle().aggregate(pipeline))
 
-    def get_gal_names(self, projects):
-        gal_names = self.get_collection_handle().distinct('GAL',{'sample_type': {"$in": projects}} , collation={ 'locale': 'en_US', 'strength': CollationStrength.PRIMARY })
-        return gal_names                                         
+    def get_gal_names(self):
+        gal_names = self.get_collection_handle().distinct(
+            'GAL',
+            {'sample_type': {"$in": helpers.get_tol_profile_types()}},
+            collation={'locale': 'en_US', 'strength': CollationStrength.PRIMARY},
+        )
+        return gal_names
 
     def get_all_tol_samples(self):
         return self.get_collection_handle().find(
@@ -1196,7 +1202,7 @@ class Sample(DAComponent):
         sc = self.get_component_schema()
         columns = []
         # columns.append(dict(data='_id', label='ID'))
-        group_set = set(TOL_PROFILE_TYPES)
+        group_set = set(helpers.get_tol_profile_types())
         if group_filter:
             group_set = {group_filter}
         for field in sc:
@@ -1220,6 +1226,7 @@ class Sample(DAComponent):
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in list(cursor):
@@ -1237,7 +1244,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -1250,13 +1257,15 @@ class Sample(DAComponent):
             [
                 {'$match': match_dict},
                 {'$sort': {'time_created': -1}},
-            ]
-        , collation={ 'locale': 'en_US', 'strength': CollationStrength.PRIMARY })
+            ],
+            collation={'locale': 'en_US', 'strength': CollationStrength.PRIMARY},
+        )
 
         records = cursor_to_list_str(cursor)
 
         # get schema
         sc = self.get_component_schema()
+        tol_profile_types = helpers.get_tol_profile_types()
         out = list()
         taxon = dict()
         for i in records:
@@ -1274,7 +1283,7 @@ class Sample(DAComponent):
                 for field in sc:
 
                     if cell == field.get('id', '').split('.')[-1] or cell == '_id':
-                        if set(TOL_PROFILE_TYPES).intersection(
+                        if set(tol_profile_types).intersection(
                             set(field.get('specifications', ''))
                         ):
                             if field.get('show_in_table', ''):
@@ -1412,7 +1421,7 @@ class Sample(DAComponent):
                 sequencing_centre.name, getProfileIDOnly=True
             )
         )
-        profile_ids_based_on_sample = self.get_sample_by_GAL(
+        profile_ids_based_on_sample = self.get_sample_by_gal(
             sequencing_centre.label, getProfileIDOnly=True
         )
 
@@ -1434,7 +1443,7 @@ class Sample(DAComponent):
 
         # Get the manifest ids based on the profile ids
         filter = dict()
-        filter['sample_type'] = {'$in': SANGER_TOL_PROFILE_TYPES}
+        filter['sample_type'] = {'$in': helpers.get_tol_profile_types()}
         filter['profile_id'] = {'$in': profile_ids}
 
         if isQueryByManifestLevel:
@@ -1456,7 +1465,7 @@ class Sample(DAComponent):
 
         return out
 
-    def get_profileID_by_project_and_manifest_id(self, projects, manifest_ids):
+    def get_profile_id_by_project_and_manifest_id(self, projects, manifest_ids):
         return cursor_to_list(
             self.get_collection_handle().aggregate(
                 [
@@ -1487,7 +1496,7 @@ class Sample(DAComponent):
             )
         )
 
-    def get_by_biosampleAccessions(self, biosampleAccessions):
+    def get_by_biosample_accessions(self, biosampleAccessions):
         return cursor_to_list(
             self.get_collection_handle().find(
                 {'biosampleAccession': {'$in': biosampleAccessions}}
@@ -1546,7 +1555,7 @@ class Sample(DAComponent):
         return cursor_to_list(
             self.get_collection_handle().find(
                 {
-                    'sample_type': {'$in': TOL_PROFILE_TYPES},
+                    'sample_type': {'$in': helpers.get_tol_profile_types()},
                     'species_list.SYMBIONT': {'$in': ['TARGET', 'target']},
                     'SPECIMEN_ID': specimenid,
                 }
@@ -1557,7 +1566,7 @@ class Sample(DAComponent):
         return cursor_to_list(
             self.get_collection_handle().find(
                 {
-                    'sample_type': {'$in': TOL_PROFILE_TYPES},
+                    'sample_type': {'$in': helpers.get_tol_profile_types()},
                     'species_list': {'$elemMatch': {'SYMBIONT': 'TARGET'}},
                     field: value,
                 }
@@ -1567,7 +1576,7 @@ class Sample(DAComponent):
     def get_manifests(self):
         cursor = self.get_collection_handle().aggregate(
             [
-                {'$match': {'sample_type': {'$in': SANGER_TOL_PROFILE_TYPES}}},
+                {'$match': {'sample_type': {'$in': helpers.get_tol_profile_types()}}},
                 {'$sort': {'time_created': -1}},
                 {
                     '$group': {
@@ -1584,7 +1593,7 @@ class Sample(DAComponent):
             [
                 {
                     '$match': {
-                        'sample_type': {'$in': TOL_PROFILE_TYPES},
+                        'sample_type': {'$in': helpers.get_tol_profile_types()},
                         'time_created': {'$gte': d_from, '$lt': d_to},
                     }
                 },
@@ -1730,9 +1739,11 @@ class Sample(DAComponent):
 
     def update_accession(self, sample_accessions):
         for accession in sample_accessions:
-            update_fields = {"biosampleAccession": accession["biosample_accession"],
-                                                               "sraAccession": accession["sample_accession"],
-                                                               "status": "accepted"}
+            update_fields = {
+                "biosampleAccession": accession["biosample_accession"],
+                "sraAccession": accession["sample_accession"],
+                "status": "accepted",
+            }
             self.update_field(field_values=update_fields, oid=accession["sample_id"])
 
     def update_datafile_status(self, datafile_ids, status):
@@ -1775,8 +1786,10 @@ class Sample(DAComponent):
             field_values={'associated_tol_project': associated_tol_project},
         )
 
-    def get_distinct_checklist(self,profile_id):
-        return self.get_collection_handle().distinct("checklist_id", {"profile_id": profile_id}) 
+    def get_distinct_checklist(self, profile_id):
+        return self.get_collection_handle().distinct(
+            "checklist_id", {"profile_id": profile_id}
+        )
 
     def process_stale_sending_dtol_samples(self, refresh_threshold=3600):
         update_data = {
@@ -1788,7 +1801,7 @@ class Sample(DAComponent):
         }
         self.get_collection_handle().update_many(
             {
-                'sample_type': {'$in': TOL_PROFILE_TYPES},
+                'sample_type': {'$in': helpers.get_tol_profile_types()},
                 'status': 'sending',
                 'date_modified': {
                     '$lt': datetime.now(timezone.utc).replace(microsecond=0)

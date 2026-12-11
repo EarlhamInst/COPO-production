@@ -1,33 +1,39 @@
 import json
-from jsonpath_ng.ext import parse as jp
-import os
-import numpy as np
 import operator
-import pandas as pd
+import os
 import re
+from io import BytesIO
 
+import numpy as np
+import pandas as pd
 from bson import ObjectId, json_util
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
-from django.urls import reverse, resolve
-from io import BytesIO
-from openpyxl.utils import cell
+from django.urls import resolve, reverse
+from jsonpath_ng.ext import parse as jp
+from openpyxl import load_workbook
+from openpyxl.utils import cell, quote_sheetname
+from openpyxl.worksheet.datavalidation import DataValidation
 from rest_framework import status
 
 import common.schema_versions.lookup.dtol_lookups as lkup
 from common.dal.copo_da import DataFile, EnaChecklist
-from common.dal.sample_da import Sample
 from common.dal.profile_da import Profile
+from common.dal.sample_da import Sample
 from common.ena_utils.EnaChecklistHandler import write_manifest as write_ena_manifest
 from common.lookup import lookup as lk
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
-from src.apps.copo_single_cell_submission.utils.copo_single_cell import (
-    SinglecellSchemas,
+from src.apps.copo_core.templatetags.web_tags import (
+    get_blank_manifest_url,
+    get_blank_tol_manifest_url,
+    get_sop_url,
 )
-from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
+from src.apps.copo_schema_submission.utils.copo_single_cell import (
+    Schemas,
+)
 
 
 def copo_manifests(request):
@@ -121,6 +127,7 @@ def build_manifest_item(
     technology=None,
     version=None,
     is_single_cell=False,
+    file_name=None,
 ):
     if is_single_cell:
         name = f"{x.get('standard', '')}_{x.get('technology', '')}".replace('_nan', '')
@@ -138,21 +145,13 @@ def build_manifest_item(
         'blank_manifest_url': blank_manifest_url,
         'sop_url': sop_url,
         'show_prefill_wizard': show_prefill_wizard,
-        'file_name': os.path.basename(blank_manifest_url),
+        'file_name': file_name or os.path.basename(blank_manifest_url),
         'version': version,
     }
 
 
-def populate_manifest_table(request):
-    manifests = []
-
-    checklist_service = EnaChecklist()
-    profile_service = ProfileType()
-    singlecell_service = SinglecellSchemas()
-
-    # COPO samples
-    copo_sample_checklists = checklist_service.get_general_sample_checklists_no_fields()
-    copo_sample_items = [
+def _copo_sample_items(sample_checklists):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -160,14 +159,15 @@ def populate_manifest_table(request):
             label=x['name'],
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in copo_sample_checklists
+        for x in sample_checklists
         if x['primary_id'].startswith('COPO')
     ]
-    copo_sample_items.sort(key=lambda x: x['label'])
-    manifests.extend(copo_sample_items)
+    items.sort(key=lambda x: x['label'])
+    return items
 
-    # ENA samples
-    ena_sample_items = [
+
+def _ena_sample_items(sample_checklists):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -175,15 +175,15 @@ def populate_manifest_table(request):
             label=f"{x['primary_id']}: {(x.get('name') or '')}",
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in copo_sample_checklists
+        for x in sample_checklists
         if not x['primary_id'].startswith('COPO')
     ]
-    ena_sample_items.sort(key=lambda x: x['manifest_id'])
-    manifests.extend(ena_sample_items)
+    items.sort(key=lambda x: x['manifest_id'])
+    return items
 
-    # ENA barcode
-    barcode_checklists = checklist_service.get_barcoding_checklists_no_fields()
-    barcode_items = [
+
+def _ena_barcode_items(checklist_service):
+    items = [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -191,34 +191,14 @@ def populate_manifest_table(request):
             label=f"{x.get('primary_id', '')}: {(x.get('name') or '').strip()} checklist",
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in barcode_checklists
+        for x in checklist_service.get_barcoding_checklists_no_fields()
     ]
-    barcode_items.sort(key=lambda x: x['manifest_id'])
-    manifests.extend(barcode_items)
+    items.sort(key=lambda x: x['manifest_id'])
+    return items
 
-    # COPO read
-    schema_name = 'COPO_READ'
-    copo_read_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    copo_read_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='copo_read',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
-        )
-        for checklist_id, value in copo_read_checklists.items()
-    ]
-    copo_read_items.sort(key=lambda x: x['label'])
-    manifests.extend(copo_read_items)
 
-    # ENA read
-    ena_read_checklists = checklist_service.get_sample_checklists_no_fields()
-    ena_read_items = [
+def _ena_read_items(checklist_service):
+    return [
         build_manifest_item(
             x,
             manifest_id=x['primary_id'],
@@ -229,16 +209,16 @@ def populate_manifest_table(request):
             .strip(),
             blank_manifest_url=get_blank_manifest_url(x['primary_id']),
         )
-        for x in ena_read_checklists
+        for x in checklist_service.get_sample_checklists_no_fields()
         if x['primary_id'] == 'read'
     ]
-    manifests.extend(ena_read_items)
 
-    # ToL samples
+
+def _tol_sample_items():
     excluded = ['dtolenv']
-    tol_items = []
+    items = []
 
-    for profile in profile_service.get_profile_types():
+    for profile in ProfileType().get_profile_types():
         if profile.is_dtol_profile and profile.type not in excluded:
             profile_type = profile.type.upper()
 
@@ -248,74 +228,94 @@ def populate_manifest_table(request):
                 manifest_type='tol_samples',
                 label=profile.description,
                 show_prefill_wizard=True,
-                blank_manifest_url=get_blank_manifest_url(profile_type),
+                blank_manifest_url=get_blank_tol_manifest_url(profile_type),
                 sop_url=get_sop_url(profile_type),
                 technology=None,
                 version=settings.MANIFEST_VERSION.get(profile_type, ''),
+                file_name=compute_manifest_file_name(profile_type) or None,
             )
             item.update({'name': profile_type, 'description': None})
-            tol_items.append(item)
-    manifests.extend(tol_items)
+            items.append(item)
+    return items
 
-    # REMBI images
-    schema_name = 'COPO_IMAGE_REMBI'
-    rembi_checklists = singlecell_service.get_checklists(
+
+def get_api_schemas():
+    """
+    Map each manifest type to the schema in `settings.COPO_SCHEMA_URL`
+    that the API lists, skipping schemas marked `'in_api': False`.
+    The type is the schema's `api_manifest_type`, or else its
+    lowercased name
+    """
+    return {
+        schema.get('api_manifest_type') or schema_name.lower(): schema_name
+        for schema_name, schema in settings.COPO_SCHEMA_URL.items()
+        if schema.get('in_api', True)
+    }
+
+
+def _schema_items(schema_service, schema_name, manifest_type):
+    checklists = schema_service.get_checklists(
         schema_name=schema_name, checklist_id=''
     )
-    rembi_items = [
+    items = [
         build_manifest_item(
             value,
             manifest_id=checklist_id,
-            manifest_type='rembi_images',
+            manifest_type=manifest_type,
             label=value.get('name', ''),
             blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
             version=settings.MANIFEST_VERSION.get(schema_name, ''),
             is_single_cell=True,
         )
-        for checklist_id, value in rembi_checklists.items()
+        for checklist_id, value in checklists.items()
     ]
-    rembi_items.sort(key=lambda x: x['label'])
-    manifests.extend(rembi_items)
+    items.sort(key=lambda x: x['label'])
+    return items
 
-    # Spatial Transcriptomics FISH images
-    schema_name = 'COPO_IMAGE_STX_FISH'
-    stx_fish_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    stx_fish_image_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='stx_fish_images',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
-        )
-        for checklist_id, value in stx_fish_checklists.items()
-    ]
-    stx_fish_image_items.sort(key=lambda x: x['label'])
-    manifests.extend(stx_fish_image_items)
 
-    # Single-cell
-    schema_name = 'COPO_SINGLE_CELL'
-    single_cell_checklists = singlecell_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
-    single_cell_items = [
-        build_manifest_item(
-            value,
-            manifest_id=checklist_id,
-            manifest_type='single_cell',
-            label=value.get('name', ''),
-            blank_manifest_url=get_blank_manifest_url(schema_name, checklist_id),
-            version=settings.MANIFEST_VERSION.get(schema_name, ''),
-            is_single_cell=True,
+# Order of the manifest groups the API lists. Schemas in
+# `settings.COPO_SCHEMA_URL` that are not named here follow
+# at the end, sorted by manifest type
+MANIFEST_TYPE_ORDER = [
+    'copo_samples',
+    'ena_samples',
+    'ena_barcode',
+    'copo_read',
+    'ena_read',
+    'tol_samples',
+    'rembi_images',
+    'stx_fish_images',
+    'single_cell',
+]
+
+
+def populate_manifest_table(request):
+    checklist_service = EnaChecklist()
+    schema_service = Schemas()
+
+    sample_checklists = checklist_service.get_general_sample_checklists_no_fields()
+
+    builders = {
+        'copo_samples': lambda: _copo_sample_items(sample_checklists),
+        'ena_samples': lambda: _ena_sample_items(sample_checklists),
+        'ena_barcode': lambda: _ena_barcode_items(checklist_service),
+        'ena_read': lambda: _ena_read_items(checklist_service),
+        'tol_samples': _tol_sample_items,
+    }
+    for manifest_type, schema_name in get_api_schemas().items():
+        builders.setdefault(
+            manifest_type,
+            lambda s=schema_name, t=manifest_type: _schema_items(
+                schema_service, s, t
+            ),
         )
-        for checklist_id, value in single_cell_checklists.items()
-    ]
-    single_cell_items.sort(key=lambda x: x['label'])
-    manifests.extend(single_cell_items)
+
+    order = [t for t in MANIFEST_TYPE_ORDER if t in builders]
+    order += sorted(t for t in builders if t not in MANIFEST_TYPE_ORDER)
+
+    manifests = []
+    for manifest_type in order:
+        manifests.extend(builders[manifest_type]())
 
     return JsonResponse(manifests, safe=False)
 
@@ -481,6 +481,67 @@ def compute_manifest_file_name(manifest_type):
     return settings.MANIFEST_FILE_NAME.format(type, version_str)
 
 
+def add_tol_dropdown_lists(workbook, manifest_type):
+    '''
+    Add a dropdown list to each column of the 'Metadata Entry' worksheet that
+    has allowed values in `DTOL_ENUMS` for the manifest type. The values are
+    written to a hidden worksheet that the dropdown lists refer to because
+    Excel limits a list typed into a dropdown to 255 characters
+    '''
+    # Hidden worksheet that holds the values of the dropdown lists added to the
+    # blank ASG/DTOL/ERGA manifests
+    dropdown_list_worksheet_name = 'Dropdown Lists'
+    metadata_entry_worksheet = workbook['Metadata Entry']
+    dropdown_worksheet = workbook.create_sheet(dropdown_list_worksheet_name)
+    dropdown_worksheet.sheet_state = 'hidden'
+    dropdown_sheet_name = quote_sheetname(dropdown_list_worksheet_name)
+    dropdown_column_index = 0
+
+    for header_cell in metadata_entry_worksheet[1]:
+        column_name = str(header_cell.value or '').strip()
+        if column_name not in lkup.DTOL_ENUMS:
+            continue
+
+        if column_name == 'BARCODE_HUB' and manifest_type == 'ASG':
+            # Match the values that the ASG manifest validator accepts
+            dropdown_list = sorted(lkup.DTOL_ENUMS.get('PARTNER', [])) + [
+                'NOT_PROVIDED'
+            ]
+        else:
+            dropdown_list = get_common_field_dropdown_list(column_name, manifest_type)
+        if not isinstance(dropdown_list, list) or not dropdown_list:
+            continue
+
+        dropdown_column_index += 1
+        dropdown_column_letter = cell.get_column_letter(dropdown_column_index)
+        dropdown_worksheet.cell(row=1, column=dropdown_column_index, value=column_name)
+        for row_index, value in enumerate(dropdown_list, start=2):
+            dropdown_worksheet.cell(
+                row=row_index, column=dropdown_column_index, value=value
+            )
+
+        source = (
+            f'{dropdown_sheet_name}!${dropdown_column_letter}$2:'
+            f'${dropdown_column_letter}${len(dropdown_list) + 1}'
+        )
+        data_validation = DataValidation(
+            type='list',
+            formula1=source,
+            allow_blank=True,
+            showErrorMessage=True,
+            errorStyle='warning',
+            errorTitle='Value not in the list',
+            error=(
+                f'This value is not in the dropdown list for {column_name} '
+                'so the manifest may fail validation'
+            ),
+        )
+        data_validation.add(
+            f'{header_cell.column_letter}2:{header_cell.column_letter}1048576'
+        )
+        metadata_entry_worksheet.add_data_validation(data_validation)
+
+
 def get_manifest_file_name(request, manifest_type):
     file_name = compute_manifest_file_name(manifest_type)
     return JsonResponse({'file_name': file_name})
@@ -603,7 +664,10 @@ def prefill_manifest_template(request):
 
 def auto_adjust_excel_column_width(dataframe, pandas_writer, sheet_name):
     for column in dataframe:
-        column_length = max(dataframe[column].astype(object).fillna('').astype(str).map(len).max(), len(column))
+        column_length = max(
+            dataframe[column].astype(object).fillna('').astype(str).map(len).max(),
+            len(column),
+        )
         column_index = dataframe.columns.get_loc(column)
         pandas_writer.sheets[sheet_name].set_column(
             column_index, column_index, column_length
@@ -701,7 +765,8 @@ def apply_dropdown_list(
 ):
     for column_name in dataframe:
         column_length = max(
-            dataframe[column_name].astype(object).fillna('').astype(str).map(len).max(), len(column_name)
+            dataframe[column_name].astype(object).fillna('').astype(str).map(len).max(),
+            len(column_name),
         )
         column_index = dataframe.columns.get_loc(column_name)
 
@@ -855,6 +920,35 @@ def validate_common_value(request):
         return HttpResponse(
             json.dumps({'response': isCommonValueValid, 'error': error_message})
         )
+
+
+def download_blank_tol_manifest(request, manifest_type):
+    # Download blank Tree of Life manifest templates with dropdown lists added.
+    # This refers to ASG, DTOL and ERGA profile types.
+    manifest_type = manifest_type.upper()
+    tol_manifest_types = helpers.get_tol_profile_types(
+        is_uppercase=True, include_dtolenv=False
+    )
+    if manifest_type not in tol_manifest_types:
+        return HttpResponse(status=404, content='Manifest type not found')
+
+    file_name = compute_manifest_file_name(manifest_type)
+    manifest_template_path = os.path.join(settings.MANIFEST_PATH, file_name)
+    if not file_name or not os.path.exists(manifest_template_path):
+        return HttpResponse(status=404, content='Manifest template not found')
+
+    workbook = load_workbook(manifest_template_path)
+    add_tol_dropdown_lists(workbook, manifest_type)
+
+    bytesIO = BytesIO()
+    workbook.save(bytesIO)
+
+    response = HttpResponse(
+        bytesIO.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename={file_name}'
+    return response
 
 
 @login_required
@@ -1011,7 +1105,9 @@ def generate_manifest_template(manifest_type, manifest_template_path, initial_da
         :, ~metadataEntry_worksheet_dataframe.columns.str.startswith('Unnamed')
     ]
     # Remove NaNs columns
-    metadataEntry_worksheet_dataframe = metadataEntry_worksheet_dataframe.dropna(axis=0, how='all')
+    metadataEntry_worksheet_dataframe = metadataEntry_worksheet_dataframe.dropna(
+        axis=0, how='all'
+    )
 
     # Get column names from the 'Data Validation' worksheet from the blank manifest
     dataValidation_worksheet_dataframe = pd.DataFrame(
@@ -1044,7 +1140,9 @@ def generate_manifest_template(manifest_type, manifest_template_path, initial_da
             :, ~dataValidation_worksheet_dataframe.columns.str.startswith('Unnamed')
         ]
         # Remove NaNs columns
-        dataValidation_worksheet_dataframe = dataValidation_worksheet_dataframe.dropna(axis=0, how='all')
+        dataValidation_worksheet_dataframe = dataValidation_worksheet_dataframe.dropna(
+            axis=0, how='all'
+        )
 
         # Add Data Validation worksheet to the generated manifest
         # worksheet using data from the blank manifest worksheet
