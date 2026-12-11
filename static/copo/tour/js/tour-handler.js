@@ -73,6 +73,16 @@ $(document).ready(async function () {
 });
 
 // Functions
+function getStepContent(message) {
+  // A message with a `repository` key lists the data files sent to each repository
+  // `renderRepositoryFilesNote` is defined in generic_handlers_ext2.js
+  const hasNote =
+    message.repository && typeof window.renderRepositoryFilesNote === 'function';
+  return (
+    message.content + (hasNote ? window.renderRepositoryFilesNote(message.repository) : '')
+  );
+}
+
 function setupTourWatcher(componentName) {
   // Set up event listeners and state to watch for component readiness
   if (!componentName) return;
@@ -182,7 +192,7 @@ function startQuickTour() {
       tour.addStep({
         id,
         title: tourMessages[id].title,
-        text: tourMessages[id].content,
+        text: getStepContent(tourMessages[id]),
         classes: 'shepherd-step-custom',
         attachTo: {
           element: el,
@@ -272,7 +282,7 @@ function startComponentTour(componentName, processName = 'overview') {
     tour.addStep({
       id,
       title: message.title,
-      text: message.content,
+      text: getStepContent(message),
       attachTo: {
         element,
         on: message.placement || 'bottom',

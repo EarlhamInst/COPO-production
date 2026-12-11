@@ -16,6 +16,21 @@ from .copo_base_da import DAComponent, handle_dict
 
 logger = Logger()
 
+# These are MongoDB database collections whose records
+# for a profile do not prevent it from being deleted
+COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
+    'apiValidationReport',
+    'audit',
+    'enaChecklist',
+    'ena_read_platform',
+    'person',
+    'profile',
+    'repository',
+    'singlecellSchemas',
+    'stats',
+    'submissionQueue',
+    'validationQueue',
+}
 
 class ProfileInfo:
     def __init__(self, profile_id=None):
@@ -380,13 +395,31 @@ class Profile(DAComponent):
         )
         return cursor_to_list(p)
 
+    def get_collections_blocking_profile_deletion(self, profile_id):
+        # Return the names of the MongoDB database collections
+        # that still have records for a profile
+        condition = {'profile_id': profile_id}
+        return [
+            name for name, collection in handle_dict.items()
+            if name not in COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION
+            and collection.count_documents(condition, limit=1) > 0
+        ]
+
     def validate_and_delete(self, profile_id):
-        # check if any submission object reference this profile, if so do not delete
-        condition = {"profile_id": profile_id}
-        for da in ["submission", "sample", "datafile"]:
-            if handle_dict[da].count_documents(condition) > 0:
-                return False
-        self.get_collection_handle().delete_one({"_id": ObjectId(profile_id)})
+        '''Check if any object reference a profile.
+           Profiles can only be deleted if no other database collection, excluding
+           what is listed in `COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION` above,
+           has records that are associated with it
+        '''
+        if self.get_collections_blocking_profile_deletion(profile_id):
+            return False
+
+        # Delete the profile
+        self.get_collection_handle().delete_one({'_id': ObjectId(profile_id)})
+
+        # Delete 'person' records associated with the profile since a `person`
+        # record is created based on a profile ID each time a profile is created
+        handle_dict['person'].delete_many({'profile_id': profile_id})
         return True
 
     def validate_record(self, auto_fields=dict(), validation_result=dict(), **kwargs):

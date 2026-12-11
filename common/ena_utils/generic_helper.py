@@ -4,6 +4,7 @@ import requests
 from bson import ObjectId
 import common.dal.mongo_util as mutil
 from django.conf import settings
+from django.utils.html import strip_tags
 from channels.layers import get_channel_layer
 from common.lookup.copo_enums import Loglvl, Logtype
 from common.utils import helpers
@@ -25,6 +26,11 @@ BASE_DIR = settings.BASE_DIR
 ASPERA_PATH = get_env("ASPERA_PATH")  #"/root/.aspera/cli"
 WEBIN_USER_PASSWORD = get_env('WEBIN_USER_PASSWORD')
 WEBIN_USER = get_env('WEBIN_USER')
+
+def _to_plain_text(message):
+    # Convert HTML formatting into plain text
+    message = re.sub(r'<br\s*/?>|</li>', '; ', str(message))
+    return strip_tags(message).strip('; ')
 
 def get_submission_handle():
     return mutil.get_collection_ref('SubmissionCollection')
@@ -75,7 +81,7 @@ def logging_info(message=str(), submission_id=str()):
     :return:
     """
 
-    lg.log('[Submission: ' + submission_id + '] ' + message)
+    lg.log('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
 
     return True
 
@@ -88,7 +94,7 @@ def logging_debug(message=str(), submission_id=str()):
     :return:
     """
 
-    lg.debug('[Submission: ' + submission_id + '] ' + message)
+    lg.debug('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
 
     return True
 
@@ -100,7 +106,7 @@ def logging_error(message=str(), submission_id=str()):
     :param submission_id:
     :return:
     """
-    lg.error('[Submission: ' + submission_id + '] ' + message)
+    lg.error('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
  
     return True
 
@@ -116,7 +122,7 @@ def log_general_info(message):
     :return:
     """
 
-    lg.log('[Submission:] ' + message, level=Loglvl.INFO, type=Logtype.FILE)
+    lg.log('[Submission:] ' + _to_plain_text(message), level=Loglvl.INFO, type=Logtype.FILE)
 
     return True
 
@@ -128,7 +134,7 @@ def log_general_error(message):
     :return:
     """
     try:
-        lg.log('[Submission: ] ' + message, level=Loglvl.ERROR, type=Logtype.FILE)
+        lg.log('[Submission: ] ' + _to_plain_text(message), level=Loglvl.ERROR, type=Logtype.FILE)
     except Exception as e:
         return False
 

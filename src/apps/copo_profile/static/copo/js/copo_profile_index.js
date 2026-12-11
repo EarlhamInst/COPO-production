@@ -730,8 +730,8 @@ function deleteProfileRecord(profileRecordId) {
             .fail(function (data_response) {
               const email = $('#copo_email').val();
               const message =
-                'Profile could not be removed. Only profiles that have no datafiles or' +
-                ' samples associated can be deleted.';
+                'This profile cannot be deleted because it still has data associated with it ' +
+                'such as samples, data files, submissions or other records.';
               let $content = '<div>';
 
               $content +=
@@ -749,7 +749,7 @@ function deleteProfileRecord(profileRecordId) {
               $content += '</div>';
 
               BootstrapDialog.show({
-                title: 'Profile deletion - error',
+                title: 'Profile cannot be deleted',
                 message: $content,
                 cssClass: 'copo-modal1',
                 closable: true,

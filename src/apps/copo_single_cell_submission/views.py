@@ -5,8 +5,9 @@ from common.dal.submission_da import Submission
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
 
-from common.schemas.utils.data_utils import join_with_and, render_html_list
+from common.schemas.utils.data_utils import render_html_list
 from .utils.copo_single_cell import generate_singlecell_record
+from .utils.upload_paths import UploadFolderNotSetError, get_local_upload_path, get_upload_folder
 from .utils.da import (
     SinglecellSchemas,
     Singlecell,
@@ -29,7 +30,6 @@ import pandas as pd
 from pymongo import ReturnDocument
 from io import BytesIO
 from django.conf import settings
-from os.path import join
 from common.dal.copo_da import DataFile
 import common.ena_utils.FileTransferUtils as tx
 from common.dal.mongo_util import cursor_to_list
@@ -164,7 +164,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                         if mismatched:
                             mismatched_html = [f'<strong>{x}</strong>' for x in mismatched]
                             msg = (
-                                f'Checksum mismatch for files: {join_with_and(mismatched_html)}.<br>'
+                                f'Checksum mismatch for files: {render_html_list(mismatched_html)}'
                                 'Please correct the data file checksum in the manifest then, re-upload it.'
                             )
                             notify_singlecell_status(
@@ -188,7 +188,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                                 f'<strong>{x}</strong>' for x in missing_files
                             ]
                             warnings.append(
-                                f"Data files missing: {join_with_and(missing_files_html)}.<br><br>"
+                                f"Data files missing: {render_html_list(missing_files_html)}"
                                 "To upload them, use the <strong>Data files</strong> button "
                                 "for the relevant profile on the <strong>Work profiles</strong> page or "
                                 "click the <i class='material-symbols-outlined icon pcomponent-material-icon blue no-click'>folder_open</i> "
@@ -198,7 +198,7 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
                         if pending:
                             pending_html = [f'<strong>{x}</strong>' for x in pending]
                             warnings.append(
-                                f'Data file checksums are still being calculated for: {join_with_and(pending_html)}. '
+                                f'Data file checksums are still being calculated for: {render_html_list(pending_html)}'
                             )
                             
                         if warnings:
@@ -637,19 +637,27 @@ def save_singlecell_records(request, profile_id, schema_name):
 
     datafile_map = {datafile["file_location"]: datafile for datafile in datafiles}
 
+    try:
+        # Get the name of the folder that uploaded data files should 
+        # be saved to for a component
+        upload_folder = get_upload_folder(schema_name)
+    except UploadFolderNotSetError as e:
+        l.error(str(e))
+        return HttpResponse(
+            status=500, 
+            content=(
+                'Your data files could not be saved because '
+                'of a configuration problem. '
+                'Please contact COPO for support.'
+            )
+        )
+
     changed_datafile_list = []
     changed_datafile_image_list = []
-    file_location_folder = settings.LOCAL_UPLOAD_PATH
     for filename in filenames:
 
         file_type = "image" if is_image_file(filename) else "RAW DATA FILE"
-        """
-        if file_type == "image":
-            file_location_folder = settings.UPLOAD_PATH
-        else:
-            file_location_folder = settings.LOCAL_UPLOAD_PATH
-        """
-        file_location = join(file_location_folder, profile_id, filename)
+        file_location = get_local_upload_path(profile_id, upload_folder, filename)
 
         df = dict()
         df["profile_id"] = profile_id

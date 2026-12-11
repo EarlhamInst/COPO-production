@@ -7,6 +7,12 @@ import os
 import io
 from django.conf import settings
 from openpyxl.utils.cell import get_column_letter
+from common.utils.manifest_layout import (
+    apply_field_dropdown_menu_options, 
+    apply_manifest_layout, bold_mandatory_header,
+    protect_worksheet, remove_blank_rows, 
+    remove_guide_rows, set_column_width, transpose_df, 
+)
 from common.utils.helpers import (
     get_datetime,
     get_not_deleted_flag,
@@ -203,14 +209,13 @@ class ChecklistHandler:
                             field['label'] = key
                         else:
                             field['label'] = label_text
-
                     else: 
                         l.debug(f"{primary_id} Field {key} does not have a name")
                         field['label'] = key
+                        
                     field['name'] = key
-                    desc = field_elm.find("./DESCRIPTION")
-                    if desc is not None:
-                        field['description'] = desc.text.strip()
+                    field['description'] = (field_elm.findtext('./DESCRIPTION') or '').strip()
+                    field['example'] = (field_elm.findtext('./EXAMPLE') or '').strip()
                     field['mandatory'] = field_elm.find("./MANDATORY").text.strip()
                     field['multiplicity'] = field_elm.find("./MULTIPLICITY").text.strip()
                     synonym = field_elm.find("./SYNONYM")
@@ -250,6 +255,7 @@ class ChecklistHandler:
                         field['name'] = "Organism"
                         field['label'] = "Organism"
                         field['description'] = "Scientific Name"
+                        field['example'] = ""
                         field['mandatory'] = "mandatory"
                         field['multiplicity'] = "single"
                         field['type'] = "SCIENTIFIC_NAME_FIELD"
@@ -259,6 +265,7 @@ class ChecklistHandler:
                         field['name'] = "Sample"
                         field['label'] = "Sample"
                         field['description'] = "Sample ID or Name"
+                        field['example'] = ""
                         field['mandatory'] = "mandatory"
                         field['multiplicity'] = "single"
                         field['type'] = "TEXT_FIELD"
@@ -269,6 +276,7 @@ class ChecklistHandler:
                         field['name'] = "SPECIMEN_ID"
                         field['label'] = "SPECIMEN_ID"
                         field['description'] = "SPECIMEN_ID"
+                        field['example'] = ""
                         field['mandatory'] = "mandatory"
                         field['multiplicity'] = "single"
                         field['type'] = "TEXT_FIELD"
@@ -278,6 +286,7 @@ class ChecklistHandler:
                         field['name'] = "TAXON_ID"
                         field['label'] = "TAXON_ID"
                         field['description'] = "TAXON_ID"
+                        field['example'] = ""
                         field['mandatory'] = "mandatory"
                         field['multiplicity'] = "single"
                         field['type'] = "TEXT_FIELD"
@@ -439,6 +448,14 @@ class EnaCheckListSpreadsheet:
                         if sheet.startswith(self.checklist_id):
                             self.data = xl.parse(sheet, keep_default_na=False,
                                             na_values=lookup.NA_VALS)
+                            
+                            # If present, remove the first three rows from the manifest
+                            # that relate to description, example and separator 
+                            self.data = remove_guide_rows(self.data)
+                            
+                            # Remove blank rows from the dataframe
+                            self.data = remove_blank_rows(self.data)
+                            
                             is_found = True
                             break
                     if not is_found:
@@ -720,15 +737,17 @@ def write_manifest(
     df.loc[df["mandatory"] == "mandatory", "label"] = df["label"]
     df.loc[df["mandatory"] != "mandatory", "label"] = df["label"] + " (optional)"
 
-    df1 = df.transpose()
-    df1 = df1.loc[["label"]]
-    df1.columns = df1.iloc[0]
-
+    # Transpose label, description, example and an empty row for the manifest layout
+    df_transposed = transpose_df(df, ["label", "description", "example", "empty_column"])
+    
     version = settings.MANIFEST_VERSION.get(checklist["primary_id"], str())
     if version:
         version = "_v" + version
 
     if samples is not None:
+        # Add sample metadata like biosampleAccession and TAXON_ID
+        # after the four guide rows in the manifest which are 
+        # field label/column headers, description, example and an empty row
         sample_df = pd.DataFrame.from_records(samples)
         new_column_name = {
             key: field["label"]
@@ -736,11 +755,11 @@ def write_manifest(
             for key, field in checklist["fields"].items()
         }
         sample_df = sample_df.rename(columns=new_column_name)
-        sample_df = sample_df.drop(columns=sample_df.columns.difference(df1.columns))
+        sample_df = sample_df.drop(columns=sample_df.columns.difference(df_transposed.columns))
 
         #sample_df = sample_df.rename(columns={"name": "Sample"})
-        df1 = pd.concat([df1, sample_df], axis=0, join="outer")
-        df1 = df1.astype(object).fillna("")
+        df_transposed = pd.concat([df_transposed, sample_df], axis=0, join="outer")
+        df_transposed = df_transposed.astype(object).fillna("")
 
     if file_path is None:
         manifest_name = checklist["primary_id"]
@@ -756,44 +775,52 @@ def write_manifest(
     with pd.ExcelWriter(path=file_path, engine='xlsxwriter' ) as writer:  
         sheet_name = checklist["primary_id"] + " " + checklist["name"]
         sheet_name = sheet_name[:31]
-        df1.to_excel(writer, sheet_name=sheet_name, index=False, header=False)
+        df_transposed.to_excel(writer, sheet_name=sheet_name, index=False, header=False)
 
         data_validation_column_index = 0
-        for field in checklist["fields"].values():
-            name = field["label"] if field["mandatory"] == "mandatory"  else field["label"] + " (optional)"
+        last_column_letter = get_column_letter(df_transposed.shape[1])
+        
+        for field in checklist["fields"].values():            
+            is_mandatory = field["mandatory"] == "mandatory"
+            name = field["label"] if is_mandatory else field["label"] + " (optional)"
+            description = field.get("description", "")
             type = field.get("type","TEXT_FIELD")
-            if name not in df1.columns:
+            
+            if name not in df_transposed.columns:
                 continue
-            column_index = df1.columns.get_loc(name)
-            column_length = len(name)
-            cell_format = writer.book.add_format()
-            if type.startswith("TEXT_"):
-                cell_format.set_num_format('@')
-            writer.sheets[sheet_name].set_column(column_index, column_index, column_length, cell_format)
+            
+            column_index = df_transposed.columns.get_loc(name)
+            column_letter = get_column_letter(column_index + 1)
+             
+            # Bold column header if the field is mandatory
+            if is_mandatory:
+                bold_mandatory_header(writer, sheet_name, column_letter)
 
+            # Set width of column based on the length of the field description
+            set_column_width(writer, sheet_name, df_transposed, name, description)
+            
+            # Apply data validation for dropdown menu fields where applicable
             if "choice" in field:
-                choice = field["choice"]
-                column_letter = get_column_letter(column_index + 1)
-                cell_start_end = '%s2:%s1048576' % (column_letter, column_letter)
-                if len(choice) > 0:
-                    source = ""
-                    number_of_char_for_choice = sum([len(x) for x in choice])
-                    if number_of_char_for_choice <= 255:
-                        source = choice
-                    else:
-                        s = pd.Series(choice, name=field["label"])
-                        s.to_frame().to_excel(writer, sheet_name="data_values", index=False, header=True, startrow=0, startcol=data_validation_column_index)
-                        column_letter = get_column_letter(data_validation_column_index + 1)
-                        column_length = max(s.astype(object).fillna('').astype(str).map(len).max(), len(field["name"]))
-                        writer.sheets["data_values"].set_column(data_validation_column_index, data_validation_column_index, column_length)
-                        source = "=%s!$%s$2:$%s$%s" % ("data_values", column_letter, column_letter, str(len(choice) + 1))
-                        data_validation_column_index = data_validation_column_index + 1
-                    
-                    writer.sheets[sheet_name].data_validation(cell_start_end,
-                                                            {'validate': 'list',
-                                                            'source': source,
-                                                            'show_error': 1 if type == "TEXT_CHOICE_FIELD" else 0,
-                                                            })
+                data_validation_column_letter = get_column_letter(data_validation_column_index + 1)
+                addtl_data_validation = {'show_error': 1 if type == "TEXT_CHOICE_FIELD" else 0}
+                
+                data_validation_column_index = apply_field_dropdown_menu_options(
+                    writer,
+                    sheet_name,
+                    field["label"],
+                    field["choice"],
+                    column_letter,
+                    data_validation_column_index,
+                    data_validation_column_letter,
+                    addtl_data_validation
+                )
+        
+        # Format the layout for the manifest
+        apply_manifest_layout(writer, sheet_name, last_column_letter)
+        
+        # Add a worksheet called `field_descriptions` to manifest which 
+        # show information like  name, label, description, mandatory,
+        # multiplicity and the full list of field dropdown menu options etc
         sheet_name = 'field_descriptions'           
         df.to_excel(writer, sheet_name=sheet_name)
 
@@ -801,3 +828,6 @@ def write_manifest(
             column_length = max(df[column].astype(object).fillna('').astype(str).map(len).max(), len(column))
             column_index = df.columns.get_loc(column)+1
             writer.sheets[sheet_name].set_column(column_index, column_index, column_length)    
+
+        # Protect `data_values` worksheet
+        protect_worksheet(writer, "data_values", hide=True)
