@@ -299,6 +299,11 @@ manifest_patterns = [
         manifest_view.download_manifest,
         name="download_manifest",
     ),
+    re_path(
+        r'^download_blank_tol_manifest/(?P<manifest_type>[a-zA-Z]+)$',
+        manifest_view.download_blank_tol_manifest,
+        name="download_blank_tol_manifest",
+    ),
     path('download_permits/', manifest_view.download_permits, name="download_permits"),
     path('view_images/', manifest_view.view_images, name="view_images"),
     path(

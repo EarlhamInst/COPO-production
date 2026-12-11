@@ -4,8 +4,10 @@ from datetime import datetime
 from django import template
 from django.conf import settings
 from django.contrib.auth.models import Group
+from django.urls import reverse
 
 import common.schemas.utils.data_utils as d_utils
+from common.utils.helpers import get_tol_profile_types
 from src.apps.copo_core.models import (
     AssociatedProfileType,
     Component,
@@ -77,6 +79,22 @@ def get_blank_manifest_url(version_name, checklist_id=None):
     return settings.MANIFEST_DOWNLOAD_URL.format(
         version_name + (("_" + checklist_id) if checklist_id else ""), version
     )
+
+
+@register.filter(is_safe=True, name="get_blank_tol_manifest_url")
+def get_blank_tol_manifest_url(profile_type):
+    # Link to the view that adds dropdown lists to blank manifests for
+    # Tree of Life profile types (i.e. ASG, DTOL, ERGA) that support it, 
+    # else to the blank manifest files
+    tol_manifest_types = get_tol_profile_types(
+        is_uppercase=True, include_dtolenv=False
+    )
+    if profile_type and profile_type.upper() in tol_manifest_types:
+        return reverse(
+            "manifests:download_blank_tol_manifest",
+            kwargs={"manifest_type": profile_type.lower()},
+        )
+    return get_blank_manifest_url(profile_type)
 
 
 @register.filter(is_safe=True, name="get_sop_url")
