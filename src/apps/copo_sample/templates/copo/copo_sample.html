@@ -43,7 +43,7 @@
         <input type="hidden" value="{% url 'copo:copo_submissions' profile_id=profile_id %}" name="submission_url"
                id="submission_url"/>
         <input type="hidden" value="{{ profile.type }}" id="profile_type"/>
-        <input type="hidden" id="blank_manifest_url" value="{{ profile.type | get_blank_manifest_url  }}"/>
+        <input type="hidden" id="blank_manifest_url" value="{{ profile.type | get_blank_tol_manifest_url  }}"/>
         <input type="hidden" id="sop_url"
             value="{{ profile.type | get_sop_url  }}" />
     </div>

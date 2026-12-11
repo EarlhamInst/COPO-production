@@ -13,7 +13,9 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import resolve, reverse
 from jsonpath_ng.ext import parse as jp
-from openpyxl.utils import cell
+from openpyxl import load_workbook
+from openpyxl.utils import cell, quote_sheetname
+from openpyxl.worksheet.datavalidation import DataValidation
 from rest_framework import status
 
 import common.schema_versions.lookup.dtol_lookups as lkup
@@ -24,7 +26,11 @@ from common.ena_utils.EnaChecklistHandler import write_manifest as write_ena_man
 from common.lookup import lookup as lk
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
-from src.apps.copo_core.templatetags.web_tags import get_blank_manifest_url, get_sop_url
+from src.apps.copo_core.templatetags.web_tags import (
+    get_blank_manifest_url,
+    get_blank_tol_manifest_url,
+    get_sop_url,
+)
 from src.apps.copo_schema_submission.utils.copo_single_cell import (
     Schemas,
 )
@@ -121,6 +127,7 @@ def build_manifest_item(
     technology=None,
     version=None,
     is_single_cell=False,
+    file_name=None,
 ):
     if is_single_cell:
         name = f"{x.get('standard', '')}_{x.get('technology', '')}".replace('_nan', '')
@@ -138,7 +145,7 @@ def build_manifest_item(
         'blank_manifest_url': blank_manifest_url,
         'sop_url': sop_url,
         'show_prefill_wizard': show_prefill_wizard,
-        'file_name': os.path.basename(blank_manifest_url),
+        'file_name': file_name or os.path.basename(blank_manifest_url),
         'version': version,
     }
 
@@ -221,10 +228,11 @@ def _tol_sample_items():
                 manifest_type='tol_samples',
                 label=profile.description,
                 show_prefill_wizard=True,
-                blank_manifest_url=get_blank_manifest_url(profile_type),
+                blank_manifest_url=get_blank_tol_manifest_url(profile_type),
                 sop_url=get_sop_url(profile_type),
                 technology=None,
                 version=settings.MANIFEST_VERSION.get(profile_type, ''),
+                file_name=compute_manifest_file_name(profile_type) or None,
             )
             item.update({'name': profile_type, 'description': None})
             items.append(item)
@@ -471,6 +479,67 @@ def compute_manifest_file_name(manifest_type):
     version_str = f'_v{version}' if version else ''
 
     return settings.MANIFEST_FILE_NAME.format(type, version_str)
+
+
+def add_tol_dropdown_lists(workbook, manifest_type):
+    '''
+    Add a dropdown list to each column of the 'Metadata Entry' worksheet that
+    has allowed values in `DTOL_ENUMS` for the manifest type. The values are
+    written to a hidden worksheet that the dropdown lists refer to because
+    Excel limits a list typed into a dropdown to 255 characters
+    '''
+    # Hidden worksheet that holds the values of the dropdown lists added to the
+    # blank ASG/DTOL/ERGA manifests
+    dropdown_list_worksheet_name = 'Dropdown Lists'
+    metadata_entry_worksheet = workbook['Metadata Entry']
+    dropdown_worksheet = workbook.create_sheet(dropdown_list_worksheet_name)
+    dropdown_worksheet.sheet_state = 'hidden'
+    dropdown_sheet_name = quote_sheetname(dropdown_list_worksheet_name)
+    dropdown_column_index = 0
+
+    for header_cell in metadata_entry_worksheet[1]:
+        column_name = str(header_cell.value or '').strip()
+        if column_name not in lkup.DTOL_ENUMS:
+            continue
+
+        if column_name == 'BARCODE_HUB' and manifest_type == 'ASG':
+            # Match the values that the ASG manifest validator accepts
+            dropdown_list = sorted(lkup.DTOL_ENUMS.get('PARTNER', [])) + [
+                'NOT_PROVIDED'
+            ]
+        else:
+            dropdown_list = get_common_field_dropdown_list(column_name, manifest_type)
+        if not isinstance(dropdown_list, list) or not dropdown_list:
+            continue
+
+        dropdown_column_index += 1
+        dropdown_column_letter = cell.get_column_letter(dropdown_column_index)
+        dropdown_worksheet.cell(row=1, column=dropdown_column_index, value=column_name)
+        for row_index, value in enumerate(dropdown_list, start=2):
+            dropdown_worksheet.cell(
+                row=row_index, column=dropdown_column_index, value=value
+            )
+
+        source = (
+            f'{dropdown_sheet_name}!${dropdown_column_letter}$2:'
+            f'${dropdown_column_letter}${len(dropdown_list) + 1}'
+        )
+        data_validation = DataValidation(
+            type='list',
+            formula1=source,
+            allow_blank=True,
+            showErrorMessage=True,
+            errorStyle='warning',
+            errorTitle='Value not in the list',
+            error=(
+                f'This value is not in the dropdown list for {column_name} '
+                'so the manifest may fail validation'
+            ),
+        )
+        data_validation.add(
+            f'{header_cell.column_letter}2:{header_cell.column_letter}1048576'
+        )
+        metadata_entry_worksheet.add_data_validation(data_validation)
 
 
 def get_manifest_file_name(request, manifest_type):
@@ -851,6 +920,35 @@ def validate_common_value(request):
         return HttpResponse(
             json.dumps({'response': isCommonValueValid, 'error': error_message})
         )
+
+
+def download_blank_tol_manifest(request, manifest_type):
+    # Download blank Tree of Life manifest templates with dropdown lists added.
+    # This refers to ASG, DTOL and ERGA profile types.
+    manifest_type = manifest_type.upper()
+    tol_manifest_types = helpers.get_tol_profile_types(
+        is_uppercase=True, include_dtolenv=False
+    )
+    if manifest_type not in tol_manifest_types:
+        return HttpResponse(status=404, content='Manifest type not found')
+
+    file_name = compute_manifest_file_name(manifest_type)
+    manifest_template_path = os.path.join(settings.MANIFEST_PATH, file_name)
+    if not file_name or not os.path.exists(manifest_template_path):
+        return HttpResponse(status=404, content='Manifest template not found')
+
+    workbook = load_workbook(manifest_template_path)
+    add_tol_dropdown_lists(workbook, manifest_type)
+
+    bytesIO = BytesIO()
+    workbook.save(bytesIO)
+
+    response = HttpResponse(
+        bytesIO.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename={file_name}'
+    return response
 
 
 @login_required
