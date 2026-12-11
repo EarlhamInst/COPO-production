@@ -76,7 +76,7 @@ class ProfileInfo:
                             {"profile_id": self.profile_id, "repository": "ena",
                              "accessions": {"$exists": True, "$ne": {}}}]})
 
-                    if any(x.upper() in profile_type for x in TOL_PROFILE_TYPES):
+                    if any(x.upper() in profile_type for x in helpers.get_tol_profile_types(is_uppercase=True)):
                         # Other projects
                         status[k] = handle_dict.get(v).count_documents({"$and": [
                             {'profile_id': self.profile_id, "biosampleAccession": {"$exists": True, "$ne": ""}}]})

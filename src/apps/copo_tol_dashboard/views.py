@@ -19,7 +19,6 @@ from common.schema_versions.lookup.dtol_lookups import (
     GAL_MAP_LOCATION_COORDINATES,
     PARTNER_MAP_LOCATION_COORDINATES,
     REQUIRED_MEMBER_GROUPS,
-    TOL_PROFILE_TYPES,
 )
 from common.schemas.utils import data_utils
 from common.utils import helpers
@@ -200,8 +199,7 @@ def gal_and_partners(request):
 
 
 def get_gal_names(request):
-    projects = TOL_PROFILE_TYPES
-    gal_names = Sample().get_gal_names(projects)
+    gal_names = Sample().get_gal_names()
     # Get 'GAL' field value, if it is not empty
     # gal_names = [sample.get('GAL') for sample in samples if sample.get('GAL')]
     # gal_names = set(gal_names)  # Get unique values for the 'GAL' field name

@@ -28,10 +28,15 @@ GFF3_CHECK_BYTES = 64 * 1024
 GFF3_NUM_COLUMNS = 9
 GFF3_MAX_ERRORS = 10
 GFF3_VERSION_PATTERN = re.compile(r'^##gff-version\s+3(\.\d+)*\s*$')
-# A taxonomy URI ending in the taxon ID e.g. https://www.ebi.ac.uk/ena/taxonomy/rest/tax-id/6239
-# or https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=6239
 GFF3_SPECIES_PATTERN = re.compile(r'^##species\s+https?://\S*?\d+\s*$')
 
+FILE_COMPRESSION_SIGNATURES = {
+    '.gz': b'\x1f\x8b',
+    '.bz2': b'BZh',
+}
+FILE_SIGNATURE_LENGTH = max(len(s) for s in FILE_COMPRESSION_SIGNATURES.values())
+
+l = Logger()
 
 def get_class(kls):
     parts = kls.split('.')
@@ -90,16 +95,6 @@ def get_env(env_key):
             pass
 
     return env_value
-
-
-public_name_service = get_env('PUBLIC_NAME_SERVICE')
-l = Logger()
-
-FILE_COMPRESSION_SIGNATURES = {
-    '.gz': b'\x1f\x8b',
-    '.bz2': b'BZh',
-}
-FILE_SIGNATURE_LENGTH = max(len(s) for s in FILE_COMPRESSION_SIGNATURES.values())
 
 
 def notify_frontend(
@@ -376,6 +371,29 @@ def map_to_dict(x, y):
     for idx, el in enumerate(x):
         out[el] = values[idx]
     return out
+
+
+def get_tol_profile_types(is_uppercase=False, include_dtolenv=True):
+    # Tree of Life profile types - ASG, DTOL, DTOLENV and ERGA.
+    # Set `include_dtolenv` to `False` to leave out `DTOLENV`
+    from common.schema_versions.lookup.dtol_lookups import DEFAULT_TOL_PROFILE_TYPES
+    from src.apps.copo_core.models import ProfileType
+
+    profile_types = ProfileType.objects.filter(is_dtol_profile=True)
+    if not profile_types:
+        l.warning(
+            "No ASG/DTOL/DTOLENV/ERGA profile types found in the 'ProfileType table' "
+            'using the default list. Run `python manage.py setup_profile_types`'
+        )
+        profile_types = DEFAULT_TOL_PROFILE_TYPES
+
+    if not include_dtolenv:
+        profile_types = profile_types.exclude(type__iexact='dtolenv')
+
+    return [
+        t.upper() if is_uppercase else t
+        for t in profile_types.values_list('type', flat=True)
+    ]
 
 
 def get_users_seq_centres():

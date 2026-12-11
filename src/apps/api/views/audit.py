@@ -7,7 +7,6 @@ from rest_framework import status
 
 import common.schemas.utils.data_utils as d_utils
 from common.dal.copo_da import Audit
-from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES
 from src.apps.api.utils import finish_request
 
 from ..enums import UpdateAuditFieldEnum, UpdateTypeEnum

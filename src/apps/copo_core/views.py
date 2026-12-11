@@ -27,12 +27,13 @@ from common.repositories import credentials as repo_credentials
 from common.s3.s3Connection import S3Connection as s3
 from common.schema_versions.lookup.dtol_lookups import (
     SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES,
-    TOL_PROFILE_TYPES,
 )
 from common.schemas.utils import data_utils
-from common.utils import helpers
 from common.utils.copo_lookup_service import COPOLookup
-from common.utils.helpers import get_group_membership_as_string
+from common.utils.helpers import (
+    get_current_user,
+    get_group_membership_as_string,
+)
 from src.apps.api.views.general import *
 from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
@@ -512,7 +513,7 @@ def copo_register(request):
 
 @login_required
 def view_user_info(request):
-    user = helpers.get_current_user()
+    user = get_current_user()
     # op = Orcid().get_orcid_profile(user)
     d = SocialAccount.objects.get(user_id=user.id)
     op = json.loads(json.dumps(d.extra_data).replace("-", "_"))
@@ -560,7 +561,7 @@ def _serialize_repo_credentials(user):
 @require_POST
 def save_repository_credentials(request):
     """Persist (and validate) a user's own credentials for one repository."""
-    user = helpers.get_current_user()
+    user = get_current_user()
     repo_key = request.POST.get("repo_key", "").strip()
     try:
         provider = repo_credentials.get_provider(repo_key)
@@ -593,7 +594,7 @@ def save_repository_credentials(request):
 @require_POST
 def delete_repository_credentials(request):
     """Delete the current user's stored credentials for a repository."""
-    user = helpers.get_current_user()
+    user = get_current_user()
     repo_key = request.POST.get("repo_key", "").strip()
     deleted, _ = UserRepositoryCredential.objects.filter(
         user=user, repo_key=repo_key
@@ -621,7 +622,7 @@ def repository_credential_status(request):
     Returns the provider's fields so a submit-time popup can render the
     enter-your-own form without hardcoding any repository's shape.
     """
-    user = helpers.get_current_user()
+    user = get_current_user()
     repo_key = request.GET.get("repo_key", request.POST.get("repo_key", "")).strip()
     try:
         provider = repo_credentials.get_provider(repo_key)
@@ -657,7 +658,7 @@ def repository_credential_status(request):
 @login_required
 def view_groups(request):
     # g = Group().create_group(description="test description")
-    member_groups = helpers.get_group_membership_as_string()
+    member_groups = get_group_membership_as_string()
 
     # If current logged in  user is in the 'data_manager' group i.e.
     # if current user is a member of the  COPO development team, return all profiles
@@ -683,7 +684,7 @@ def view_groups(request):
 
     '''
     # Get a list of uppercase manifest types
-    manifest_types_lst = list(map(str.upper, TOL_PROFILE_TYPES))
+    manifest_types_lst = list(map(str.upper, get_tol_profile_types()))
 
     # Separate uppercase profile types by commas
     manifest_types_str = ' or '.join([', '.join(

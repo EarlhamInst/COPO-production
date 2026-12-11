@@ -15,11 +15,10 @@ from common.dal.sample_da import Sample, Source
 from common.schema_versions.lookup.dtol_lookups import (
     BLANK_VALS,
     DTOL_ENA_MAPPINGS,
-    TOL_PROFILE_TYPES,
 )
 from common.schemas.utils.data_utils import join_with_and
 from common.utils.copo_email import CopoEmail
-from common.utils.helpers import get_datetime, get_env
+from common.utils.helpers import get_datetime, get_env, get_tol_profile_types
 from common.utils.logger import Logger
 
 l = Logger()
@@ -142,12 +141,13 @@ class EnaRecordSynchroniser:
     def _build_date_update_dict(self, sample_type):
         # Get the date fields based on sample type
         update_fields = {}
+        tol_profile_types = get_tol_profile_types()
 
         match sample_type:
-            case x if x in TOL_PROFILE_TYPES:
+            case x if x in tol_profile_types:
                 update_fields = self.sample_type_date_fields_map['tol_sample_types']
             case x if x.endswith('_specimen') and any(
-                x.startswith(prefix) for prefix in TOL_PROFILE_TYPES
+                x.startswith(prefix) for prefix in tol_profile_types
             ):
                 update_fields = self.sample_type_date_fields_map['tol_sources']
             case 'isasample':

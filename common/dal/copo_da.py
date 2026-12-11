@@ -12,7 +12,6 @@ from django.contrib.auth.models import User
 
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
 from common.lookup.lookup import DB_TEMPLATES
-from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
 
@@ -335,7 +334,7 @@ class Audit(DAComponent):
     def get_sample_update_audits_by_date(self, d_from, d_to):
         out = []
 
-        self.filter['sample_type'] = {'$in': TOL_PROFILE_TYPES}
+        self.filter['sample_type'] = {'$in': helpers.get_tol_profile_types()}
         self.filter['update_log'] = {
             '$elemMatch': {'time_updated': {'$gte': d_from, '$lt': d_to}}
         }

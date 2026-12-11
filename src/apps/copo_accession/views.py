@@ -13,9 +13,8 @@ from common.schema_versions.lookup.dtol_lookups import (
     EXCLUDED_SAMPLE_TYPES,
     GENOMICS_PROJECT_SAMPLE_TYPE_DICT,
     NON_SAMPLE_ACCESSION_TYPES,
-    TOL_PROFILE_TYPES,
 )
-from common.utils.helpers import get_group_membership_as_string
+from common.utils.helpers import get_group_membership_as_string, get_tol_profile_types
 from src.apps.copo_core.models import ProfileType, ViewLock
 from src.apps.copo_core.views import web_page_access_checker
 
@@ -164,6 +163,7 @@ def get_accession_types(element_dict):
     isUserProfileActive = element_dict['isUserProfileActive']
     profile_id = element_dict['profile_id']
     isOtherAccessionsTabActive = element_dict['isOtherAccessionsTabActive']
+    tol_profile_types = get_tol_profile_types()
 
     if not showAllCOPOAccessions:
         if isUserProfileActive and profile_id:
@@ -184,7 +184,7 @@ def get_accession_types(element_dict):
         if x in GENOMICS_PROJECT_SAMPLE_TYPE_DICT:
             project_types.append(x)
 
-        if x in TOL_PROFILE_TYPES:
+        if x in tol_profile_types:
             project_types.append(x)
 
     # Remove duplicates from the list

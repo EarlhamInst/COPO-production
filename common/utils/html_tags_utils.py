@@ -16,7 +16,6 @@ from common.dal.copo_da import DAComponent, DataFile, Description
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
 from common.lookup.lookup import HTML_TAGS
-from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES_FULL
 from common.utils import helpers
 
 # from hurry.filesize import size as hurrysize
@@ -567,7 +566,7 @@ def generate_table_records(
             else ''
         )
 
-        get_dtol_fields = profile_type in TOL_PROFILE_TYPES_FULL
+        get_dtol_fields = profile_type in helpers.get_tol_profile_types()
         # get and filter schema elements based on displayable columns and profile type
         if get_dtol_fields:
             schema = list()
