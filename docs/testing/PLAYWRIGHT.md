@@ -47,14 +47,14 @@ export COPO_LOCAL_COMPOSE_FILE_NAME="compose.yaml"
 
 **Step 3: Build latest Playwright Docker image (optional)**
 
-You do not usually need to build the `playwright:v1.65.1` image because the
+You do not usually need to build the `playwright:v1.65.2` image because the
 Docker compose service already declares a `build:` section which builds the tag on your
 local machine if it doesn't exist. This takes a few minutes to be built; it mainly involves
 pulling the base image. To build it by hand — say, to rebuild after changing
 `requirements/dev.txt`:
 
 ```
-docker build . -f deployment/web/Dockerfile_playwright -t playwright:v1.65.1
+docker build . -f deployment/web/Dockerfile_playwright -t playwright:v1.65.2
 ```
 
 The tag tracks the base image version in `Dockerfile_playwright`, so it
@@ -156,7 +156,7 @@ Tests that need ENA's dev sandbox **skip** (with the HTTP status in the
 reason) when its taxonomy lookup is down, instead of timing out on a disabled
 button.
 
-The external single-cell journeys test each repository on its own - 
+The external single-cell journeys test each repository on its own -
 `test_singlecell_ena_submission_journey` submits a study to ENA only and
 `test_singlecell_zenodo_submission_journey` submits one to Zenodo only so
 neither depends on the other. Both register a sample with ENA first because
@@ -200,11 +200,11 @@ test/playwright/scripts/run_playwright_tests.sh --headed
 
 **Note**: Make sure that the steps have been followed in the **Prerequisites** section above.
 
-The key to watching a test live is to connect TigerVNC to `localhost:5901` once the run starts 
+The key to watching a test live is to connect TigerVNC to `localhost:5901` once the run starts
 and add the `--headed` flag to the test command.
 
-**Run the tests from the project root repository** not from within a Docker container then, connect 
-TigerVNC to `localhost:5901` once the run starts. Tests marked `external` call the 
+**Run the tests from the project root repository** not from within a Docker container then, connect
+TigerVNC to `localhost:5901` once the run starts. Tests marked `external` call the
 real ENA and Zenodo sandboxes so they need `-e` otherwise, they're skipped.
 
 **Entire test suite**
@@ -244,6 +244,7 @@ test/playwright/scripts/run_playwright_tests.sh -e test/playwright/e2e/test_case
 ```
 
 **Optional flags** (add them to any command above):
+
 - `--slowmo 500` pauses 500 ms between browser actions so that the steps are easier to follow.
 - `-t` records a trace to `test/playwright/test_results/<test-name>/trace.zip`.
 - `-v` lists each test as it runs.

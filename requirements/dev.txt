@@ -2,7 +2,7 @@
 
 black==26.10.1
 isort==9.0.2
-playwright==1.65.1
+playwright==1.65.2
 pytest-base-url==2.1.0
 pytest-django==4.14.0
 pytest-playwright==0.10.0
