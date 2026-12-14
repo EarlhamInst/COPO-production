@@ -710,7 +710,7 @@ class EnaReads:
 
         # modify samples
 
-        is_modifed_sample = False
+        is_modified_sample = False
         is_new_sample = False
 
         # add samples
@@ -719,7 +719,7 @@ class EnaReads:
             sample_alias = self.project_alias + ":sample:" + sample.get("name", str())
             root = root_add
             if sample['sample_id'] in submitted_samples_id:
-                is_modifed_sample = True
+                is_modified_sample = True
                 root = root_modify
             else:
                 is_new_sample = True
@@ -827,7 +827,7 @@ class EnaReads:
         sra_df.index = sra_df['sample_alias']
 
         # do it for modify
-        if is_modifed_sample:
+        if is_modified_sample:
             result = self.process_sample(
                 root_modify, modify_submission_xml_path, sra_df, is_new=False
             )

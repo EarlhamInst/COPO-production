@@ -1755,7 +1755,7 @@ class Sample(DAComponent):
                     'read.file_id': {'$regex': id},
                     'read.$.status': {'$ne': status},
                 },
-                {'$set': {'read.$.status': status, 'modifed_date': dt}},
+                {'$set': {'read.$.status': status, 'date_modified': dt}},
             )
 
     '''
