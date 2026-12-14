@@ -16,6 +16,7 @@ from common.ena_utils import generic_helper as ghlper
 from common.ena_utils.ena_helper import EnaSubmissionHelper
 from common.ena_utils.ena_record_synchroniser import EnaRecordSynchroniser
 from common.lookup.lookup import SRA_SAMPLE_TEMPLATE, SRA_SETTINGS
+from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import (
     get_datetime,
     get_not_deleted_flag,
@@ -241,14 +242,16 @@ def delete_sample_records(profile_id, target_ids=list(), target_id=None):
     ]
     message = str()
     if sample_with_biosample:
+        sample_with_biosample_html = [f'<strong>{x}</strong>' for x in sample_with_biosample]
         message = (
-            "Sample records have been submitted to ENA. Cannot be deleted! : "
-            + ",".join(sample_with_biosample)
+            "Sample records cannot be deleted because they have already been submitted to ENA: "
+            f"{render_html_list(sample_with_biosample_html)}"
         )
     if sample_with_processing:
+        sample_with_processing_html = [f'<strong>{x}</strong>' for x in sample_with_processing]
         message += (
-            "\nSample records are being processed. Cannot be deleted! : "
-            + ",".join(sample_with_processing)
+            "\nSample records cannot be deleted because they are being processed: "
+            f"{render_html_list(sample_with_processing_html)}"
         )
     if message:
         return dict(status='error', message=message)

@@ -1,4 +1,5 @@
 from common.dal.copo_da import DAComponent
+from django.conf import settings
 import pandas as pd
 from common.utils.helpers import get_datetime, get_not_deleted_flag, notify_frontend
 from django_tools.middlewares import threadlocal as ThreadLocal
@@ -174,6 +175,27 @@ class SinglecellSchemas(DAComponent):
             file_terms = file_terms[repo_col.str.split(',').apply(lambda r: repository in [x.strip() for x in r])]
             
         return file_terms['term_name'].tolist()
+
+    @staticmethod
+    def get_file_labels_by_repository(schemas):
+        # Return the labels of the fields that have `term_type` 
+        # set to `file` in the schema that each repository, 
+        # `term_repository`, will receive
+        data_files_by_repository = {}
+        for repository, repository_label in settings.REPOSITORY_LABELS.items():
+            labels = []
+            for schema in (schemas or {}).values():
+                term_labels = {
+                    term.get('term_name'): term.get('term_label') or term.get('term_name')
+                    for term in schema
+                }
+                for term_name in SinglecellSchemas.get_file_terms(schema, repository=repository):
+                    label = term_labels.get(term_name, term_name)
+                    if label not in labels:
+                        labels.append(label)
+            if labels:
+                data_files_by_repository[repository] = dict(label=repository_label, files=labels)
+        return data_files_by_repository
 
     # Get all files from the manifest
     def get_all_files(self, singlecell, schemas=[], repository=None):

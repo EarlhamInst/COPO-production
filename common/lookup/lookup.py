@@ -442,7 +442,7 @@ DROP_DOWNS = {
         {
             'value': "dtol",
             'label': 'Darwin Tree of Life / Sanger',
-            'description': 'Template for descripbing samples created for the Darwin Tree of Life Project'
+            'description': 'Template for describing samples created for the Darwin Tree of Life Project'
         },
         {
             'value': 'ena',
@@ -458,8 +458,8 @@ DROP_DOWNS = {
         },
         {
             'value': 'ena-ant',
-            'label': 'ENA - Sequence Annotations',
-            'description': 'This repository option defines metadata for submission of <strong>sequence annotations</strong> to the European '
+            'label': 'ENA - Annotations',
+            'description': 'This repository option defines metadata for submission of <strong>annotations</strong> to the European '
                            'Nucleotide Archive (ENA)'
         },
         {

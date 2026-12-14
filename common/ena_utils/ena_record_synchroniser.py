@@ -475,12 +475,7 @@ class EnaRecordSynchroniser:
     def send_sync_report_email(
         self, file_path, record_count, update_count, warning_count
     ):
-        email_subject_prefix = (
-            ''
-            if settings.ENVIRONMENT_TYPE == 'prod'
-            else f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - '
-        )
-        email_subject = f'{email_subject_prefix}ENA Synchronisation Completed {self.sync_report_timestamp}'
+        email_subject = f'ENA Synchronisation Completed {self.sync_report_timestamp}'
         # Similar code to os.path.basename(file_path)
         file_name = Path(file_path).name
 
@@ -777,7 +772,7 @@ class EnaRecordSynchroniser:
                                     )
 
                                     reason = (
-                                        f'Unable to uniquely map {self.repository.upper()} `bio_material` field values'
+                                        f'Unable to uniquely map {self.repository.upper()} `bio_material` field values '
                                         'because more than one value exists in ENA for the '
                                         '`bio_material` field. This field is mapped to - '
                                         f'{join_with_and(self.system_fields_mapped_to_bio_material)} '

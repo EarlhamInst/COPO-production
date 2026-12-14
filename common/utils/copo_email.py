@@ -24,7 +24,7 @@ class CopoEmail:
         msg = MIMEMultipart()
         msg['From'] = settings.MAIL_ADDRESS
 
-        msg['Subject'] = sub
+        msg['Subject'] = self._subject_prefix() + sub
 
         if cc:
             msg['CC'] = ",".join(cc)  # Convert list to string
@@ -69,7 +69,7 @@ class CopoEmail:
 
             if zip_path.stat().st_size <= max_attachment_size:
                 file_path = zip_path
-        
+
         # Attach the file to the email
         with open(file_path, 'rb') as file:
             attachment = MIMEBase('application', 'octet-stream')
@@ -82,3 +82,8 @@ class CopoEmail:
             )
 
         msg.attach(attachment)
+
+    def _subject_prefix(self):
+        # Set a prefix to an email subject based on all environment types except production
+        # e.g. `[DEMO SERVER NOTIFICATION] -` for demo environment
+        return f'[{settings.ENVIRONMENT_TYPE.upper()} SERVER NOTIFICATION] - ' if settings.ENVIRONMENT_TYPE != 'prod' else ''

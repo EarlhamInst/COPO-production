@@ -12,7 +12,6 @@ SEQUENCE_ANNOTATION_FILE_TYPE_EXTS = {
     'gff3': ['.gff3.gz'],
 }
 
-
 def get_file_type_extensions(file_types):
     '''Return the extensions accepted for any of the given file types, in order.'''
     return [ext for file_type in file_types for ext in SEQUENCE_ANNOTATION_FILE_TYPE_EXTS[file_type]]
@@ -32,6 +31,7 @@ SEQUENCE_ANNOTATION_TYPES_MAP = {
 }
 
 SEQUENCE_ANNOTATION_TYPES = list(SEQUENCE_ANNOTATION_TYPES_MAP.keys())
+PRIMARY_ID_FIELD_REGEX = r'^GCA_\d{9}\.\d+$'
 
 
 def get_sequence_annotation_file_error(file_name, file_type=None):
@@ -55,24 +55,3 @@ def get_sequence_annotation_file_error(file_name, file_type=None):
         return ''
     return MESSAGES['file_type_extension_mismatch'].format(
         file_name=file_name, file_type=file_type, valid_exts=to_html_list(valid_exts))
-
-
-def get_assembly_accession_choices(assemblies):
-    '''Split assembly records into GCA choices and the names of those still waiting for a GCA.
-
-       NB: ENA assigns GCA accessions days after assemblies have been submitted.
-       The `update_assembly_gca_accessions` function later saves the assigned GCA accession 
-       to the assembly record.
-    '''
-    choices = []
-    pending = []
-    for assembly in assemblies:
-        if not assembly.get('accession'):
-            continue  # This means that the assembly has not been submitted to ENA as yet
-        name = assembly.get('assemblyname', '')
-        gca_accession = assembly.get('gca_accession')
-        if gca_accession:
-            choices.append((gca_accession, f'{name} ({gca_accession})'))
-        else:
-            pending.append(name)
-    return choices, pending

@@ -58,6 +58,7 @@ services:
       - POSTGRES_PASSWORD=password
       - COPO_TEST_USER_PASSWORD=${vault_copo_test_user_password}
       - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
+      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
       - ZENODOTOKEN=${vault_zenodo_api_token}
     depends_on:
       - copo_web

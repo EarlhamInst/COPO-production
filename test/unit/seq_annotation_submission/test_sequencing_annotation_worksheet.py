@@ -24,6 +24,7 @@ import pandas as pd
 import pytest
 
 from common.ena_utils import ena_helper
+from common.schemas.utils.data_utils import render_html_list
 from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import get_sequence_annotation_file_error
 from src.apps.copo_single_cell_submission.utils.validator.SingleCellSchemaValidators import (
@@ -212,14 +213,15 @@ def register_annotation(tmp_path):
         yield run
 
 
-def assert_annotation_rejected(run, expected_error):
+def assert_annotation_rejected(run, expected_errors):
+    expected = render_html_list(expected_errors)
     assert run.submitted_ids == []
     assert run.result['status'] is False
-    assert expected_error in run.result['message']
+    assert expected in run.result['message']
     run.update_component_status.assert_called_once_with(
         id='singlecell1', component='sequencing_annotation', identifier='sequencing_annotation_id',
         identifier_value='annotation1', repository='ena',
-        status_column_value={'status': 'rejected', 'error': expected_error})
+        status_column_value={'status': 'rejected', 'error': expected})
 
 
 @pytest.mark.parametrize('files', [
@@ -238,14 +240,14 @@ def test_annotation_file_with_invalid_extension_is_rejected(register_annotation)
     # e.g. A manifest uploaded before this check was added on upload
     run = register_annotation({'features.tab.bz2': b'BZh91AY'})
 
-    assert_annotation_rejected(run, get_sequence_annotation_file_error('features.tab.bz2', 'tab'))
+    assert_annotation_rejected(run, [get_sequence_annotation_file_error('features.tab.bz2', 'tab')])
 
 
 def test_annotation_file_not_matching_its_type_is_rejected(register_annotation):
     # Every file row in the fixture has file type 'tab'
     run = register_annotation({'features.bed.gz': gzip.compress(TAB_CONTENT)})
 
-    assert_annotation_rejected(run, get_sequence_annotation_file_error('features.bed.gz', 'tab'))
+    assert_annotation_rejected(run, [get_sequence_annotation_file_error('features.bed.gz', 'tab')])
 
 
 @pytest.mark.parametrize('content', [
@@ -255,8 +257,8 @@ def test_annotation_file_not_matching_its_type_is_rejected(register_annotation):
 def test_annotation_file_not_really_gzipped_is_rejected(register_annotation, content):
     run = register_annotation({'features.tab.gz': content})
 
-    assert_annotation_rejected(run, MESSAGES['invalid_compressed_file'].format(
-        file_name='features.tab.gz', file_extension='.gz'))
+    assert_annotation_rejected(run, [MESSAGES['invalid_compressed_file'].format(
+        file_name='features.tab.gz', file_extension='.gz')])
 
 
 def test_annotation_file_without_a_local_copy_is_not_rejected(register_annotation):

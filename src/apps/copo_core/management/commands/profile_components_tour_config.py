@@ -587,7 +587,7 @@ COMPONENTS_TOUR_CONFIG = {
                     '<i class="fa fa-globe"></i>&nbsp;Publish to ENA</button></li>'
                     '<li><strong>Zenodo</strong> using '
                     '<button class="tiny ui basic blue button publish-btn no-click">'
-                    '<i class="fa fa-globe"></i>&nbsp;Publish to ZENODO</button></li>'
+                    '<i class="fa fa-globe"></i>&nbsp;Publish to Zenodo</button></li>'
                     '</ul><br>'
                     'Select <strong>one record</strong> under the <strong>STUDY</strong> tab in the data table '
                     'then, click any of the buttons to publish the study. '
@@ -686,7 +686,7 @@ COMPONENTS_TOUR_CONFIG = {
                     'public repositories to make it publicly accessible:<br>'
                     '<ul><li><strong>Zenodo</strong> using '
                     '<button class="tiny ui basic blue button publish-btn no-click">'
-                    '<i class="fa fa-globe"></i>&nbsp;Publish to ZENODO</button></li>'
+                    '<i class="fa fa-globe"></i>&nbsp;Publish to Zenodo</button></li>'
                     '</ul><br>'
                     'Select <strong>one record</strong> under the <strong>STUDY</strong> tab in the data table '
                     'then, click any of the buttons to publish the study. '
@@ -716,7 +716,7 @@ COMPONENTS_TOUR_CONFIG = {
                     'View and manage the data that you have uploaded in this table.<br><br>'
                     'To submit it, select one or more records in this table then, click '
                     '<button class="tiny ui basic blue button submit-btn no-click">'
-                    '<i class="fa fa-paper-plane"></i>&nbsp;Submit to ZENODO</button> located '
+                    '<i class="fa fa-paper-plane"></i>&nbsp;Submit to Zenodo</button> located '
                     'at the top right of the table.'
                 ),
                 'placement': 'right',
@@ -971,7 +971,7 @@ COMPONENTS_TOUR_CONFIG = {
                     '<i class="fa fa-globe"></i>&nbsp;Publish to ENA</button></li>'
                     '<li><strong>Zenodo</strong> using '
                     '<button class="tiny ui basic blue button publish-btn no-click">'
-                    '<i class="fa fa-globe"></i>&nbsp;Publish to ZENODO</button></li>'
+                    '<i class="fa fa-globe"></i>&nbsp;Publish to Zenodo</button></li>'
                     '</ul><br>'
                     'Select <strong>one record</strong> under the <strong>STUDY</strong> tab in the data table '
                     'then, click any of the buttons to publish the study. '
@@ -1082,7 +1082,7 @@ COMPONENTS_TOUR_CONFIG = {
                     'public repositories to make it publicly accessible:<br>'
                     '<ul><li><strong>Zenodo</strong> using '
                     '<button class="tiny ui basic blue button publish-btn no-click">'
-                    '<i class="fa fa-globe"></i>&nbsp;Publish to ZENODO</button></li>'
+                    '<i class="fa fa-globe"></i>&nbsp;Publish to Zenodo</button></li>'
                     '</ul><br>'
                     'Select <strong>one record</strong> under the <strong>STUDY</strong> tab in the data table '
                     'then, click any of the buttons to publish the study. '
@@ -1112,7 +1112,7 @@ COMPONENTS_TOUR_CONFIG = {
                     'View and manage the data that you have uploaded in this table.<br><br>'
                     'To submit it, select one or more records in this table then, click '
                     '<button class="tiny ui basic blue button submit-btn no-click">'
-                    '<i class="fa fa-paper-plane"></i>&nbsp;Submit to ZENODO</button> located '
+                    '<i class="fa fa-paper-plane"></i>&nbsp;Submit to Zenodo</button> located '
                     'at the top right of the table.'
                 ),
                 'placement': 'right',

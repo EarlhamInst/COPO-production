@@ -5,8 +5,8 @@ The form has two annotation types:
 - 'Sequence annotation' (the existing route) needs a sample, and may have
   runs and experiments.
 - 'Decoupled annotation' submits one compressed GFF3 file against an assembly
-  that ENA has already given a GCA accession. The GCA accession (PRIMARY ID) is
-  chosen from a dropdown of the profile's assemblies, so users cannot type one.
+  that ENA has already given a GCA (Genome assembly) accession. The GCA accession (PRIMARY ID) is
+  typed by the user and must be in GCA format (e.g. GCA_xxxxxxxxx.1).
 
 Fields that do not apply to the chosen type are hidden in the browser and
 cleared when the form is cleaned, so they are never saved.
@@ -17,13 +17,11 @@ To execute these tests, run: $ pytest test/unit/seq_annotation_submission/test_a
 import pytest
 
 from src.apps.copo_seq_annotation_submission.forms import AnnotationFilesForm, AnnotationForm
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import get_assembly_accession_choices
 
 GCA_ACCESSION = 'GCA_977927465.1'
-ASSEMBLY_ACCESSION_CHOICES = [(GCA_ACCESSION, f'mCanAur2 ({GCA_ACCESSION})')]
 
 
-def make_form(assembly_accession_choices=ASSEMBLY_ACCESSION_CHOICES, pending_assembly_names=None, **data):
+def make_form(**data):
     form_data = {
         'study': 'PRJEB101635',
         'title': 'Golden jackal genes',
@@ -37,61 +35,36 @@ def make_form(assembly_accession_choices=ASSEMBLY_ACCESSION_CHOICES, pending_ass
         sample_accession=['SAMEA120419578'],
         run_accession=['ERR1'],
         experiment_accession=['ERX1'],
-        assembly_accession_choices=assembly_accession_choices,
-        pending_assembly_names=pending_assembly_names,
     )
 
 
-# ── GCA accession choices ───────────────────────────────────────────────
+# ── PRIMARY ID format ───────────────────────────────────────────────────
 
-def test_assemblies_with_a_gca_accession_become_choices():
-    assemblies = [{'assemblyname': 'mCanAur2', 'accession': 'ERZ1', 'gca_accession': GCA_ACCESSION}]
+@pytest.mark.parametrize('primary_id', [
+    'GCA_000000001.1',
+    'GCA_977927465.12',
+    '  GCA_977927465.1  ',  # surrounding whitespace is stripped
+])
+def test_primary_id_in_gca_format_is_accepted(primary_id):
+    form = make_form(primary_id=primary_id)
 
-    assert get_assembly_accession_choices(assemblies) == (ASSEMBLY_ACCESSION_CHOICES, [])
-
-
-def test_submitted_assemblies_without_a_gca_accession_are_pending():
-    assemblies = [{'assemblyname': 'mCanAur3', 'accession': 'ERZ2', 'gca_accession': ''},
-                  {'assemblyname': 'mCanAur4', 'accession': 'ERZ3'}]
-
-    assert get_assembly_accession_choices(assemblies) == ([], ['mCanAur3', 'mCanAur4'])
-
-
-def test_assemblies_not_yet_submitted_to_ena_are_left_out():
-    assemblies = [{'assemblyname': 'draft', 'accession': ''}, {'assemblyname': 'draft2'}]
-
-    assert get_assembly_accession_choices(assemblies) == ([], [])
-
-
-# ── PRIMARY ID dropdown ─────────────────────────────────────────────────
-
-def test_primary_id_offers_only_assemblies_with_a_gca_accession():
-    form = make_form()
-
-    assert form.fields['primary_id'].choices == [('', 'Select an assembly')] + ASSEMBLY_ACCESSION_CHOICES
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data['primary_id'] == primary_id.strip()
 
 
 @pytest.mark.parametrize('primary_id', [
-    'GCA_000000001.1',  # a real-looking accession that is not one of the profile's assemblies
     'not an accession',
+    'GCA_977927465',      # missing version
+    'GCA_97792746.1',     # too few digits
+    'GCF_977927465.1',    # RefSeq, not GenBank
+    'gca_977927465.1',    # wrong case
+    'ERZ123456',          # analysis accession
 ])
-def test_typed_primary_id_is_rejected(primary_id):
+def test_primary_id_not_in_gca_format_is_rejected(primary_id):
     form = make_form(primary_id=primary_id)
 
     assert not form.is_valid()
-    assert 'Select a valid choice' in form.errors['primary_id'][0]
-
-
-def test_pending_assemblies_are_listed_in_the_help_text():
-    form = make_form(pending_assembly_names=['mCanAur3', 'mCanAur4'])
-
-    assert 'mCanAur3, mCanAur4' in form.fields['primary_id'].help_text
-
-
-def test_help_text_explains_when_no_assembly_has_a_gca_accession():
-    form = make_form(assembly_accession_choices=[], primary_id='')
-
-    assert 'No assemblies with a GCA accession were found' in form.fields['primary_id'].help_text
+    assert 'GCA format' in form.errors['primary_id'][0]
 
 
 # ── Required and cleared fields per annotation type ─────────────────────

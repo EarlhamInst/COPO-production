@@ -77,12 +77,13 @@ def submit_read(profile_id,  target_ids=list(), target_id=None, checklist_id=Non
         if not isinstance(etags, dict):
             etags = {}
         missing_files = [f for f in file_names if f not in etags]
+        missing_files_html = [f'<strong>{f}</strong>' for f in missing_files]
         if missing_files:
             return dict(
                 status='error',
                 message=(
                     "Cannot submit the following data files because they are missing from storage: "
-                    + ", ".join(f"<strong>{f}</strong>" for f in missing_files) + ".<br><br>"
+                    + f'{render_html_list(missing_files_html)}'
                     + "Upload them via <strong>Data files</strong> on the "
                     "<strong>Work profiles</strong> page and try again."
                 ),

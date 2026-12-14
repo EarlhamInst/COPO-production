@@ -84,6 +84,9 @@ def join_with_and(lst, conjunction='and'):
         return ', '.join(lst[:-1]) + f' {conjunction} ' + str(lst[-1])
 
 def render_html_list(lst, escape_html=False, list_type='ul'):
+    # NB: This function should not have a full stop (.)
+    # after it when it is used because the full stop will
+    # end up alone on the next line in HTML.
     if not lst:
         return ''
     
@@ -104,6 +107,31 @@ def render_html_list(lst, escape_html=False, list_type='ul'):
         lst = [escape(item) for item in lst]
 
     return f'<{list_type}>' + ''.join(f'<li>{item}</li>' for item in lst) + f'</{list_type}>'
+
+def render_repository_files_note(files_by_repository, repository):
+    # Display a note indicating which repository each 
+    # data file will be deposited in, including files 
+    # submitted to other repositories.
+    if not files_by_repository:
+        return ''
+
+    note = ''
+    current = files_by_repository.get(repository)
+    
+    if current:
+        note += (
+            f"Data files submitted to <strong>{current['label']}</strong>: "
+            f"{render_html_list(current['files'], escape_html=True)}"
+        )
+
+    for other_repository, other in files_by_repository.items():
+        if other_repository == repository:
+            continue
+        note += (
+            f"Data files submitted separately to <strong>{other['label']}</strong>: "
+            f"{render_html_list(other['files'], escape_html=True)}"
+        )
+    return note
 
 def json_to_object(data_object):
     # converts a dictionary to object
