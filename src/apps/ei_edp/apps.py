@@ -7,7 +7,7 @@ class EiEdpConfig(AppConfig):
 
     def ready(self):
         # The EDP schema uses its handler and spreadsheet classes instead
-        # of the single-cell defaults and stores its records in `LIMSCollection`
+        # of the single-cell defaults and stores its records in `LimsCollection`
         # instead of `SingleCellCollection`
         # (see `common/schemas/schema_handlers/registry.py`)
         from common.schemas.schema_handlers.registry import register_schema_classes

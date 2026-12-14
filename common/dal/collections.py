@@ -30,16 +30,16 @@ COMPONENT_COLLECTIONS = {
     'enaFileTransfer': 'EnaFileTransferCollection',
     'group': 'GroupCollection',
     'images': 'ImageCollection',
-    'lims': 'LIMSCollection',
+    'lims': 'LimsCollection',
     'metadata_template': 'MetadataTemplateCollection',
     'person': 'PersonCollection',
     'profile': 'Profiles',
     'publication': 'PublicationCollection',
     'read': 'SampleCollection',  # Read objects are stored on sample records
-    'reads_schema': 'ReadCollection', # Records made from reads manifests (i.e. COPO_READ schema's records)
+    'reads_schema': 'ReadCollection',  # Records made from reads manifests (i.e. COPO_READ schema's records)
     'repository': 'RepositoryCollection',
     'sample': 'SampleCollection',
-    'schemas': 'SchemasCollection', # Schemas of every schema-based submission
+    'schemas': 'SchemasCollection',  # Schemas of every schema-based submission
     'seqannotation': 'SeqAnnotationCollection',
     'singlecell': 'SingleCellCollection',
     'source': 'SourceCollection',

@@ -17,7 +17,7 @@
 #
 #   4. Saved LIMS manifests: values saved under a renamed LIMS manifest field
 #      are moved to its new name, e.g. 'customer_email' became 'user_email'.
-#      Saved LIMS manifests are read from LIMSCollection so, run the
+#      Saved LIMS manifests are read from LimsCollection so, run the
 #      migrate_schema_collections command first to move them there.
 #
 #   5. Sapio project (skipped with --skip-lims): the project is linked to its

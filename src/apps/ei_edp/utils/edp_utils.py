@@ -605,7 +605,7 @@ def post_delete_edp_profile(profile):
 def submit_lims_manifest_to_sapio(profile_id, study_id):
     '''Push submission data from COPO into the linked Sapio project.
 
-    Reads the manifest data stored in the `LIMSCollection` and maps each
+    Reads the manifest data stored in the `LimsCollection` and maps each
     field to its corresponding Sapio field using the `sapio_name` column in the
     schema (format: "<SapioDataType>:<FieldName>", e.g. "Sample:C_LibraryType").
 
@@ -625,7 +625,7 @@ def submit_lims_manifest_to_sapio(profile_id, study_id):
         }
 
     # Retrieve documents for the given profile
-    # and study from the `LIMSCollection`
+    # and study from the `LimsCollection`
     records = (
         SchemaRecords(schema_name=EDP_SCHEMA_NAME)
         .get_collection_handle()
@@ -783,9 +783,7 @@ def check_lims_blank_manifest(profile, batch_id=''):
         return {'status': 'warning', 'message': MESSAGES['no_linked_samples']}
 
     schemas = (
-        Schemas()
-        .get_collection_handle()
-        .find_one({'name': EDP_SCHEMA_NAME})['schemas']
+        Schemas().get_collection_handle().find_one({'name': EDP_SCHEMA_NAME})['schemas']
     )
 
     if not get_pending_batch_samples(profile, batch_id, schemas):
