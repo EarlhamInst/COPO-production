@@ -673,7 +673,7 @@ class EnaSubmissionHelper:
         except Exception:
             pass
 
-        is_modifed_sample = False
+        is_modified_sample = False
         is_new_sample = False
 
         # add samples
@@ -685,7 +685,7 @@ class EnaSubmissionHelper:
                 sample.get('biosampleAccession', '')
                 or sample_alias in registered_aliases
             ):
-                is_modifed_sample = True
+                is_modified_sample = True
                 root = root_modify
             else:
                 is_new_sample = True
@@ -762,7 +762,7 @@ class EnaSubmissionHelper:
         sra_df.index = sra_df['sample_alias']
 
         # do it for modify
-        if is_modifed_sample:
+        if is_modified_sample:
             result = self.process_sample(
                 output_location,
                 root_modify,
