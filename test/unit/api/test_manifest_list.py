@@ -78,6 +78,7 @@ def _manifest_list(schemas):
         Schemas=mock.Mock(return_value=schema_service),
         ProfileType=mock.Mock(return_value=profile_service),
         get_blank_manifest_url=lambda *args: '/' + '/'.join(args) + '.xlsx',
+        get_blank_tol_manifest_url=lambda *args: '/' + '/'.join(args) + '.xlsx',
         get_sop_url=lambda *args: '/sop',
     ):
         response = manifest_view.populate_manifest_table(

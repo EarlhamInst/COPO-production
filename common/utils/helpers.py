@@ -379,21 +379,21 @@ def get_tol_profile_types(is_uppercase=False, include_dtolenv=True):
     from common.schema_versions.lookup.dtol_lookups import DEFAULT_TOL_PROFILE_TYPES
     from src.apps.copo_core.models import ProfileType
 
-    profile_types = ProfileType.objects.filter(is_dtol_profile=True)
+    profile_types = list(
+        ProfileType.objects.filter(is_dtol_profile=True).values_list('type', flat=True)
+    )
     if not profile_types:
-        l.warning(
+        l.log(
             "No ASG/DTOL/DTOLENV/ERGA profile types found in the 'ProfileType table' "
-            'using the default list. Run `python manage.py setup_profile_types`'
+            'using the default list. Run `python manage.py setup_profile_types`',
+            level=Loglvl.WARNING,
         )
-        profile_types = DEFAULT_TOL_PROFILE_TYPES
+        profile_types = list(DEFAULT_TOL_PROFILE_TYPES)
 
     if not include_dtolenv:
-        profile_types = profile_types.exclude(type__iexact='dtolenv')
+        profile_types = [t for t in profile_types if t.lower() != 'dtolenv']
 
-    return [
-        t.upper() if is_uppercase else t
-        for t in profile_types.values_list('type', flat=True)
-    ]
+    return [t.upper() if is_uppercase else t for t in profile_types]
 
 
 def get_users_seq_centres():
