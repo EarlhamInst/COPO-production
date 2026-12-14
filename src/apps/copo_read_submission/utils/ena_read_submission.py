@@ -1,5 +1,6 @@
 import glob
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -45,6 +46,7 @@ from common.utils.helpers import (
     notify_read_status,
 )
 from common.utils.logger import Logger
+from src.apps.copo_read_submission.utils.ena_validator.validation_messages import MESSAGES
 
 # REPOSITORIES = settings.REPOSITORIES
 BASE_DIR = settings.BASE_DIR
@@ -53,9 +55,12 @@ ENA_TYPES = settings.ENA_TYPES
 class handles read data submissions to the ENA - see: https://ena-docs.readthedocs.io/en/latest/cli_06.html
 """
 
-REFRESH_THRESHOLD = (
-    5 * 3600
-)  # in hours, time to reset a potentially staled task to pending
+READ_ALREADY_EXISTS_ACCESSION_PATTERN = re.compile(
+    re.escape(MESSAGES['validation_msg_read_already_exists']) + r'.*?accession:\s*"([A-Z]{3}\d+)"'
+)
+
+# in hours, time to reset a potentially staled task to pending
+REFRESH_THRESHOLD = 5 * 3600
 TRANSFER_REFRESH_THRESHOLD = 10 * 3600
 
 
@@ -1668,47 +1673,74 @@ class EnaReads:
             receipt_root = etree.fromstring(receipt)
 
             if receipt_root.get('success') == 'false':
-                result['status'] = False
-                result['message'] = "Submission error for datafiles: " + str(
-                    submission_file_names
+                error_texts = [
+                    e.text for e in receipt_root.findall('.//ERROR') if e.text
+                ]
+
+                # The experiment or run may already be registered at ENA by an earlier
+                # attempt but receipt may have never saved so in that case, recover
+                # its accessions
+                recovered = None
+                if is_new:
+                    recovered = self._recover_existing_run_accessions(
+                        experiment_alias=experiment_alias,
+                        error_texts=error_texts,
+                    )
+
+                if not recovered:
+                    result['status'] = False
+                    result['message'] = "Submission error for data files: " + str(
+                        submission_file_names
+                    )
+                    for error_text in error_texts:
+                        result['message'] = result['message'] + ' \n' + error_text
+
+                    # log error
+                    ghlper.logging_error(result['message'], self.submission_id)
+
+                    submission_errors.append(result['message'])
+                    continue
+
+                run_accession, run_alias, experiment_accession, experiment_alias = (
+                    recovered
                 )
-                errors = receipt_root.findall('.//ERROR')
-                if errors:
-                    error_text = str()
-                    for e in errors:
-                        error_text = error_text + " \n" + e.text
+                ghlper.logging_info(
+                    f'EXPERIMENT {experiment_accession} and RUN {run_accession} '
+                    f'already registered at ENA for {str(submission_file_names)}. '
+                    'Saving the existing accessions to the database',
+                    self.submission_id,
+                )
+            else:
+                # retrieve and save accessions
+                self.write_xml_file(
+                    location=submission_location,
+                    xml_object=receipt_root,
+                    file_name="receipt.xml",
+                )
+                ghlper.logging_info(
+                    "Saving EXPERIMENT and RUN accessions to the database",
+                    self.submission_id,
+                )
+                run_accession = receipt_root.find('RUN').get('accession', default=str())
+                run_alias = receipt_root.find('RUN').get('alias', default=str())
+                experiment_accession = receipt_root.find('EXPERIMENT').get(
+                    'accession', default=str()
+                )
+                experiment_alias = receipt_root.find('EXPERIMENT').get(
+                    'alias', default=str()
+                )
 
-                    result['message'] = result['message'] + error_text
-
-                # log error
-                ghlper.logging_error(result['message'], self.submission_id)
-
-                submission_errors.append(result['message'])
-                continue
-
-            # retrieve and save accessions
-            self.write_xml_file(
-                location=submission_location,
-                xml_object=receipt_root,
-                file_name="receipt.xml",
-            )
-            ghlper.logging_info(
-                "Saving EXPERIMENT and RUN accessions to the database",
-                self.submission_id,
-            )
             run_dict = dict(
-                accession=receipt_root.find('RUN').get('accession', default=str()),
-                alias=receipt_root.find('RUN').get('alias', default=str()),
+                accession=run_accession,
+                alias=run_alias,
                 datafiles=submitted_files_id,
                 project_accession=project_accession,
                 sample_accession=sample_accession,
             )
 
             experiment_dict = dict(
-                accession=receipt_root.find('EXPERIMENT').get(
-                    'accession', default=str()
-                ),
-                alias=receipt_root.find('EXPERIMENT').get('alias', default=str()),
+                accession=experiment_accession,
+                alias=experiment_alias,
                 project_accession=project_accession,
                 sample_accession=sample_accession,
             )
@@ -1780,6 +1812,97 @@ class EnaReads:
                 self.finalise_submission(is_new)
 
         return result
+
+    def _recover_existing_run_accessions(
+        self, experiment_alias=str(), error_texts=None
+    ):
+        '''
+        Handles ENA's `object being added already exists` rejection of an
+        EXPERIMENT/RUN ADD. ENA accepts or rejects a submission as a whole, so if either
+        object already exists under this alias, an earlier attempt was accepted but its
+        receipt was never saved in the database.
+
+        This can be caused by a timeout, Celery worker restart or stale-task reset etc.
+
+        The existing run is then fetched from the ENA report service and its
+        accessions are returned.
+        '''
+        error_texts = error_texts or list()
+
+        existing_accessions = list()
+        for error_text in error_texts:
+            if experiment_alias not in error_text:
+                continue
+            match = READ_ALREADY_EXISTS_ACCESSION_PATTERN.search(error_text)
+            if match:
+                existing_accessions.append(match.group(1))
+
+        # Recover only when each error is an 'already exists' error for this alias
+        if not existing_accessions or len(existing_accessions) != len(error_texts):
+            return None
+
+        # Get by the run accession
+        existing_accessions.sort(key=lambda acc: acc[2] != 'R')
+        lookup_accession = existing_accessions[0]
+
+        try:
+            response = requests.get(
+                f"{get_env('ENA_ENDPOINT_REPORT')}runs/{lookup_accession}",
+                headers={'accept': '*/*'},
+                params={'format': 'json'},
+                auth=(self.user_token, self.pass_word),
+                timeout=300,
+            )
+        except Exception as e:
+            ghlper.logging_error(
+                'API call error ' + str(e).replace(self.pass_word, 'xxxxxx'),
+                self.submission_id,
+            )
+            return None
+
+        if response.status_code != 200:
+            ghlper.logging_error(
+                f'Error fetching existing run for {lookup_accession}: '
+                f'{response.status_code} {response.text}',
+                self.submission_id,
+            )
+            return None
+
+        try:
+            reports = [x.get('report', dict()) for x in response.json()]
+        except Exception as e:
+            ghlper.logging_error(
+                f'Unrecognised response from ENA for {lookup_accession}: {str(e)}',
+                self.submission_id,
+            )
+            return None
+
+        # If ENA named the experiment then, the `run` found must belong to it
+        known_experiments = [acc for acc in existing_accessions if acc[2] == 'X']
+
+        # Set `run` alias to the `experiment` alias at submission time
+        for report in reports:
+            run_accession = report.get('id', str())
+            experiment_accession = report.get('experimentId', str())
+            if (
+                report.get('alias', str()) == experiment_alias
+                and run_accession
+                and experiment_accession
+                and (not known_experiments or experiment_accession in known_experiments)
+            ):
+                return (
+                    run_accession,
+                    experiment_alias,
+                    experiment_accession,
+                    experiment_alias,
+                )
+
+        ghlper.logging_error(
+            f'No existing run with alias {experiment_alias} found at ENA for '
+            f'{lookup_accession}',
+            self.submission_id,
+        )
+        return None
 
     def finalise_submission(self, is_new=True):
         """

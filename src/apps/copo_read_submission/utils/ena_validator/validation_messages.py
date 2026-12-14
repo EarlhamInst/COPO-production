@@ -27,6 +27,9 @@ MESSAGES = {
             </details>
         '''
     ),
+    'validation_msg_read_already_exists': (
+        'The object being added already exists in the submission account'
+    ),
     'validation_msg_sample_duplication_error': (
         'The file, <strong>{filename}</strong>, '
         'is already linked to sample <strong>{existing_sample_name}</strong> '
