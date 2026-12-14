@@ -1,4 +1,5 @@
 from django_tools.middlewares import threadlocal as ThreadLocal
+
 from .copo_da import DataFile
 from .sample_da import Sample, Source
 from .submission_da import Submission
@@ -6,6 +7,7 @@ from .submission_da import Submission
 
 def get_current_request():
     return ThreadLocal.get_current_request()
+
 
 def get_samples_options():
     profile_id = get_current_request().session['profile_id']
@@ -18,28 +20,24 @@ def get_samples_options():
 
     return option_values
 
+
 def get_existing_study_options():
     subs = Submission().get_complete()
     out = list()
-    out.append({
-        "value": "required",
-        "label": "-- select one --"
-    })
-    out.append({
-        "value": "none",
-        "label": "Not in COPO"
-    })
+    out.append({"value": "required", "label": "-- select one --"})
+    out.append({"value": "none", "label": "Not in COPO"})
     for s in subs:
         try:
             out.append(
                 {
                     "value": s['profile_id'],
-                    "label": s['accessions']['project']['accession']
+                    "label": s['accessions']['project']['accession'],
                 }
             )
         except:
             pass
     return out
+
 
 def get_isasamples_json():
     '''
@@ -54,11 +52,13 @@ def get_isasamples_json():
     search_field = ["id", "sample_name"]
     secondary_label_field = ["meta_sample_name"]
 
-    elem_json = dict(value_field=value_field,
-                     label_field=label_field,
-                     secondary_label_field=secondary_label_field,
-                     search_field=search_field,
-                     options=list())
+    elem_json = dict(
+        value_field=value_field,
+        label_field=label_field,
+        secondary_label_field=secondary_label_field,
+        search_field=search_field,
+        options=list(),
+    )
 
     for sd in samples:
         if sd["sample_type"] == "isasample":
@@ -67,7 +67,7 @@ def get_isasamples_json():
                     value_field: str(sd["_id"]),
                     label_field: sd["name"],
                     secondary_label_field[0]: sd["name"],
-                    "sample_type": sd.get("sample_type", str())
+                    "sample_type": sd.get("sample_type", str()),
                 }
             )
 
@@ -91,20 +91,23 @@ def generate_sources_json(target_id=None):
     secondary_label_field = ["meta_source_name"]
     component_records = dict()
 
-    elem_json = dict(value_field=value_field,
-                     label_field=label_field,
-                     secondary_label_field=secondary_label_field,
-                     search_field=search_field,
-                     options=list(),
-                     component_records=component_records)
+    elem_json = dict(
+        value_field=value_field,
+        label_field=label_field,
+        secondary_label_field=secondary_label_field,
+        search_field=search_field,
+        options=list(),
+        component_records=component_records,
+    )
 
     for src in sources:
         elem_json.get("options").append(
             {
                 value_field: str(src["_id"]),
                 label_field: src["name"],
-                secondary_label_field[0]: src["name"]
-            })
+                secondary_label_field[0]: src["name"],
+            }
+        )
 
     return elem_json
 
@@ -127,11 +130,13 @@ def get_samples_json(target_id=None):
     search_field = ["id", "sample_name"]
     secondary_label_field = ["meta_sample_name"]
 
-    elem_json = dict(value_field=value_field,
-                     label_field=label_field,
-                     secondary_label_field=secondary_label_field,
-                     search_field=search_field,
-                     options=list())
+    elem_json = dict(
+        value_field=value_field,
+        label_field=label_field,
+        secondary_label_field=secondary_label_field,
+        search_field=search_field,
+        options=list(),
+    )
 
     for sd in samples:
         elem_json.get("options").append(
@@ -139,8 +144,9 @@ def get_samples_json(target_id=None):
                 value_field: str(sd["_id"]),
                 label_field: sd["name"],
                 secondary_label_field[0]: sd["name"],
-                "sample_type": sd.get("sample_type", str())
-            })
+                "sample_type": sd.get("sample_type", str()),
+            }
+        )
 
     return elem_json
 
@@ -163,21 +169,25 @@ def get_datafiles_json(target_id=None):
     search_field = ["id", "datafile_name"]
     secondary_label_field = ["meta_datafile_name"]
 
-    elem_json = dict(value_field=value_field,
-                     label_field=label_field,
-                     secondary_label_field=secondary_label_field,
-                     search_field=search_field,
-                     options=list())
+    elem_json = dict(
+        value_field=value_field,
+        label_field=label_field,
+        secondary_label_field=secondary_label_field,
+        search_field=search_field,
+        options=list(),
+    )
 
     for sd in datafiles:
         elem_json.get("options").append(
             {
                 value_field: str(sd["_id"]),
                 label_field: sd["name"],
-                secondary_label_field[0]: sd["name"]
-            })
+                secondary_label_field[0]: sd["name"],
+            }
+        )
 
     return elem_json
+
 
 def is_number(s):
     try:
@@ -186,16 +196,24 @@ def is_number(s):
     except ValueError:
         return False
 
+
 def filter_non_sample_accession_dict_lst(lst, search_value):
     '''
-    filter non sample accession dict from list 
+    filter non sample accession dict from list
     based on search value
     :param lst:
     :param search_value:
     :return:
     '''
     search_value = search_value.lower()
-    result = list(filter(lambda item: search_value in item.get("accession_type", str()).lower() or search_value in item.get("accession", str()).lower() or search_value in item.get("alias", str()).lower() or search_value in item.get("profile_title", str()).lower(), lst))
+    result = list(
+        filter(
+            lambda item: search_value in item.get("accession_type", str()).lower()
+            or search_value in item.get("accession", str()).lower()
+            or search_value in item.get("alias", str()).lower()
+            or search_value in item.get("profile_title", str()).lower(),
+            lst,
+        )
+    )
 
     return result
-

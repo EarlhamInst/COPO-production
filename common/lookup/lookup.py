@@ -1,8 +1,10 @@
 # module provides a lookup service for various resources
 
 import os
-from .resolver import RESOLVER
+
 from django.conf import settings
+
+from .resolver import RESOLVER
 
 # Minimum field lengths enforced at manifest upload time and during ENA submission.
 PROFILE_TITLE_MIN_LENGTH = 20
@@ -11,23 +13,33 @@ PROFILE_DESCRIPTION_MIN_LENGTH = 20
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
 # DB_TEMPLATES dictionary provides paths to database templates
 DB_TEMPLATES = {
-    'COPO_COLLECTION_HEAD_FILE': os.path.join(RESOLVER['schemas_copo'], 'collection_head_model.json'),
-    'REMOTE_FILE_COLLECTION': os.path.join(RESOLVER['schemas_copo'], 'aspera_db_model.json'),
+    'COPO_COLLECTION_HEAD_FILE': os.path.join(
+        RESOLVER['schemas_copo'], 'collection_head_model.json'
+    ),
+    'REMOTE_FILE_COLLECTION': os.path.join(
+        RESOLVER['schemas_copo'], 'aspera_db_model.json'
+    ),
     'PERSON': os.path.join(RESOLVER['isa_json_db_models'], 'person_schema.json'),
-    'PUBLICATION': os.path.join(RESOLVER['isa_json_db_models'], 'publication_schema.json'),
+    'PUBLICATION': os.path.join(
+        RESOLVER['isa_json_db_models'], 'publication_schema.json'
+    ),
     'SAMPLE': os.path.join(RESOLVER['isa_json_db_models'], 'sample_schema.json'),
     'DATA': os.path.join(RESOLVER['isa_json_db_models'], 'data_schema.json'),
     'SUBMISSION': os.path.join(RESOLVER['isa_json_db_models'], 'copo_submission.json'),
-    'ONTOLOGY_ANNOTATION': os.path.join(RESOLVER['isa_json_db_models'], 'ontology_annotation_schema.json'),
+    'ONTOLOGY_ANNOTATION': os.path.join(
+        RESOLVER['isa_json_db_models'], 'ontology_annotation_schema.json'
+    ),
     'COMMENT': os.path.join(RESOLVER['isa_json_db_models'], 'comment_schema.json'),
-    'COPO_GROUP': os.path.join(RESOLVER['schemas_copo'], 'copo_group.json')
+    'COPO_GROUP': os.path.join(RESOLVER['schemas_copo'], 'copo_group.json'),
 }
 
 # SRA_SETTINGS PATHS
 SRA_SETTINGS = os.path.join(RESOLVER['schemas_generic'], 'sra_settings.json')
 SRA_COMMENTS = os.path.join(RESOLVER['schemas_generic'], 'sra_comments.json')
 SRA_SUBMISSION_TEMPLATE = os.path.join(RESOLVER['schemas_generic'], 'submission.xml')
-SRA_SUBMISSION_MODIFY_TEMPLATE = os.path.join(RESOLVER['schemas_generic'], 'submission_modify.xml')
+SRA_SUBMISSION_MODIFY_TEMPLATE = os.path.join(
+    RESOLVER['schemas_generic'], 'submission_modify.xml'
+)
 SRA_PROJECT_TEMPLATE = os.path.join(RESOLVER['schemas_generic'], 'project.xml')
 SRA_SAMPLE_TEMPLATE = os.path.join(RESOLVER['schemas_generic'], 'sample.xml')
 SRA_EXPERIMENT_TEMPLATE = os.path.join(RESOLVER['schemas_generic'], 'experiment.xml')
@@ -42,7 +54,7 @@ API_RETURN_TEMPLATES = {
     'WRAPPER': os.path.join(RESOLVER['api_return_templates'], 'template_wrapper.json'),
     'PERSON': os.path.join(RESOLVER['api_return_templates'], 'person.json'),
     'SAMPLE': os.path.join(RESOLVER['api_return_templates'], 'sample.json'),
-    'SOURCE': os.path.join(RESOLVER['api_return_templates'], 'source.json')
+    'SOURCE': os.path.join(RESOLVER['api_return_templates'], 'source.json'),
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
@@ -51,7 +63,7 @@ API_ERRORS = {
     'NOT_FOUND': 'resource not found',
     'CONNECTION_ERROR': 'internal error, please try later',
     'INVALID_PARAMETER': 'badly formed parameter',
-    'UNKNOWN_ERROR': 'unknown error - please contact the administrator'
+    'UNKNOWN_ERROR': 'unknown error - please contact the administrator',
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
@@ -65,10 +77,7 @@ UI_CONFIG_MAPPINGS_BASED_ON_SCHEMA_VERSION = os.path.join(RESOLVER['isa_mappings
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
 # X_FILES dictionary holds paths other (non-categorised) schemas
-X_FILES = {
-    'ISA_JSON_REFACTOR_TYPES': '',
-    'SAMPLE_ATTRIBUTES': ''
-}
+X_FILES = {'ISA_JSON_REFACTOR_TYPES': '', 'SAMPLE_ATTRIBUTES': ''}
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
 # ATTRIBUTE_MAPPINGS dictionary holds mappings from one schema element to another
@@ -80,15 +89,15 @@ ATTRIBUTE_MAPPINGS = {
         'hidden': 'is-hidden',
         'default_value': '',
         'option_values': '',
-        'help_tip': ''
+        'help_tip': '',
     },
     'ENA_DOI_PUBLICATION_MAPPINGS': {
         'title': 'dc:title',
         'authorList': 'dc:creator',
         'doi': 'dc:identifier_doi',
         'pubMedID': 'dc:identifier_pmid',
-        'status': 'dc:status'
-    }
+        'status': 'dc:status',
+    },
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
@@ -97,7 +106,7 @@ CONTROL_MAPPINGS = {
     'isa_xml': {
         'String': 'text',
         'Long String': 'textarea',
-        'List': 'select'
+        'List': 'select',
         # 'Ontology term':?
     }
 }
@@ -105,7 +114,7 @@ CONTROL_MAPPINGS = {
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
 # Repository file types - extensions suitable for different repositories
 REPO_FILE_EXTENSIONS = {
-    'ena': ['bam', 'fastq', 'sam']  #,
+    'ena': ['bam', 'fastq', 'sam']  # ,
     #'figshare': ['gif', 'jpeg', 'pdf', 'png', 'py', 'doc', 'ppt', 'docx']  deprecated
 }
 
@@ -122,58 +131,42 @@ DROP_DOWNS = {
         {
             'value': 'dummy',
             'label': 'Select Collection Type...',
-            'description': 'dummy item'
+            'description': 'dummy item',
         },
         {
             'value': 'ENA Submission',
             'label': 'ENA Submission',
-            'description': 'Submission to the ENA repository'
+            'description': 'Submission to the ENA repository',
         },
-        {
-            'value': 'Figshare',
-            'label': 'PDF File',
-            'description': ''
-        },
-        {
-            'value': 'Figshare',
-            'label': 'Image',
-            'description': ''
-        },
-        {
-            'value': 'Movie',
-            'label': 'Movie',
-            'description': ''
-        },
-        {
-            'value': 'Other',
-            'label': 'Other',
-            'description': 'Miscellaneous data file'
-        }
+        {'value': 'Figshare', 'label': 'PDF File', 'description': ''},
+        {'value': 'Figshare', 'label': 'Image', 'description': ''},
+        {'value': 'Movie', 'label': 'Movie', 'description': ''},
+        {'value': 'Other', 'label': 'Other', 'description': 'Miscellaneous data file'},
     ],
     'STUDY_TYPES': [
         {
             'value': 'genomeSeq',  # this matches the value defined in the object_model.py
             'label': 'Whole Genome Sequencing',
             'description': '',
-            'config_source': 'genome_seq.xml'
+            'config_source': 'genome_seq.xml',
         },
         {
             'value': 'metagenomeSeq',
             'label': 'Metagenomics',
             'description': '',
-            'config_source': 'metagenome_seq.xml'
+            'config_source': 'metagenome_seq.xml',
         },
         {
             'value': 'transcriptomeAnalysis',
             'label': 'Transcriptome Analysis',
             'description': '',
-            'config_source': 'transcription_seq.xml'
+            'config_source': 'transcription_seq.xml',
         },
         {
             'value': 'resequencing',
             'label': 'Resequencing',
             'description': '',
-            'config_source': 'genome_seq.xml'
+            'config_source': 'genome_seq.xml',
         },
         # {
         #     'value': 'epigenetics',
@@ -215,7 +208,7 @@ DROP_DOWNS = {
             'value': 'rNASeq',
             'label': 'RNA-seq',
             'description': '',
-            'config_source': 'transcription_seq.xml'
+            'config_source': 'transcription_seq.xml',
         },
         # {
         #     'value': 'exomeSequencing',
@@ -237,86 +230,33 @@ DROP_DOWNS = {
         # }
     ],
     'FIGSHARE_CATEGORIES': [
-        {
-            'value': 'Cell Biology',
-            'label': 'Cell Biology',
-            'description': ''
-        },
-        {
-            'value': 'Molecular Biology',
-            'label': 'Molecular Biology',
-            'description': ''
-        },
-        {
-            'value': 'Cancer',
-            'label': 'Cancer',
-            'description': ''
-        },
-        {
-            'value': 'Bioinformatics',
-            'label': 'Bioinformatics',
-            'description': ''
-        },
+        {'value': 'Cell Biology', 'label': 'Cell Biology', 'description': ''},
+        {'value': 'Molecular Biology', 'label': 'Molecular Biology', 'description': ''},
+        {'value': 'Cancer', 'label': 'Cancer', 'description': ''},
+        {'value': 'Bioinformatics', 'label': 'Bioinformatics', 'description': ''},
         {
             'value': 'Computational Biology',
             'label': 'Computational Biology',
-            'description': ''
+            'description': '',
         },
-        {
-            'value': 'Proteomics',
-            'label': 'Proteomics',
-            'description': ''
-        },
-        {
-            'value': 'Synthetic Biology',
-            'label': 'Synthetic Biology',
-            'description': ''
-        },
-        {
-            'value': 'Genomics',
-            'label': 'Genomics',
-            'description': ''
-        },
+        {'value': 'Proteomics', 'label': 'Proteomics', 'description': ''},
+        {'value': 'Synthetic Biology', 'label': 'Synthetic Biology', 'description': ''},
+        {'value': 'Genomics', 'label': 'Genomics', 'description': ''},
         {
             'value': 'Genetically Modified Field and Crop Pasture',
             'label': 'Genetically Modified Field and Crop Pasture',
-            'description': ''
-        }
+            'description': '',
+        },
     ],
     "FIGSHARE_ARTICLE_TYPES": [
-        {
-            'value': 'figure',
-            'label': 'Figure (Figures, Images)'
-        },
-        {
-            'value': 'media',
-            'label': 'Media (Videos, Audio)'
-        },
-        {
-            'value': 'dataset',
-            'label': 'Dataset (Tables, Statistics)'
-        },
-        {
-            'value': 'poster',
-            'label': 'Poster (Illustrations, Diagrams)'
-        },
-        {
-            'value': 'paper',
-            'label': 'Paper (Publication, Documents)'
-        },
-        {
-            'value': 'presentation',
-            'label': 'Presentation (Slides)'
-        },
-        {
-            'value': 'thesis',
-            'label': 'Thesis (Essays, Dissertations)'
-        },
-        {
-            'value': 'code',
-            'label': 'Code (Scripts, Classes, Binaries)'
-        }
-
+        {'value': 'figure', 'label': 'Figure (Figures, Images)'},
+        {'value': 'media', 'label': 'Media (Videos, Audio)'},
+        {'value': 'dataset', 'label': 'Dataset (Tables, Statistics)'},
+        {'value': 'poster', 'label': 'Poster (Illustrations, Diagrams)'},
+        {'value': 'paper', 'label': 'Paper (Publication, Documents)'},
+        {'value': 'presentation', 'label': 'Presentation (Slides)'},
+        {'value': 'thesis', 'label': 'Thesis (Essays, Dissertations)'},
+        {'value': 'code', 'label': 'Code (Scripts, Classes, Binaries)'},
     ],
     "DATAVERSE_SUBJECTS": [
         {
@@ -374,113 +314,70 @@ DROP_DOWNS = {
         {
             'value': 'Other',
             'label': 'Other',
-        }
+        },
     ],
     "REPO_TYPE_OPTIONS": [
-        {
-            "value": "dataverse",
-            "label": "Dataverse",
-            "abbreviation": "dv"
-        },
-        {
-            "value": "dspace",
-            "label": "dSPACE",
-            "abbreviation": "ds"
-        },
-        {
-            "value": "ckan",
-            "label": "CKAN",
-            "abbreviation": "ck"
-        }
+        {"value": "dataverse", "label": "Dataverse", "abbreviation": "dv"},
+        {"value": "dspace", "label": "dSPACE", "abbreviation": "ds"},
+        {"value": "ckan", "label": "CKAN", "abbreviation": "ck"},
     ],
     "LICENSE_TYPES": [
-        {
-            'value': 'Apache-2.0',
-            'label': 'Apache-2.0'
-        },
-        {
-            'value': 'CC-0',
-            'label': 'CC-0'
-        },
-        {
-            'value': 'CC-BY',
-            'label': 'CC-BY'
-        },
-        {
-            'value': 'GPL',
-            'label': 'GPL'
-        },
-        {
-            'value': 'GPL-2.0',
-            'label': 'GPL-2.0'
-        },
-        {
-            'value': 'GPL-3.0',
-            'label': 'GPL-3.0'
-        },
-        {
-            'value': 'MIT',
-            'label': 'MIT'
-        },
+        {'value': 'Apache-2.0', 'label': 'Apache-2.0'},
+        {'value': 'CC-0', 'label': 'CC-0'},
+        {'value': 'CC-BY', 'label': 'CC-BY'},
+        {'value': 'GPL', 'label': 'GPL'},
+        {'value': 'GPL-2.0', 'label': 'GPL-2.0'},
+        {'value': 'GPL-3.0', 'label': 'GPL-3.0'},
+        {'value': 'MIT', 'label': 'MIT'},
     ],
-    "YES_NO": [
-        {
-            'value': 'True',
-            'label': 'Yes'
-        },
-        {
-            'value': 'False',
-            'label': 'No'
-        }
-    ],
+    "YES_NO": [{'value': 'True', 'label': 'Yes'}, {'value': 'False', 'label': 'No'}],
     "REPOSITORIES": [  # !!! this is deprecated. moved to lookup/drop_downs/metadata_templates_types.json
         {
             'value': 'cg_core',
             'label': 'CG Core',
-            'description': 'Template for describing CG-compliant data objects'
+            'description': 'Template for describing CG-compliant data objects',
         },
         {
             'value': "dtol",
             'label': 'Darwin Tree of Life / Sanger',
-            'description': 'Template for describing samples created for the Darwin Tree of Life Project'
+            'description': 'Template for describing samples created for the Darwin Tree of Life Project',
         },
         {
             'value': 'ena',
             'label': 'ENA - Sequence Reads',
             'description': 'This repository option defines metadata for submission of <strong>raw sequence reads</strong> to the European '
-                           'Nucleotide Archive (ENA)'
+            'Nucleotide Archive (ENA)',
         },
         {
             'value': 'ena-asm',
             'label': 'ENA - Sequence Assemblies',
             'description': 'This repository option defines metadata for submission of <strong>sequence assemblies</strong> to the European '
-                           'Nucleotide Archive (ENA)'
+            'Nucleotide Archive (ENA)',
         },
         {
             'value': 'ena-ant',
             'label': 'ENA - Annotations',
             'description': 'This repository option defines metadata for submission of <strong>annotations</strong> to the European '
-                           'Nucleotide Archive (ENA)'
+            'Nucleotide Archive (ENA)',
         },
         {
             'value': 'figshare',
             'label': 'Figshare',
-            'description': 'Figshare accepts many file formats, and can be used to submit file types including PDFs, image, audio, and video files'
+            'description': 'Figshare accepts many file formats, and can be used to submit file types including PDFs, image, audio, and video files',
         },
         {
             'value': 'miappe',
             'label': 'MIAPPE Compliant',
             'description': 'MIAPPE is a Minimum Information (MI) standard for plant phenotyping. This repository option defines a list of '
-                           'attributes for describing a phenotyping experiment'
+            'attributes for describing a phenotyping experiment',
         },
         {
             'value': 'dcterms',
             'label': 'Dublin Core',
             'description': 'Dublin Core is a generic community stardard metadata set for describing digital objects (such as images, video, pdfs, '
-                           'webpages) and physical objects (such as books or CDs). Items described with this schema can be submitted to Dataverse '
-                           'or dSpace instances'
+            'webpages) and physical objects (such as books or CDs). Items described with this schema can be submitted to Dataverse '
+            'or dSpace instances',
         },
-
         # {
         #     'value': 'MetaboLights',
         #     'label': 'MetaboLights'
@@ -494,7 +391,7 @@ DROP_DOWNS = {
         {
             "value": 1,
             "label": "Sequence Reads",
-            "description": "Use this option to submit raw data from various sequencing platforms"
+            "description": "Use this option to submit raw data from various sequencing platforms",
         },
         {
             "value": 2,
@@ -504,167 +401,97 @@ DROP_DOWNS = {
         {
             "value": 3,
             "label": "Annotations",
-            "description": "Use this option to submit Annotations of objects already submitted"
-        }
+            "description": "Use this option to submit Annotations of objects already submitted",
+        },
     ],
     "SAMPLE_TYPES": [  # !!! this is deprecated. moved to lookup/drop_downs/sample_types.json
         {
             "value": "biosample",
             "label": "Biosample Standard",
             "description": f"Biosmaple samples are based on <a href='https://{settings.ENA_URL_HOSTNAME}/biosamples/' target='_blank'>BioSamples</a>. They are "
-                           "<strong>repository agnostic</strong>, and are better suited for describing samples in a generic manner or in contexts "
-                           "where the target repository isn't known in advance."
+            "<strong>repository agnostic</strong>, and are better suited for describing samples in a generic manner or in contexts "
+            "where the target repository isn't known in advance.",
         },
         {
             "value": "isasample",
             "label": "COPO Standard",
             "description": "COPO samples are based on the <a href='http://isa-tools.org/' target='_blank'>Investigation, Study and Assay </a> (ISA) "
-                           "specifications, and are better tailored for describing samples that will subsequently become part of data submissions "
-                           "to repositories such as <strong>ENA</strong> and <strong>Metabolights</strong>."
+            "specifications, and are better tailored for describing samples that will subsequently become part of data submissions "
+            "to repositories such as <strong>ENA</strong> and <strong>Metabolights</strong>.",
         },
         {
             "value": "dtol",
             "label": "Sanger / Darwin Tree of Life",
-            "description": "Samples to be entered for the Darwin Tree of Life Project"
-        }
+            "description": "Samples to be entered for the Darwin Tree of Life Project",
+        },
     ],
     "GROWTH_AREAS": [
-        {
-            "value": "growth_chamber_GC",
-            "label": "Growth Chamber"
-        },
+        {"value": "growth_chamber_GC", "label": "Growth Chamber"},
         {
             "value": "greenhouse_rooting",
             "label": "Greenhouse",
-            "schema": "miappe_rooting_greenhouse"
+            "schema": "miappe_rooting_greenhouse",
         },
-        {
-            "label": "Open_Top_Chamber",
-            "value": "open top chamber"
-        },
-        {
-            "value": "experimental_garden",
-            "label": "Experimental Garden"
-        },
+        {"label": "Open_Top_Chamber", "value": "open top chamber"},
+        {"value": "experimental_garden", "label": "Experimental Garden"},
         {
             "label": "Experimental_Field",
             "value": "field_rooting",
-            "schema": "miappe_rooting_field"
-        }
+            "schema": "miappe_rooting_field",
+        },
     ],
     "ROOTING_MEDIUM": [
-        {
-            "value": "aeroponics",
-            "label": "Aeroponics"
-        },
-        {
-            "value": "hydroponics_water_based",
-            "label": "Hydroponics (water based)"
-        },
+        {"value": "aeroponics", "label": "Aeroponics"},
+        {"value": "hydroponics_water_based", "label": "Hydroponics (water based)"},
         {
             "value": "hydroponics_solid-media_based",
-            "label": "Hydroponics (solid-media based)"
+            "label": "Hydroponics (solid-media based)",
         },
-        {
-            "value": "soil_sand",
-            "label": "Soil (sandy)"
-        },
-        {
-            "value": "soil_peat",
-            "label": "Soil (peat)"
-        },
-        {
-            "value": "soil_clay",
-            "label": "Soil (clay)"
-        },
-        {
-            "value": "soil_mixed",
-            "label": "Soil (mixed)"
-        },
-        {
-            "value": "other",
-            "label": "Other"
-        }
+        {"value": "soil_sand", "label": "Soil (sandy)"},
+        {"value": "soil_peat", "label": "Soil (peat)"},
+        {"value": "soil_clay", "label": "Soil (clay)"},
+        {"value": "soil_mixed", "label": "Soil (mixed)"},
+        {"value": "other", "label": "Other"},
     ],
     "GROWTH_NUTRIENTS": [
-        {
-            "value": "hydroponics",
-            "label": "Hydroponics",
-            "schema": "hydroponics"
-        },
-        {
-            "value": "soil",
-            "label": "Soil",
-            "schema": "soil"
-        }
+        {"value": "hydroponics", "label": "Hydroponics", "schema": "hydroponics"},
+        {"value": "soil", "label": "Soil", "schema": "soil"},
     ],
     "WATERING_OPTIONS": [
-        {
-            "value": "top",
-            "label": "Top"
-        },
-        {
-            "value": "bottom",
-            "label": "Bottom"
-        },
-        {
-            "value": "drip",
-            "label": "Drip"
-        }
-    ]
+        {"value": "top", "label": "Top"},
+        {"value": "bottom", "label": "Bottom"},
+        {"value": "drip", "label": "Drip"},
+    ],
 }
 
 # !!!!!   MAKE SURE VOCAB REPO NAMES AND DROPDOWN REPOSITORIES ARE IN SYNC
 VOCAB = {
     "REPO_NAMES": {
-        "figshare": {"value": "figshare",
-                     "label": "Figshare"},
-        "ena": {"value": "ena",
-                "label": "European Nucleotide Archive (ENA)"
-                },
-        "metab": {"value": "metabolights",
-                  "label": "metabolights"},
-        "bip": {"value": "bip",
-                "label": "Brassica Information Portal"}
+        "figshare": {"value": "figshare", "label": "Figshare"},
+        "ena": {"value": "ena", "label": "European Nucleotide Archive (ENA)"},
+        "metab": {"value": "metabolights", "label": "metabolights"},
+        "bip": {"value": "bip", "label": "Brassica Information Portal"},
     },
     "DA_COMPONENTS": {
-        "submission": {
-            "value": "submission"
-        },
-        "source": {
-            "value": "source"
-        },
-        "sample": {
-            "value": "sample"
-        },
-        "profile": {
-            "value": "profile"
-        },
-        "datafile": {
-            "value": "datafile"
-        },
-        "publication": {
-            "value": "publication"
-        },
-        "person": {
-            "value": "person"
-        },
-
+        "submission": {"value": "submission"},
+        "source": {"value": "source"},
+        "sample": {"value": "sample"},
+        "profile": {"value": "profile"},
+        "datafile": {"value": "datafile"},
+        "publication": {"value": "publication"},
+        "person": {"value": "person"},
     },
-
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
 # tags for generating html elements
 HTML_TAGS = {
-    #"oauth_required": '<a href="/rest/forward_to_figshare/"> Grant COPO access to your Figshare account </a>',   deprecated
+    # "oauth_required": '<a href="/rest/forward_to_figshare/"> Grant COPO access to your Figshare account </a>',   deprecated
     "bootstrap_button": '<button type="button" id="{btn_id!s}" class="btn btn-{btn_type!s}">{btn_text!s}</button>',
     "bootstrap_button_right": '<button type="button" id="{btn_id!s}" class="btn btn-{btn_type!s} pull-right">{btn_text!s}</button>',
     "bootstrap_button_small": '<button type="button" id="{btn_id!s}" class="btn btn-{btn_type!s} btn-sm">{btn_text!s}</button>',
     "bootstrap_button_small_right": '<button type="button" id="{btn_id!s}" class="btn btn-{btn_type!s} btn-sm pull-right">{btn_text!s}</button>',
-
-    "action_buttons": ''
-
+    "action_buttons": '',
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
@@ -685,8 +512,7 @@ UI_INFO = {
     'component_delete_title': "<h4 class='modal-title'>Confirm Delete Action</h4>",
     'component_unassign_body': "<p>You are about to unassign the highlighted {component_name!s}.</p> <p>Do you want to proceed?</p>",
     'component_unassign_title': "<h4 class='modal-title'>Confirm <span style='text-transform: capitalize;'>{component_name!s}</span> "
-                                "Unassignment</h4>"
-
+    "Unassignment</h4>",
 }
 
 # •••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••#
@@ -718,8 +544,8 @@ ONTOLOGY_LKUPS = {
     'ontologies_to_search': 'go,co,po',
     'fields_to_search': 'label,description,short_form',
     'ebi_ols_autocomplete': 'https://www.ebi.ac.uk/ols4/api/select?q={term!s}&ontology={'
-                            'ontology_names!s}&rows=50&local=true&type=class&fieldList=iri,label,short_form,obo_id,ontology_name,ontology_prefix,'
-                            'description,type,id',
+    'ontology_names!s}&rows=50&local=true&type=class&fieldList=iri,label,short_form,obo_id,ontology_name,ontology_prefix,'
+    'description,type,id',
     'ontology_file_uri': 'http://data.bioontology.org/ontologies/',
     'copo_ontologies': os.path.join(RESOLVER['lookup'], "ontology_references.json"),
 }
@@ -728,23 +554,31 @@ ONTOLOGY_LKUPS = {
 # path to different message configurations across the system
 MESSAGES_LKUPS = {
     'HELP_MESSAGES': {
-        'datafile': os.path.join(RESOLVER['lookup'], 'help_messages', 'datafile_help.json'),
+        'datafile': os.path.join(
+            RESOLVER['lookup'], 'help_messages', 'datafile_help.json'
+        ),
         'sample': os.path.join(RESOLVER['lookup'], 'help_messages', 'sample_help.json'),
         'group': os.path.join(RESOLVER['lookup'], 'help_messages', 'group_help.json'),
         'global': os.path.join(RESOLVER['lookup'], 'help_messages', 'global_help.json'),
-        'context_help': os.path.join(RESOLVER['lookup'], 'help_messages', 'context_help.json'),
+        'context_help': os.path.join(
+            RESOLVER['lookup'], 'help_messages', 'context_help.json'
+        ),
     },
     #'wizards_messages': os.path.join(RESOLVER['wizards_messages'], 'wizard_messages.json'),   deprecated
     'lookup_messages': os.path.join(RESOLVER['lookup'], 'messages.json'),
     'message_templates': os.path.join(RESOLVER['lookup'], 'message_templates.json'),
-    'exception_messages': os.path.join(RESOLVER['copo_exceptions'], 'messages.json')
+    'exception_messages': os.path.join(RESOLVER['copo_exceptions'], 'messages.json'),
 }
 
 # help messages
 
 # path to rating templates for rating description metadata
 METADATA_RATING_TEMPLATE_LKUPS = {
-    'rating_template': os.path.join(RESOLVER['schemas_utils'], 'metadata_rating_templates', 'rating_template_v1.json')
+    'rating_template': os.path.join(
+        RESOLVER['schemas_utils'],
+        'metadata_rating_templates',
+        'rating_template_v1.json',
+    )
 }
 
 """  deprecated
@@ -934,7 +768,7 @@ REPO_NAME_LOOKUP = {
     'ena-asm': 'Sequence Assembly',
     'ena': 'Sequence Reads',
     'figshare': 'Figshare',
-    'dataverse': 'Dataverse'
+    'dataverse': 'Dataverse',
 }
 
 '''
@@ -947,9 +781,8 @@ TEMPLATES_TO_APPEAR_IN_EDITOR = ["dc_stages", "miappe", "dcterms"]
 """
 
 DTOL_SAMPLE_COLLECTION_LOCATION_STATEMENT = {
-    "__SPAIN__" : "The biological material collected in Spain, and used to generate digital sequences, was retrieved from \
+    "__SPAIN__": "The biological material collected in Spain, and used to generate digital sequences, was retrieved from \
 wildlife taxa regulated by the Spanish Royal Decree 124/2017 (https://www.boe.es/eli/es/rd/2017/02/24/124)."
-
 }
 
 

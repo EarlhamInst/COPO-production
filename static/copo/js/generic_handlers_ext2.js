@@ -154,20 +154,20 @@ function render_repo_accession(repo) {
   };
 }
 
-function addComponentMessage(componentName) {
-  // Adds additional information to the component page
-  let pageDescription = $('.page-welcome-message-template').find(
-    `.msg-${componentName}`
-  );
-
-  let $pageDescriptionElement = $(`.page-welcome-message-${componentName}`);
-
-  if (pageDescription.length && $pageDescriptionElement.length) {
-    $pageDescriptionElement.html(pageDescription.html().trim());
-  } else {
-    // console.warn(`Page welcome message not found for ${componentName}`);
-    if (!$pageDescriptionElement.length) $pageDescriptionElement.remove();
-  }
+function renderRepoAccessionLink(repo, accessionField) {
+  // Shows the column's value as a link to the repository record whose
+  // accession is in the row's 'accessionField' field
+  return function (data, type, row) {
+    if (type !== 'display' || data == null || data === '') {
+      return data;
+    }
+    const accession = row ? row[accessionField] : '';
+    const url = accession ? get_repo_accession_url(repo, accession) : '';
+    if (!url) {
+      return data;
+    }
+    return `<a target="_blank" rel="noopener noreferrer" href="${url}">${data}</a>`;
+  };
 }
 
 function set_empty_component_message(dataRows, table_id = '*') {
@@ -301,6 +301,15 @@ function do_crud_action_feedback(meta) {
   // Ensure the sidebar shows the info tab and route to the log pane.
   trigger_global_notification();
   displayAlert(alertType, meta.message);
+}
+
+function boldQuotedText(message) {
+  // 'Text in single quotes' becomes <strong>Text in single quotes</strong>.
+  // NB: Apostrophes (e.g. profile's, can't, samples') are left alone.
+  return String(message ?? '').replace(
+    /(?<!\w)'([^'\n]+?)'(?!\w)/g,
+    '<strong>$1</strong>'
+  );
 }
 
 function format_feedback_message(message, messageClass, messageTitle) {
@@ -1609,4 +1618,68 @@ function load_records(componentMeta, args_dict, columnDefs = null) {
       tableLoader.remove(); // Hide spinner once rendered
     }
   });
+}
+
+// Some profile types let users choose what a manifest is for (e.g. a batch of
+// samples) in a '#manifest_group' dropdown menu
+// The choice is sent as the request parameter named by its 'data-param'.
+function getManifestGroupData() {
+  const $group = $('#manifest_group');
+  const param = $group.data('param');
+  if (!$group.length || !param) {
+    return {};
+  }
+  return { [param]: $group.val() || '' };
+}
+
+function withManifestGroup(url) {
+  const query = $.param(getManifestGroupData());
+  if (!url || !query) {
+    return url;
+  }
+  return url + (url.includes('?') ? '&' : '?') + query;
+}
+
+// Ask the server to run a check given by `task` for `component` before
+// an action goes ahead. If the check passes, `onSuccess` is called to
+// carry out the action. Otherwise, a warning or error message is
+// displayed in a dialog entitled `title` or `fallbackMessage` if the
+// check returns no message or the request failed.
+// `extraData` is sent along with the check e.g. the group of samples
+// that a manifest is for.
+function proceedIfCheckPasses(task, component, title, fallbackMessage, onSuccess, extraData = {}) {
+  $.ajax({
+    url: copoFormsURL,
+    type: 'POST',
+    headers: { 'X-CSRFToken': $.cookie('csrftoken') },
+    data: {
+      ...extraData,
+      task: task,
+      component: component,
+      profile_id: $('#profile_id').val(),
+      schema_name: $('#schema_name').val(),
+    },
+  })
+    .done(function (data) {
+      let feedback = (data && data.action_feedback) || {};
+      if (feedback.status === 'success') {
+        onSuccess();
+        return;
+      }
+      BootstrapDialog.show({
+        title: title,
+        message: feedback.message || fallbackMessage,
+        type:
+          feedback.status === 'warning'
+            ? BootstrapDialog.TYPE_WARNING
+            : BootstrapDialog.TYPE_DANGER,
+      });
+    })
+    .fail(function () {
+      BootstrapDialog.show({
+        title: 'Error',
+        message: fallbackMessage + ' Please try again.',
+        type: BootstrapDialog.TYPE_DANGER,
+      });
+    });
 }

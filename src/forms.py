@@ -3,15 +3,22 @@ from django import forms
 
 class AssemblyForm(forms.Form):
 
-    def __init__(self, *args, sample_accession=None, study_accession=None, run_accession=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        sample_accession=None,
+        study_accession=None,
+        run_accession=None,
+        **kwargs
+    ):
         super(AssemblyForm, self).__init__(*args, **kwargs)
         if study_accession:
             self.fields['study'].initial = study_accession
             self.fields['study'].widget.attrs['readonly'] = True
-            
-        self.fields['sample'].choices = [("","None")]
+
+        self.fields['sample'].choices = [("", "None")]
         if sample_accession:
-            self.fields['sample'].choices.extend([(x,x) for x in sample_accession])
+            self.fields['sample'].choices.extend([(x, x) for x in sample_accession])
             self.fields['sample_text'].widget.attrs['hidden'] = ''
             self.fields['sample_text'].label = ''
         else:
@@ -26,37 +33,82 @@ class AssemblyForm(forms.Form):
 
         if run_accession:
             self.fields['run_ref'].widget.attrs['readonly'] = True
-            self.fields['run_ref'].choices = [(x,x) for x in run_accession]
+            self.fields['run_ref'].choices = [(x, x) for x in run_accession]
 
     # fields from ENA assembly documentation
-    study = forms.CharField(label="STUDY",
-                            widget=forms.TextInput(attrs={'placeholder': 'Study accession'}))
+    study = forms.CharField(
+        label="STUDY", widget=forms.TextInput(attrs={'placeholder': 'Study accession'})
+    )
     sample = forms.ChoiceField(label="SAMPLE")
-    sample_text = forms.CharField(label="SAMPLE", widget=forms.TextInput(attrs={'placeholder': 'Sample accession'}), required=False)
-    assemblyname = forms.CharField(label="ASSEMBLY NAME", widget=forms.TextInput(attrs={'placeholder': 'Unique '
-                                                                                                      'assembly name'}))
-    assembly_type = forms.ChoiceField(label="ASSEMBLY TYPE", choices=[('clone', 'clone'), ('isolate', 'isolate')])
-    coverage = forms.FloatField(label="COVERAGE", widget=forms.TextInput(attrs={'placeholder': 'The estimated depth of '
-                                                                                               'sequencing coverage'}))
-    program = forms.CharField(label="PROGRAMME", widget=forms.TextInput(attrs={'placeholder': 'The name of the assembly programme'}))
-    platform = forms.CharField(label="PLATFORM", widget=forms.TextInput(attrs={'placeholder': 'The sequencing '
-                                                                                              'platform, '
-                                                                                              'or comma-separated '
-                                                                                              'list of platforms'}))
-    mingaplength = forms.IntegerField(label="MINIMUM GAP LENGTH", required=False,
-                                      widget=forms.TextInput(
-                                          attrs={'placeholder': 'Minimum length of consecutive Ns to '
-                                                                'be considered a gap'}))
-    moleculetype = forms.ChoiceField(label="MOLECULE TYPE", required=False,
-                                     choices=[('genomic DNA', 'genomic DNA'), ('genomic RNA', 'genomic RNA'),
-                                              ("viral cRNA", "viral cRNA")])
-    description = forms.CharField(label="DESCRIPTION", required=False,
-                                  widget=forms.Textarea(attrs={'placeholder': 'Free text description of the genome '
-                                                                              'assembly'}))
+    sample_text = forms.CharField(
+        label="SAMPLE",
+        widget=forms.TextInput(attrs={'placeholder': 'Sample accession'}),
+        required=False,
+    )
+    assemblyname = forms.CharField(
+        label="ASSEMBLY NAME",
+        widget=forms.TextInput(attrs={'placeholder': 'Unique ' 'assembly name'}),
+    )
+    assembly_type = forms.ChoiceField(
+        label="ASSEMBLY TYPE", choices=[('clone', 'clone'), ('isolate', 'isolate')]
+    )
+    coverage = forms.FloatField(
+        label="COVERAGE",
+        widget=forms.TextInput(
+            attrs={'placeholder': 'The estimated depth of ' 'sequencing coverage'}
+        ),
+    )
+    program = forms.CharField(
+        label="PROGRAMME",
+        widget=forms.TextInput(
+            attrs={'placeholder': 'The name of the assembly programme'}
+        ),
+    )
+    platform = forms.CharField(
+        label="PLATFORM",
+        widget=forms.TextInput(
+            attrs={
+                'placeholder': 'The sequencing '
+                'platform, '
+                'or comma-separated '
+                'list of platforms'
+            }
+        ),
+    )
+    mingaplength = forms.IntegerField(
+        label="MINIMUM GAP LENGTH",
+        required=False,
+        widget=forms.TextInput(
+            attrs={
+                'placeholder': 'Minimum length of consecutive Ns to '
+                'be considered a gap'
+            }
+        ),
+    )
+    moleculetype = forms.ChoiceField(
+        label="MOLECULE TYPE",
+        required=False,
+        choices=[
+            ('genomic DNA', 'genomic DNA'),
+            ('genomic RNA', 'genomic RNA'),
+            ("viral cRNA", "viral cRNA"),
+        ],
+    )
+    description = forms.CharField(
+        label="DESCRIPTION",
+        required=False,
+        widget=forms.Textarea(
+            attrs={'placeholder': 'Free text description of the genome ' 'assembly'}
+        ),
+    )
     run_ref = forms.MultipleChoiceField(label="RUN REFERENCE", required=False)
-    fasta = forms.FileField(label="FASTA", required=False, widget=forms.FileInput(
-        #attrs={'accept': '.fasta.gz, .fas.gz, .fsa.gz, fna.gz, .fa.gz, .fasta.bz2, .fas.bz2, .fsa.bz2, .fna.bz2, .fa.bz2'}
-         ))
+    fasta = forms.FileField(
+        label="FASTA",
+        required=False,
+        widget=forms.FileInput(
+            # attrs={'accept': '.fasta.gz, .fas.gz, .fsa.gz, fna.gz, .fa.gz, .fasta.bz2, .fas.bz2, .fsa.bz2, .fna.bz2, .fa.bz2'}
+        ),
+    )
     flatfile = forms.FileField(label="FLATFILE", required=False)
     chromosome_list = forms.FileField(label="CHROMOSOME LIST", required=False)
     unlocalised_list = forms.FileField(label="UNLOCALISED LIST", required=False)

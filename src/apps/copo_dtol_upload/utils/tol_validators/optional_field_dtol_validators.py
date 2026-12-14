@@ -1,15 +1,16 @@
 import re
 
+import validators
+
 import common.schemas.utils.data_utils as d_utils
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
-from common.utils.helpers import notify_frontend
 from common.schema_versions.lookup import dtol_lookups as lookup
-from common.validators.helpers import validate_date, check_biocollection
+from common.utils.helpers import notify_frontend
+from common.validators.helpers import check_biocollection, validate_date
 from common.validators.validator import Validator
-from .validation_messages import MESSAGES as msg
 
-import validators
+from .validation_messages import MESSAGES as msg
 
 
 class PermitColumnsValidator(Validator):
@@ -452,7 +453,12 @@ class DtolEnumerationValidator(Validator):
                         except ValueError:
                             self.errors.append(
                                 msg["validation_msg_invalid_data"]
-                                % (c, header, str(cellcount + 1), "a whole number (integer)")
+                                % (
+                                    c,
+                                    header,
+                                    str(cellcount + 1),
+                                    "a whole number (integer)",
+                                )
                             )
                             self.flag = False
                     elif header == "TIME_ELAPSED_FROM_COLLECTION_TO_PRESERVATION":
@@ -461,14 +467,18 @@ class DtolEnumerationValidator(Validator):
                             try:
                                 float(c_value)
                             except ValueError:
-                                expected_vals = ['a whole number (integer)'] + lookup.BLANK_VALS
+                                expected_vals = [
+                                    'a whole number (integer)'
+                                ] + lookup.BLANK_VALS
                                 self.errors.append(
                                     msg["validation_msg_invalid_data"]
                                     % (
                                         c_value,
                                         header,
                                         str(cellcount + 1),
-                                        d_utils.join_with_and(expected_vals, conjunction='or'),
+                                        d_utils.join_with_and(
+                                            expected_vals, conjunction='or'
+                                        ),
                                     )
                                 )
                                 self.flag = False

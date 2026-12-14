@@ -1,5 +1,5 @@
 '''
-Purpose: To convert tabular data that is in string format to a 
+Purpose: To convert tabular data that is in string format to a
          pandas DataFrame and save it as a spreadsheet file.
 To run the script: $ python shared_tools/scripts/convert_tabular_data_to_spreadsheet.py
 
@@ -18,11 +18,13 @@ Alternatively, to execute the script via VSCode configuration, set the following
         "pythonArgs": ["-Xfrozen_modules=off"]
     }
 '''
-import os
-import pandas as pd
 
+import os
+
+import pandas as pd
 from openpyxl import load_workbook
-from openpyxl.styles import Font, Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, Side
+
 
 def convert_tabular_data_to_df(tabular_data):
     '''Convert tabular grid data into a cleaned pandas DataFrame.'''
@@ -44,18 +46,19 @@ def convert_tabular_data_to_df(tabular_data):
 
     # Create a DataFrame from the parsed data
     df = pd.DataFrame(data, columns=header)
-    
-     # Convert 'Sample count' column to numeric, forcing errors='coerce' to handle any non-numeric values
+
+    # Convert 'Sample count' column to numeric, forcing errors='coerce' to handle any non-numeric values
     if 'Sample count' in df.columns:
         df['Sample count'] = pd.to_numeric(df['Sample count'], errors='coerce')
 
     # Drop any fully empty columns
     df.dropna(axis=1, how='all', inplace=True)
-    
+
     # Drop any fully empty rows (in case they exist)
     df.dropna(axis=0, how='all', inplace=True)
-    
+
     return df
+
 
 def generate_spreadsheet(df, file_path):
     '''Save the DataFrame to an Excel file with formatted headers and column adjustments.'''
@@ -65,19 +68,19 @@ def generate_spreadsheet(df, file_path):
 
     # Write the DataFrame to an Excel file
     df.to_excel(file_path, index=False, engine='openpyxl')
-    
+
     # Load the workbook to format headers
     wb = load_workbook(file_path)
     ws = wb.active
 
     # Define border style
     thin_border = Border(
-        left=Side(style='thin'), 
-        right=Side(style='thin'), 
-        top=Side(style='thin'), 
-        bottom=Side(style='thin')
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin'),
     )
-    
+
     # Apply bold and centreed formatting to headers
     for col in ws.iter_cols(min_row=1, max_row=1):
         for cell in col:
@@ -87,11 +90,13 @@ def generate_spreadsheet(df, file_path):
 
     # Format 'Sample count' column as a number (if it exists)
     if 'Sample count' in df.columns:
-        col_index = df.columns.get_loc('Sample count') + 1  # Excel columns are 1-based index
+        col_index = (
+            df.columns.get_loc('Sample count') + 1
+        )  # Excel columns are 1-based index
         for cell in ws.iter_cols(min_col=col_index, max_col=col_index, min_row=2):
             for c in cell:
                 c.number_format = '#,##0'  # Format as a number with commas
-    
+
     # AutoFit column widths
     for col in ws.columns:
         max_length = 0
@@ -102,13 +107,18 @@ def generate_spreadsheet(df, file_path):
                     max_length = max(max_length, len(str(cell.value)))
             except:
                 pass
-        ws.column_dimensions[col_letter].width = max_length + 2  # Add padding for better spacing
-        
+        ws.column_dimensions[col_letter].width = (
+            max_length + 2
+        )  # Add padding for better spacing
+
     # Save changes
     wb.save(file_path)
 
-    print(f'Excel file \'{file_path}\' has been created in directory: {os.path.dirname(os.path.abspath(file_path))}')
-    
+    print(
+        f'Excel file \'{file_path}\' has been created in directory: {os.path.dirname(os.path.abspath(file_path))}'
+    )
+
+
 if __name__ == '__main__':
     # NB: Replace the 'tabular_data' string with the actual tabular data you want to convert
     # Example usage
@@ -121,9 +131,9 @@ if __name__ == '__main__':
     | Profile 3        | 120          | owner3@example.com      |
     +------------------+--------------+-------------------------+
     '''
-    
+
     df = convert_tabular_data_to_df(tabular_data)
-    
+
     # NB: Set the file path to the desired location
     file_path = 'output.xlsx'
     generate_spreadsheet(df, file_path)

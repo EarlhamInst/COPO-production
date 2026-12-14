@@ -1,15 +1,18 @@
 from typing import Any
-from django.db.models import Q
-from django.core.management.base import BaseCommand
 
+from django.core.management.base import BaseCommand
+from django.db.models import Q
+
+from common.dal.copo_base_da import DataSchemas
 from src.apps.copo_core.models import (
-    ProfileType,
+    AssociatedProfileType,
     Component,
+    ProfileType,
     RecordActionButton,
     TitleButton,
-    AssociatedProfileType,
 )
-from common.dal.copo_base_da import DataSchemas
+
+from .profile_components_description import COMPONENTS_DESCRIPTION
 from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
 
 '''
@@ -36,13 +39,13 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   3 | assembly             | Assembly             | puzzle piece | violet        | fa fa-puzzle-piece | assembly_table      | copo_assembly_submission:copo_assembly             | 
   4 | files                | Files                | file         | blue          | fa fa-file         | files_table         | copo_file:copo_files                               | 
   5 | general_sample       | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_general_samples                   | #component_subtitle
-  6 | images_rembi         | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_single_cell_submission:copo_singlecell        | #component_subtitle
-  7 | images_stx_fish      | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_single_cell_submission:copo_singlecell        | #component_subtitle
+  6 | rembi                | REMBI                | image        | coral-pink    | fa fa-image        | images_table        | copo_schema_submission:copo_schema_component  | #component_subtitle
+  7 | stx_fish             | ST FISH              | image        | terra-cotta   | fa fa-image        | images_table        | copo_schema_submission:copo_schema_component  | #component_subtitle
   8 | profile              | Work Profiles        |              |               |                    | copo_profiles_table |                                                    | #component_subtitle
   9 | read                 | Reads                | dna          | orange        | fa fa-dna          | read_table          | copo_read_submission:copo_reads                    | #component_subtitle
  10 | sample               | Samples              | filter       | olive         | fa fa-filter       | sample_table        | copo_sample:copo_samples                           | 
  11 | seqannotation        | Annotations          | tag          | yellow        | fa fa-tag          | seqannotation_table | copo_seq_annotation_submission:copo_seq_annotation | 
- 12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_single_cell_submission:copo_singlecell        | #component_subtitle
+ 12 | singlecell           | Single-cell          | dna          | green         | fa fa-dna          | singlecell_table    | copo_schema_submission:copo_schema_component  | #component_subtitle
  13 | taggedseq            | Barcoding Manifests  | barcode      | red           | fa fa-barcode      | tagged_seq_table    | copo_barcoding_submission:copo_taggedseq           | #component_subtitle
 """
 
@@ -133,8 +136,28 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(self.style.ERROR(f'Error: {e}'))
 
-    def handle(self, *args, **options):
+    def _set_component_descriptions(self):
+        # Assign or update the description shown on a component's page
+        # by loading it from the `profile_components_description.py` file
+        count = 0
+        for component_name, description in COMPONENTS_DESCRIPTION.items():
+            updated = Component.objects.filter(name=component_name).update(
+                description=description
+            )
+            if updated:
+                count += 1
+            else:
+                self.stdout.write(
+                    self.style.WARNING(
+                        f"Component '{component_name}' not found. Skipping description load."
+                    )
+                )
 
+        self.stdout.write(
+            self.style.SUCCESS(f'Added {count} descriptions to components\n\n')
+        )
+
+    def handle(self, *args, **options):
         self.stdout.write("Removing Record Action Button ")
         RecordActionButton().remove_all_record_action_buttons()
         self.stdout.write("Adding Record Action Button ")
@@ -604,7 +627,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-microscope",
             material_icon="genetics",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_schema_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_READ",
             upload_folder="read",
@@ -620,7 +643,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-microscope",
             material_icon="microbiology",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_schema_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_SINGLE_CELL",
             upload_folder="singlecell",
@@ -666,7 +689,7 @@ class Command(BaseCommand):
             button_label="Barcoding",
         )
 
-        images_rembi = Component().create_component(
+        rembi = Component().create_component(
             name="rembi",
             title="Images",
             widget_icon="image",
@@ -674,7 +697,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-images",
             material_icon="photo_library",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_schema_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_REMBI",
             upload_folder="images",
@@ -682,7 +705,7 @@ class Command(BaseCommand):
             button_label="Images",
         )
 
-        images_stx_fish = Component().create_component(
+        stx_fish = Component().create_component(
             name="stx_fish",
             title="Spatial Transcriptomics",
             widget_icon="image",
@@ -690,7 +713,7 @@ class Command(BaseCommand):
             widget_icon_class="fa fa-flask",
             material_icon="biotech",
             table_id="singlecell_table",
-            reverse_url="copo_single_cell_submission:copo_singlecell",
+            reverse_url="copo_schema_submission:copo_schema_component",
             subtitle="#component_subtitle",
             schema_name="COPO_IMAGE_STX_FISH",
             upload_folder="images",
@@ -804,10 +827,7 @@ class Command(BaseCommand):
         )
 
         singlecell.recordaction_buttons.set(
-            [
-                delete_singlecell_multi,
-                download_singlecell_manifest_single
-            ]
+            [delete_singlecell_multi, download_singlecell_manifest_single]
         )
         singlecell.title_buttons.set(
             [
@@ -831,10 +851,10 @@ class Command(BaseCommand):
             ]
         )
 
-        images_rembi.recordaction_buttons.set(
+        rembi.recordaction_buttons.set(
             [delete_singlecell_multi, download_singlecell_manifest_single]
         )
-        images_rembi.title_buttons.set(
+        rembi.title_buttons.set(
             [
                 new_singlecell_spreadsheet_template,
                 download_blank_manifest_template,
@@ -842,10 +862,10 @@ class Command(BaseCommand):
             ]
         )
 
-        images_stx_fish.recordaction_buttons.set(
+        stx_fish.recordaction_buttons.set(
             [delete_singlecell_multi, download_singlecell_manifest_single]
         )
-        images_stx_fish.title_buttons.set(
+        stx_fish.title_buttons.set(
             [
                 new_singlecell_spreadsheet_template,
                 download_blank_manifest_template,
@@ -883,9 +903,10 @@ class Command(BaseCommand):
         # profile.recordaction_buttons.set([releasestudy]) # Add 'Release study' button to all profiles
         profile.title_buttons.set([new_component_template, quick_tour_template])
 
-        # Assign tour config to components
+        # Assign tour configs and descriptions to components
         self.stdout.write('\nAdding tour configs to components ')
         self._set_component_tour_config()
+        self._set_component_descriptions()
 
         # Confirm components setup
         self.stdout.write("Components Added")
@@ -942,7 +963,8 @@ class Command(BaseCommand):
             widget_colour="#4db8a8",
             is_dtol_profile=False,
             is_permission_required=False,
-            is_deprecated=True,        )
+            is_deprecated=True,
+        )
 
         biodata = ProfileType().create_profile_type(
             type="biodata",
@@ -982,8 +1004,8 @@ class Command(BaseCommand):
                 general_sample,
                 reads_schema,
                 singlecell,
-                images_rembi,
-                images_stx_fish,
+                rembi,
+                stx_fish,
                 accessions_schema,
             ]
         )
@@ -998,7 +1020,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f'Assigned action buttons to profile types\n\n')
         )
-        
+
         # Define associated profile types
         at_asg = AssociatedProfileType.objects.get(name="ASG")
         at_bge = AssociatedProfileType.objects.get(name="BGE")
@@ -1011,7 +1033,7 @@ class Command(BaseCommand):
         at_erga_community = AssociatedProfileType.objects.get(name="ERGA_COMMUNITY")
         at_pop_genomics = AssociatedProfileType.objects.get(name="POP_GENOMICS")
         at_sanger = AssociatedProfileType.objects.get(name="SANGER")
-        
+
         # Assign associated profile types to profile types
         erga.associated_profile_types.set(
             [

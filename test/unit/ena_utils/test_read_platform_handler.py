@@ -54,8 +54,9 @@ def response(text=SCHEMA, status_code=200):
 @pytest.fixture(autouse=True)
 def no_waiting_or_logging():
     # Retries must not really sleep, and Logger writes logs/<date>.log into the repo
-    with mock.patch.object(handler_module.get_url_text.retry, 'sleep', lambda seconds: None), \
-            mock.patch.object(handler_module, 'l', mock.MagicMock()):
+    with mock.patch.object(
+        handler_module.get_url_text.retry, 'sleep', lambda seconds: None
+    ), mock.patch.object(handler_module, 'l', mock.MagicMock()):
         yield
 
 
@@ -72,23 +73,32 @@ def platform_collection():
 
 
 def saved_platforms(collection):
-    return {c.args[0]['platform']: c.args[1]['$set']['instruments'] for c in collection.find_one_and_update.call_args_list}
+    return {
+        c.args[0]['platform']: c.args[1]['$set']['instruments']
+        for c in collection.find_one_and_update.call_args_list
+    }
 
 
 # ── Downloading the schema ──────────────────────────────────────────────
+
 
 def test_schema_is_downloaded_with_connect_and_read_timeouts(requests_get):
     requests_get.return_value = response()
 
     assert handler_module.get_url_text(SCHEMA_URL) == SCHEMA
-    requests_get.assert_called_once_with(SCHEMA_URL, timeout=handler_module.REQUEST_TIMEOUT)
+    requests_get.assert_called_once_with(
+        SCHEMA_URL, timeout=handler_module.REQUEST_TIMEOUT
+    )
 
 
-@pytest.mark.parametrize('error', [
-    requests.ReadTimeout('Read timed out. (read timeout=20)'),
-    requests.ConnectTimeout('Connection timed out'),
-    requests.ConnectionError('Connection refused'),
-])
+@pytest.mark.parametrize(
+    'error',
+    [
+        requests.ReadTimeout('Read timed out. (read timeout=20)'),
+        requests.ConnectTimeout('Connection timed out'),
+        requests.ConnectionError('Connection refused'),
+    ],
+)
 def test_timeouts_and_connection_errors_are_retried(requests_get, error):
     requests_get.side_effect = [error, error, response()]
 
@@ -114,6 +124,7 @@ def test_http_errors_are_not_retried(requests_get):
 
 # ── Updating the saved platforms ────────────────────────────────────────
 
+
 def test_platforms_and_instruments_are_saved(requests_get, platform_collection):
     requests_get.return_value = response()
 
@@ -123,13 +134,20 @@ def test_platforms_and_instruments_are_saved(requests_get, platform_collection):
     assert saved_platforms(platform_collection) == {'LS454': ['454 GS', '454 GS FLX']}
 
 
-def test_failed_download_keeps_the_saved_platforms_and_logs_one_error(requests_get, platform_collection):
+def test_failed_download_keeps_the_saved_platforms_and_logs_one_error(
+    requests_get, platform_collection
+):
     requests_get.side_effect = requests.ReadTimeout('Read timed out.')
 
-    with mock.patch.object(handler_module.EnaReadPlatformHandler, '_parse_platform') as parse_platform:
+    with mock.patch.object(
+        handler_module.EnaReadPlatformHandler, '_parse_platform'
+    ) as parse_platform:
         handler_module.EnaReadPlatformHandler().update_platform()
 
     parse_platform.assert_not_called()  # previously parsed None and logged a second TypeError
     platform_collection.find_one_and_update.assert_not_called()
     handler_module.l.exception.assert_called_once()
-    assert 'Request failed after 3 attempts' in handler_module.l.exception.call_args.args[0]
+    assert (
+        'Request failed after 3 attempts'
+        in handler_module.l.exception.call_args.args[0]
+    )

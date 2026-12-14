@@ -1,16 +1,16 @@
 import pandas
 import pymongo
-
 from bson import json_util
 from django.contrib.auth.models import User
 from django.http import HttpResponse
 from rest_framework import status
 
-import common.dal.copo_base_da as da
-from common.dal.sample_da import Sample
+from common.dal.collections import handle_dict
 from common.dal.mongo_util import cursor_to_list
+from common.dal.sample_da import Sample
 from common.utils.helpers import get_excluded_associated_projects
 from src.apps.copo_core.models import AssociatedProfileType, ProfileType
+
 from ..utils import finish_request, validate_date_from_api, validate_project
 
 
@@ -39,7 +39,9 @@ def get_number_of_samples_by_sample_type(request, sample_type):
     sample_type = str() if sample_type == ',' else sample_type
 
     # Validate optional sample type field
-    project_issues = validate_project(sample_type, field_name='sample_type', optional=True)
+    project_issues = validate_project(
+        sample_type, field_name='sample_type', optional=True
+    )
     if project_issues:
         return project_issues
 
@@ -55,18 +57,18 @@ def get_number_of_samples(request):
 
 
 def get_number_of_profiles(request):
-    number = da.handle_dict["profile"].count_documents({})
+    number = handle_dict["profile"].count_documents({})
     return HttpResponse(number)
 
 
 def get_number_of_datafiles(request):
-    number = da.handle_dict["datafile"].count_documents({})
+    number = handle_dict["datafile"].count_documents({})
     return HttpResponse(number)
 
 
 def combined_stats_json(request):
     stats = cursor_to_list(
-        da.handle_dict["stats"].find({}, {"_id": 0}).sort('date', pymongo.DESCENDING)
+        handle_dict["stats"].find({}, {"_id": 0}).sort('date', pymongo.DESCENDING)
     )
     df = pandas.DataFrame(stats, index=None)
     return HttpResponse(df.reset_index().to_json(orient='records'))
@@ -74,7 +76,7 @@ def combined_stats_json(request):
 
 def samples_stats_csv(request):
     stats = cursor_to_list(
-        da.handle_dict["stats"]
+        handle_dict["stats"]
         .find(
             {},
             {
@@ -139,9 +141,7 @@ def samples_hist_json(request, metric):
         for x in u.keys():
             out.append({"k": x, "v": int(u[x])})
         return HttpResponse(json_util.dumps(out))
-    return HttpResponse(
-        json_util.dumps([]), content_type="application/json"
-    )
+    return HttpResponse(json_util.dumps([]), content_type="application/json")
 
 
 def get_tol_projects(request):

@@ -1,13 +1,15 @@
-from django.core.files.uploadhandler import FileUploadHandler
-from django.core.files.uploadedfile import (
-    InMemoryUploadedFile, TemporaryUploadedFile,
-)
 import logging
+
+from django.core.files.uploadedfile import (
+    InMemoryUploadedFile,
+    TemporaryUploadedFile,
+)
+from django.core.files.uploadhandler import FileUploadHandler
 
 logging = logging.getLogger(__name__)
 
-class LogUploadHandler(FileUploadHandler):
 
+class LogUploadHandler(FileUploadHandler):
     """
     Upload handler that streams data into a temporary file.
     """
@@ -17,8 +19,9 @@ class LogUploadHandler(FileUploadHandler):
         Create the file object to append to as data is coming in.
         """
         super().new_file(*args, **kwargs)
-        self.file = TemporaryUploadedFile(self.file_name, self.content_type, 0, self.charset,
-                                          self.content_type_extra)
+        self.file = TemporaryUploadedFile(
+            self.file_name, self.content_type, 0, self.charset, self.content_type_extra
+        )
         logging.info("uploading new file " + self.file_name)
 
     def receive_data_chunk(self, raw_data, start):

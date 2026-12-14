@@ -1,25 +1,27 @@
-import time
+import datetime
 import json
-import pandas as pd
+import time
 from uuid import uuid4
+
+import pandas as pd
 from bson import ObjectId
 from django.conf import settings
-from django.urls import reverse
 from django.contrib.auth.models import User
-from common.lookup.lookup import HTML_TAGS
+from django.urls import reverse
+
 import common.lookup.lookup as lkup
 import common.schemas.utils.data_utils as d_utils
-from common.schema_versions.lookup.dtol_lookups import TOL_PROFILE_TYPES_FULL
-from .copo_lookup_service import COPOLookup
 from common.dal.copo_base_da import DataSchemas
-from common.dal.copo_da import DAComponent,  DataFile, Description
+from common.dal.copo_da import DAComponent, DataFile, Description
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
+from common.lookup.lookup import HTML_TAGS
+from common.utils import helpers
+
 # from hurry.filesize import size as hurrysize
 from common.utils.logger import Logger
-from common.utils import helpers
-from django.conf import settings
-import datetime
+
+from .copo_lookup_service import COPOLookup
 
 # dictionary of components table id, gotten from the UI
 table_id_dict = dict(  # publication="publication_table",
@@ -28,7 +30,7 @@ table_id_dict = dict(  # publication="publication_table",
     datafile="datafile_table",
     # annotation="annotation_table",
     profile="profile_table",
-    metadata_template="metadata_template_table"
+    metadata_template="metadata_template_table",
 )
 '''
 da_dict = dict(
@@ -78,9 +80,10 @@ def get_element_by_id(field_id):
     return elem
 """
 
+
 def trim_parameter_value_label(label):
     if "Parameter Value" in label:
-        return str.capitalize(label[label.index('[') + 1:label.index(']')])
+        return str.capitalize(label[label.index('[') + 1 : label.index(']')])
     else:
         return label
 
@@ -107,8 +110,11 @@ def get_control_options(f, profile_id=None):
     option_values = list()
 
     if f.get("control", "text") in ["copo-lookup", "copo-lookup2"]:
-        return COPOLookup(accession=f.get('data', str()),
-                          data_source=f.get('data_source', str()), profile_id=profile_id).broker_component_search()['result']
+        return COPOLookup(
+            accession=f.get('data', str()),
+            data_source=f.get('data_source', str()),
+            profile_id=profile_id,
+        ).broker_component_search()['result']
 
     if "option_values" not in f:  # you shouldn't be here
         return option_values
@@ -119,16 +125,31 @@ def get_control_options(f, profile_id=None):
 
     # resolve option values from a data source
     if f.get("data_source", str()):
-        return COPOLookup(data_source=f.get('data_source', str()), profile_id=profile_id).broker_data_source()
+        return COPOLookup(
+            data_source=f.get('data_source', str()), profile_id=profile_id
+        ).broker_data_source()
 
     if isinstance(f["option_values"], dict):
-        if f.get("option_values", dict()).get("callback", dict()).get("function", str()):
-            call_back_function = f.get("option_values", dict()).get(
-                "callback", dict()).get("function", str())
-            parameter = f.get("option_values", dict()).get(
-                "callback", dict()).get("parameter", dict())
-            provider = f.get("option_values", dict()).get(
-                "callback", dict()).get("provider", str())
+        if (
+            f.get("option_values", dict())
+            .get("callback", dict())
+            .get("function", str())
+        ):
+            call_back_function = (
+                f.get("option_values", dict())
+                .get("callback", dict())
+                .get("function", str())
+            )
+            parameter = (
+                f.get("option_values", dict())
+                .get("callback", dict())
+                .get("parameter", dict())
+            )
+            provider = (
+                f.get("option_values", dict())
+                .get("callback", dict())
+                .get("provider", str())
+            )
             if provider:
                 obj = _get_class(provider)
                 option_values = getattr(obj, call_back_function)(**parameter)
@@ -137,26 +158,33 @@ def get_control_options(f, profile_id=None):
             option_values = f["option_values"]
     return option_values
 
-def _get_class( kls ):
+
+def _get_class(kls):
     parts = kls.split('.')
-    #module = ".".join(parts[:-1])
-    m = __import__( kls )
+    # module = ".".join(parts[:-1])
+    m = __import__(kls)
     for comp in parts[1:]:
-        m = getattr(m, comp)            
+        m = getattr(m, comp)
     return m
 
 
 # @register.filter("generate_copo_form")
-def generate_copo_form(da_object=DAComponent(), target_id=str(), component_dict=dict(), message_dict=dict(), profile_id=None,
-                       **kwargs):
+def generate_copo_form(
+    da_object=DAComponent(),
+    target_id=str(),
+    component_dict=dict(),
+    message_dict=dict(),
+    profile_id=None,
+    **kwargs,
+):
     # message_dict templates are defined in the lookup dictionary: "MESSAGES_LKUPS"
 
     label_dict = get_labels()
 
-    #da_object = DAComponent(component=component, profile_id=profile_id)
+    # da_object = DAComponent(component=component, profile_id=profile_id)
     component = da_object.component
 
-    #if component in da_dict:
+    # if component in da_dict:
     #    da_object = da_dict[component](profile_id)
 
     form_value = component_dict
@@ -169,14 +197,16 @@ def generate_copo_form(da_object=DAComponent(), target_id=str(), component_dict=
 
     schema = da_object.get_component_schema(**kwargs)
 
-
     # get schema fields
     for f in schema:
         if f.get("show_in_form", True):
 
             # if required, resolve data source for select-type controls,
             # i.e., if a callback is defined on the 'option_values' field
-            if "option_values" in f or f.get("control", "text") in ["copo-lookup", "copo-lookup2"]:
+            if "option_values" in f or f.get("control", "text") in [
+                "copo-lookup",
+                "copo-lookup2",
+            ]:
                 f['data'] = form_value.get(f["id"].split(".")[-1], str())
                 f["option_values"] = get_control_options(f, profile_id)
 
@@ -184,12 +214,17 @@ def generate_copo_form(da_object=DAComponent(), target_id=str(), component_dict=
             # if a list of unique items is provided with the schema, use it, else dynamically
             # generate unique items based on the component records
             if "unique" in f and not f.get("unique_items", list()):
-                f["unique_items"] = generate_unique_items(component=component, profile_id=profile_id,
-                                                          elem_id=f["id"].split(".")[-1], record_id=target_id, **kwargs)
+                f["unique_items"] = generate_unique_items(
+                    component=component,
+                    profile_id=profile_id,
+                    elem_id=f["id"].split(".")[-1],
+                    record_id=target_id,
+                    **kwargs,
+                )
             # filter based on sample type
             if component == "sample" and not filter_sample_type(form_value, f):
                 continue
-            
+
             form_schema.append(f)
 
             '''
@@ -228,31 +263,32 @@ def generate_copo_form(da_object=DAComponent(), target_id=str(), component_dict=
     else:
         form_value = str()
 
-    return dict(component_name=component,
-                form_label=label_dict.get(
-                    component, dict()).get("label", str()),
-                form_value=form_value,
-                target_id=target_id,
-                form_schema=form_schema,
-                form_message=message_dict,
-                )
+    return dict(
+        component_name=component,
+        form_label=label_dict.get(component, dict()).get("label", str()),
+        form_value=form_value,
+        target_id=target_id,
+        form_schema=form_schema,
+        form_message=message_dict,
+    )
 
 
 # @register.filter("get_labels")
 def get_labels():
-    label_dict = dict(assembly=dict(label="Assembly"),
-                      publication=dict(label="Publication"),
-                      person=dict(label="Person"),
-                      sample=dict(label="Sample"),
-                      source=dict(label="Source"),
-                      profile=dict(label="Profile"),
-                      annotation=dict(label="Annotation"),
-                      datafile=dict(label="Datafile"),
-                      metadata_template=dict(label="Metadata Template"),
-                      repository=dict(label="Repository"),
-                      taggedseq=dict(label="Tagged Sequence"),
-                      singlecell=dict(label="Single Cell"),
-                      )
+    label_dict = dict(
+        assembly=dict(label="Assembly"),
+        publication=dict(label="Publication"),
+        person=dict(label="Person"),
+        sample=dict(label="Sample"),
+        source=dict(label="Source"),
+        profile=dict(label="Profile"),
+        annotation=dict(label="Annotation"),
+        datafile=dict(label="Datafile"),
+        metadata_template=dict(label="Metadata Template"),
+        repository=dict(label="Repository"),
+        taggedseq=dict(label="Tagged Sequence"),
+        singlecell=dict(label="Single Cell"),
+    )
 
     return label_dict
 
@@ -278,10 +314,12 @@ def filter_sample_type(form_value, elem):
 
 
 # @register.filter("generate_component_record")
-def generate_component_records(component=str(), profile_id=str(), label_key=str(), **kwargs):
+def generate_component_records(
+    component=str(), profile_id=str(), label_key=str(), **kwargs
+):
     da_object = DAComponent(component=component, profile_id=profile_id)
 
-    #if component in da_dict:
+    # if component in da_dict:
     #    da_object = da_dict[component](profile_id)
 
     component_records = list()
@@ -293,15 +331,16 @@ def generate_component_records(component=str(), profile_id=str(), label_key=str(
         label_key = schema[0]["id"].split(".")[-1] if schema else ''
 
     for record in da_object.get_all_records(**kwargs):
-        option = dict(value=str(record["_id"]),
-                      label=record.get(label_key, "N/A"))
+        option = dict(value=str(record["_id"]), label=record.get(label_key, "N/A"))
         component_records.append(option)
 
     return component_records
 
 
 # @register.filter("generate_unique_items")
-def generate_unique_items(component=str(), profile_id=str(), elem_id=str(), record_id=str(), **kwargs):
+def generate_unique_items(
+    component=str(), profile_id=str(), elem_id=str(), record_id=str(), **kwargs
+):
     da_object = DAComponent(component=component, profile_id=profile_id)
     action_type = kwargs.get("action_type", str())
     component_records = list()
@@ -312,22 +351,28 @@ def generate_unique_items(component=str(), profile_id=str(), elem_id=str(), reco
         component_records = [x[elem_id] for x in all_records if elem_id in x]
     else:
         component_records = [
-            x[elem_id] for x in all_records if elem_id in x and not str(x["_id"]) == record_id]
+            x[elem_id]
+            for x in all_records
+            if elem_id in x and not str(x["_id"]) == record_id
+        ]
 
     return component_records
 
 
 # @register.filter("generate_table_columns")
 def generate_table_columns(da_object=None):
-    #da_object = DAComponent(component=component)
+    # da_object = DAComponent(component=component)
 
     # get and filter schema elements based on displayable columns
-    schema = [x for x in da_object.get_schema().get(
-        "schema_dict") if x.get("show_in_table", True)]
+    schema = [
+        x
+        for x in da_object.get_schema().get("schema_dict")
+        if x.get("show_in_table", True)
+    ]
 
     columns = list()
     columns.append(dict(data="record_id", visible=False))
-    
+
     detail_dict = dict(
         className='summary-details-control detail-hover-message',
         orderable=False,
@@ -346,7 +391,9 @@ def generate_table_columns(da_object=None):
 
     for x in schema:
         x["id"] = x["id"].split(".")[-1]
-        columns.append(dict(data=x["id"], title=x["label"], defaultContent='', orderable=True))
+        columns.append(
+            dict(data=x["id"], title=x["label"], defaultContent='', orderable=True)
+        )
 
         # orderable = False
         # if x["id"] in indexed_fields:
@@ -355,18 +402,25 @@ def generate_table_columns(da_object=None):
 
     # add column for annotation control
     if da_object.component == "datafile":
-        special_dict = dict(className='annotate-datafile', orderable=False, data=None,
-                            title='', width="1%",
-                            defaultContent='<span title="Annotate datafile" style="cursor: '
-                                           'pointer;" class="copo-tooltip">'
-                                           '<i class="ui icon violet write"></i></span>')
+        special_dict = dict(
+            className='annotate-datafile',
+            orderable=False,
+            data=None,
+            title='',
+            width="1%",
+            defaultContent='<span title="Annotate datafile" style="cursor: '
+            'pointer;" class="copo-tooltip">'
+            '<i class="ui icon violet write"></i></span>',
+        )
         columns.append(special_dict)
 
     return columns
 
 
 # @register.filter("generate_server_side_table_records")
-def generate_server_side_table_records(profile_id=str(), da_object=None, request=dict()):
+def generate_server_side_table_records(
+    profile_id=str(), da_object=None, request=dict()
+):
     # function generates component records for building an UI table using server-side processing
     # - please note that for effective data display,
     # all array and object-type fields (e.g., characteristics) are deferred to sub-table display.
@@ -380,36 +434,54 @@ def generate_server_side_table_records(profile_id=str(), da_object=None, request
     start = int(request.get("start", 0))
 
     # instantiate data access object
-    #da_object = DAComponent(profile_id, component)
+    # da_object = DAComponent(profile_id, component)
 
     return_dict = dict()
 
     records_total = da_object.get_collection_handle().count_documents(
-        {'profile_id': profile_id, 'deleted': helpers.get_not_deleted_flag()})
+        {'profile_id': profile_id, 'deleted': helpers.get_not_deleted_flag()}
+    )
 
     # retrieve and process records
     filter_by = dict()
 
     if da_object.component == "datafile":
         # get all active bundles in the profile
-        existing_bundles = Description().get_all_records_columns(projection=dict(_id=1),
-                                                                 filter_by=dict(profile_id=profile_id,
-                                                                                component=da_object.component))
+        existing_bundles = Description().get_all_records_columns(
+            projection=dict(_id=1),
+            filter_by=dict(profile_id=profile_id, component=da_object.component),
+        )
         existing_bundles = [str(x["_id"]) for x in existing_bundles]
-        records_total = da_object.get_collection_handle().count_documents({"$and": [
-            {"profile_id": profile_id, 'deleted': helpers.get_not_deleted_flag()},
-            {"$or": [
-                {"description_token": {"$in": [None, False, ""]}},
-                {"description_token": {"$nin": existing_bundles}}]}
-        ]})
+        records_total = da_object.get_collection_handle().count_documents(
+            {
+                "$and": [
+                    {
+                        "profile_id": profile_id,
+                        'deleted': helpers.get_not_deleted_flag(),
+                    },
+                    {
+                        "$or": [
+                            {"description_token": {"$in": [None, False, ""]}},
+                            {"description_token": {"$nin": existing_bundles}},
+                        ]
+                    },
+                ]
+            }
+        )
 
-        filter_by = {"$or": [
-            {"description_token": {"$in": [None, False, ""]}},
-            {"description_token": {"$nin": existing_bundles}}]}
+        filter_by = {
+            "$or": [
+                {"description_token": {"$in": [None, False, ""]}},
+                {"description_token": {"$nin": existing_bundles}},
+            ]
+        }
 
     # get and filter schema elements based on displayable columns
-    schema = [x for x in da_object.get_schema().get(
-        "schema_dict") if x.get("show_in_table", True)]
+    schema = [
+        x
+        for x in da_object.get_schema().get("schema_dict")
+        if x.get("show_in_table", True)
+    ]
 
     # build db column projection
     projection = [(x["id"].split(".")[-1], 1) for x in schema]
@@ -425,17 +497,26 @@ def generate_server_side_table_records(profile_id=str(), da_object=None, request
     # search
     search_term = request.get('search[value]', '').strip()
 
-    records = da_object.get_all_records_columns_server(sort_by=sort_by, sort_direction=sort_direction,
-                                                       search_term=search_term, projection=dict(
-                                                           projection),
-                                                       limit=n_size, skip=start, filter_by=filter_by)
+    records = da_object.get_all_records_columns_server(
+        sort_by=sort_by,
+        sort_direction=sort_direction,
+        search_term=search_term,
+        projection=dict(projection),
+        limit=n_size,
+        skip=start,
+        filter_by=filter_by,
+    )
 
     records_filtered = records_total
 
     if search_term:
         records_filtered = da_object.get_collection_handle().count_documents(
-            {'profile_id': profile_id, 'deleted': helpers.get_not_deleted_flag(),
-             'name': {'$regex': search_term, "$options": 'i'}})
+            {
+                'profile_id': profile_id,
+                'deleted': helpers.get_not_deleted_flag(),
+                'name': {'$regex': search_term, "$options": 'i'},
+            }
+        )
 
     if records:
         df = pd.DataFrame(records)
@@ -447,8 +528,9 @@ def generate_server_side_table_records(profile_id=str(), da_object=None, request
 
         for x in schema:
             x["id"] = x["id"].split(".")[-1]
-            df[x["id"]] = df[x["id"]].apply(
-                resolve_control_output_apply, args=(x,)).astype(str)
+            df[x["id"]] = (
+                df[x["id"]].apply(resolve_control_output_apply, args=(x,)).astype(str)
+            )
 
         data_set = df.to_dict('records')
 
@@ -459,10 +541,13 @@ def generate_server_side_table_records(profile_id=str(), da_object=None, request
 
     return return_dict
 
+
 # @register.filter("generate_table_records")
 
 
-def generate_table_records(profile_id=str(), da_object=None, record_id=str(), additional_columns=pd.DataFrame()):
+def generate_table_records(
+    profile_id=str(), da_object=None, record_id=str(), additional_columns=pd.DataFrame()
+):
     # function generates component records for building an UI table - please note that for effective tabular display,
     # all array and object-type fields (e.g., characteristics) are deferred to sub-table display.
     # please define such in the schema as "show_in_table": false and "show_as_attribute": true
@@ -474,24 +559,40 @@ def generate_table_records(profile_id=str(), da_object=None, record_id=str(), ad
 
     if da_object.component == "sample":
         profile_type = Profile().get_type(profile_id=profile_id).lower()
- 
-        current_schema_version = settings.MANIFEST_VERSION.get(
-            profile_type.upper(), '') if profile_type else ''
 
-        get_dtol_fields = profile_type in TOL_PROFILE_TYPES_FULL
+        current_schema_version = (
+            settings.MANIFEST_VERSION.get(profile_type.upper(), '')
+            if profile_type
+            else ''
+        )
+
+        get_dtol_fields = profile_type in helpers.get_tol_profile_types()
         # get and filter schema elements based on displayable columns and profile type
         if get_dtol_fields:
             schema = list()
             for x in da_object.get_schema().get("schema_dict"):
-                if x.get("show_in_table", True) and \
-                   (not x.get("specifications",[]) or profile_type in x.get("specifications",[])) \
-                    and (not x.get("manifest_version", "") or current_schema_version in x.get("manifest_version", "")):
+                if (
+                    x.get("show_in_table", True)
+                    and (
+                        not x.get("specifications", [])
+                        or profile_type in x.get("specifications", [])
+                    )
+                    and (
+                        not x.get("manifest_version", "")
+                        or current_schema_version in x.get("manifest_version", "")
+                    )
+                ):
                     schema.append(x)
     if not schema:
         for x in da_object.get_schema().get("schema_dict"):
-            if (x.get("show_in_table", True) and (da_object.component != 'sample' or da_object.component == 'sample' and (
-                    "biosample" in x.get("specifications", []) or "isasample" in x.get(
-                    "specifications", [])))):
+            if x.get("show_in_table", True) and (
+                da_object.component != 'sample'
+                or da_object.component == 'sample'
+                and (
+                    "biosample" in x.get("specifications", [])
+                    or "isasample" in x.get("specifications", [])
+                )
+            ):
                 schema.append(x)
 
     # build db column projection
@@ -503,12 +604,16 @@ def generate_table_records(profile_id=str(), da_object=None, record_id=str(), ad
         filter_by["_id"] = ObjectId(str(record_id))
 
     # retrieve and process records
-    records = da_object.get_all_records_columns(sort_by="date_modified", sort_direction=1,
-                                                projection=dict(projection), filter_by=filter_by)
+    records = da_object.get_all_records_columns(
+        sort_by="date_modified",
+        sort_direction=1,
+        projection=dict(projection),
+        filter_by=filter_by,
+    )
 
     if len(records):
         df = pd.DataFrame(records)
-        if  "_id" in additional_columns:
+        if "_id" in additional_columns:
             df = df.merge(additional_columns, on='_id', how="left")
             df = df.astype(object).fillna("")
 
@@ -535,26 +640,47 @@ def generate_table_records(profile_id=str(), da_object=None, record_id=str(), ad
 
         for x in schema:
             x["id"] = x["id"].split(".")[-1]
-            columns.append(dict(data=x["id"], title=x["label"], defaultContent='', render="render_repo_accession('ena')" if x["id"].lower().endswith("accession") else "" ))
+            columns.append(
+                dict(
+                    data=x["id"],
+                    title=x["label"],
+                    defaultContent='',
+                    render=(
+                        "render_repo_accession('ena')"
+                        if x["id"].lower().endswith("accession")
+                        else ""
+                    ),
+                )
+            )
             if x["id"] not in df_columns:
                 df[x["id"]] = str()
             df[x["id"]] = df[x["id"]].astype(object).fillna('')
 
-            if "dtol" not in x.get("specifications", []) or "asg" not in x.get("specifications", []):
-                df[x["id"]] = df[x["id"]].apply(
-                    resolve_control_output_apply, args=(x,))
+            if "dtol" not in x.get("specifications", []) or "asg" not in x.get(
+                "specifications", []
+            ):
+                df[x["id"]] = df[x["id"]].apply(resolve_control_output_apply, args=(x,))
 
         data_set = df.to_dict('records')
 
     for name in additional_columns.columns:
         if name != '_id':
-          columns.append(dict(data=name, title=name.upper().replace("_", " "), render="render_repo_accession('ena')" if name.lower().endswith("accession") else "" ))
+            columns.append(
+                dict(
+                    data=name,
+                    title=name.upper().replace("_", " "),
+                    render=(
+                        "render_repo_accession('ena')"
+                        if name.lower().endswith("accession")
+                        else ""
+                    ),
+                )
+            )
 
-    return_dict = dict(dataSet=data_set,
-                       columns=columns
-                       )
+    return_dict = dict(dataSet=data_set, columns=columns)
 
     return return_dict
+
 
 '''
 # @register.filter("generate_submissions_records")
@@ -869,8 +995,13 @@ def generate_copo_profiles_data(profiles=list()):
         temp_set.append({"header": "ID", "data": str(pr["_id"]), "key": "_id"})
         for f in Profile().get_schema().get("schema_dict"):
             if f.get("show_in_table", True):
-                temp_set.append({"header": f.get("label", str()), "data": resolve_control_output(pr, f),
-                                 "key": f["id"].split(".")[-1]})
+                temp_set.append(
+                    {
+                        "header": f.get("label", str()),
+                        "data": resolve_control_output(pr, f),
+                        "key": f["id"].split(".")[-1],
+                    }
+                )
         # add whether this is a shared profile
         shared = dict()
         shared['header'] = None
@@ -943,8 +1074,11 @@ def get_submission_remote_url(submission_id=str()):
     :return:
     """
 
-    result = dict(status='info', urls=list(
-    ), message="Remote identifiers not found or unspecified procedure.")
+    result = dict(
+        status='info',
+        urls=list(),
+        message="Remote identifiers not found or unspecified procedure.",
+    )
 
     # get repository type, and use this to decide what to return
 
@@ -958,15 +1092,20 @@ def get_submission_remote_url(submission_id=str()):
 
     # sacrificing an extra call to the db, based on what is needed, than dumping all accessions to memory
     if repository == "ena":
-        doc = Submission().get_collection_handle().find_one({"_id": ObjectId(submission_id)},
-                                                            {"accessions.project": 1})
+        doc = (
+            Submission()
+            .get_collection_handle()
+            .find_one({"_id": ObjectId(submission_id)}, {"accessions.project": 1})
+        )
         if not doc:
             return result
 
         prj = doc.get('accessions', dict()).get('project', list())
         if prj:
             result["urls"].append(
-                f"https://{settings.ENA_URL_HOSTNAME}/ena/browser/view/" + prj[0].get("accession", str()))
+                f"https://{settings.ENA_URL_HOSTNAME}/ena/browser/view/"
+                + prj[0].get("accession", str())
+            )
 
     # generate for other repository types here
 
@@ -1217,9 +1356,7 @@ def generate_submission_datafiles_data(submission_id=str()):
         submission_record = Submission().get_record(submission_id)
     except Exception as e:
         Logger().exception(e)
-        return dict(dataSet=data_set,
-                    columns=columns
-                    )
+        return dict(dataSet=data_set, columns=columns)
 
     submission_record = Submission().get_record(submission_id)
     bundle = submission_record.get("bundle", list())
@@ -1229,8 +1366,12 @@ def generate_submission_datafiles_data(submission_id=str()):
     filter_by = dict()
     filter_by["_id"] = {'$in': datafile_object_list}
 
-    records = DataFile().get_all_records_columns(sort_by='date_created', sort_direction=1, projection=projection,
-                                                 filter_by=filter_by)
+    records = DataFile().get_all_records_columns(
+        sort_by='date_created',
+        sort_direction=1,
+        projection=projection,
+        filter_by=filter_by,
+    )
 
     if len(records):
         df = pd.DataFrame(records)
@@ -1243,9 +1384,7 @@ def generate_submission_datafiles_data(submission_id=str()):
 
         data_set = df.to_dict('records')
 
-    return dict(dataSet=data_set,
-                columns=columns
-                )
+    return dict(dataSet=data_set, columns=columns)
 
 
 # @register.filter("generate_submission_accessions_data")
@@ -1265,58 +1404,68 @@ def generate_submission_accessions_data(submission_id=str()):
         repository = Submission().get_repository_type(submission_id=submission_id)
     except Exception as e:
         Logger().exception(e)
-        return dict(dataSet=data_set,
-                    columns=columns,
-                    message="Could not retrieve repository type"
-                    )
+        return dict(
+            dataSet=data_set,
+            columns=columns,
+            message="Could not retrieve repository type",
+        )
 
     try:
-        submission_record = Submission().get_collection_handle().find_one({'_id': ObjectId(submission_id)},
-                                                                          {"accessions": 1})
+        submission_record = (
+            Submission()
+            .get_collection_handle()
+            .find_one({'_id': ObjectId(submission_id)}, {"accessions": 1})
+        )
     except Exception as e:
         Logger().exception(e)
-        return dict(dataSet=data_set,
-                    columns=columns,
-                    message="Could not retrieve submission record"
-                    )
+        return dict(
+            dataSet=data_set,
+            columns=columns,
+            message="Could not retrieve submission record",
+        )
 
     accessions = submission_record.get("accessions", dict())
 
     if accessions:
         # -----------COLLATE ACCESSIONS FOR ENA SEQUENCE READS----------
         if repository == "ena":
-            columns = [{"title": "Accession"}, {"title": "Alias"},
-                       {"title": "Comment"}, {"title": "Type"}]
+            columns = [
+                {"title": "Accession"},
+                {"title": "Alias"},
+                {"title": "Comment"},
+                {"title": "Type"},
+            ]
 
             for key, value in accessions.items():
                 if isinstance(value, dict):  # single accession instance expected
-                    data_set.append(
-                        [value["accession"], value["alias"], str(), key])
+                    data_set.append([value["accession"], value["alias"], str(), key])
                 elif isinstance(value, list):  # multiple accession instances expected
                     for v in value:
                         if key == "sample":
                             data_set.append(
-                                [v["sample_accession"], v["sample_alias"], v["biosample_accession"], key])
+                                [
+                                    v["sample_accession"],
+                                    v["sample_alias"],
+                                    v["biosample_accession"],
+                                    key,
+                                ]
+                            )
                         else:
-                            data_set.append(
-                                [v["accession"], v["alias"], str(), key])
+                            data_set.append([v["accession"], v["alias"], str(), key])
 
-    return_dict = dict(dataSet=data_set,
-                       columns=columns,
-                       repository=repository
-                       )
+    return_dict = dict(dataSet=data_set, columns=columns, repository=repository)
 
     return return_dict
 
 
 # @register.filter("generate_attributes")
 def generate_attributes(da_object, target_id):
-    #da_object = DAComponent(component=component)
+    # da_object = DAComponent(component=component)
 
-    #if component in da_dict:
+    # if component in da_dict:
     #    da_object = da_dict[component]()
 
-    #if da_object.component == "read":
+    # if da_object.component == "read":
     #    target_id = target_id.split("_")[0]
 
     # get and filter schema elements based on displayable columns
@@ -1324,8 +1473,11 @@ def generate_attributes(da_object, target_id):
         schema, record = da_object.get_table_attributes(target_id=target_id)
 
     else:
-        schema = [x for x in da_object.get_schema(target_id=target_id).get(
-            "schema_dict") if x.get("show_as_attribute", False)]
+        schema = [
+            x
+            for x in da_object.get_schema(target_id=target_id).get("schema_dict")
+            if x.get("show_as_attribute", False)
+        ]
 
         # build db column projection
         projection = [(x["id"].split(".")[-1], 1) for x in schema]
@@ -1336,7 +1488,8 @@ def generate_attributes(da_object, target_id):
 
         filter_by = dict(_id=ObjectId(target_id))
         record = da_object.get_all_records_columns(
-            projection=dict(projection), filter_by=filter_by)
+            projection=dict(projection), filter_by=filter_by
+        )
 
         result = dict()
 
@@ -1344,19 +1497,25 @@ def generate_attributes(da_object, target_id):
             record = record[0]
 
             if da_object.component == "sample":  # filter based on sample type
-                sample_types = [s_t['value'] for s_t in COPOLookup(
-                    data_source='sample_type_options').broker_data_source()]
+                sample_types = [
+                    s_t['value']
+                    for s_t in COPOLookup(
+                        data_source='sample_type_options'
+                    ).broker_data_source()
+                ]
                 sample_type = record.get("sample_type", str())
-                schema = [x for x in schema if sample_type in x.get(
-                    "specifications", sample_types)]
+                schema = [
+                    x
+                    for x in schema
+                    if sample_type in x.get("specifications", sample_types)
+                ]
 
             for x in schema:
                 x['id'] = x["id"].split(".")[-1]
 
             if da_object.component == "datafile":
                 key_split = "___0___"
-                attributes = record.get("description", dict()).get(
-                    "attributes", dict())
+                attributes = record.get("description", dict()).get("attributes", dict())
                 stages = record.get("description", dict()).get("stages", list())
 
                 datafile_attributes = dict()
@@ -1365,8 +1524,9 @@ def generate_attributes(da_object, target_id):
                 for st in stages:
                     for item in st.get("items", list()):
                         if str(item.get("hidden", False)).lower() == "false":
-                            atrib_val = attributes.get(
-                                st["ref"], dict()).get(item["id"], str())
+                            atrib_val = attributes.get(st["ref"], dict()).get(
+                                item["id"], str()
+                            )
                             item["id"] = st["ref"] + key_split + item["id"]
                             datafile_attributes[item["id"]] = atrib_val
                             datafile_items.append(item)
@@ -1441,8 +1601,12 @@ def get_resolver(data, elem):
         return ""
     func_map = dict()
     func_map["copo-characteristics"] = resolve_copo_characteristics_data
-    func_map["copo-environmental-characteristics"] = resolve_environmental_characteristics_data
-    func_map["copo-phenotypic-characteristics"] = resolve_phenotypic_characteristics_data
+    func_map["copo-environmental-characteristics"] = (
+        resolve_environmental_characteristics_data
+    )
+    func_map["copo-phenotypic-characteristics"] = (
+        resolve_phenotypic_characteristics_data
+    )
     func_map["copo-comment"] = resolve_copo_comment_data
     func_map["copo-multi-select"] = resolve_copo_multi_select_data
     func_map["copo-multi-select2"] = resolve_copo_multi_select_data
@@ -1460,10 +1624,9 @@ def get_resolver(data, elem):
     func_map["date-picker"] = resolve_datepicker_data
     func_map["copo-duration"] = resolve_copo_duration_data
     func_map["copo-datafile-id"] = resolve_copo_datafile_id_data
-    func_map["copo_approval"] = resolve_copo_approval_data    
-    func_map["user_id"] = resolve_user_data 
-    func_map["upper_text"] = resolve_upper_text_data 
-
+    func_map["copo_approval"] = resolve_copo_approval_data
+    func_map["user_id"] = resolve_user_data
+    func_map["upper_text"] = resolve_upper_text_data
 
     control = elem.get("control", "text").lower()
     if control in func_map:
@@ -1483,21 +1646,19 @@ def resolve_display_data(datafile_items, datafile_attributes):
     schema_df = pd.DataFrame(datafile_items)
 
     for index, row in schema_df.iterrows():
-        resolved_data = resolve_control_output(
-            datafile_attributes, dict(row.dropna()))
+        resolved_data = resolve_control_output(datafile_attributes, dict(row.dropna()))
         label = row["label"]
 
         if row['control'] in object_controls.keys():
             # get object-type-control schema
             control_df = pd.DataFrame(object_controls[row['control']])
-            control_df['id2'] = control_df['id'].apply(
-                lambda x: x.split(".")[-1])
+            control_df['id2'] = control_df['id'].apply(lambda x: x.split(".")[-1])
 
             if resolved_data:
-                object_array_keys = [list(x.keys())[0]
-                                     for x in resolved_data[0]]
+                object_array_keys = [list(x.keys())[0] for x in resolved_data[0]]
                 object_array_df = pd.DataFrame(
-                    [dict(pair for d in k for pair in d.items()) for k in resolved_data])
+                    [dict(pair for d in k for pair in d.items()) for k in resolved_data]
+                )
 
                 for o_indx, o_row in object_array_df.iterrows():
                     # add primary header/value - first element in object_array_keys taken as header, second value
@@ -1506,28 +1667,42 @@ def resolve_display_data(datafile_items, datafile_attributes):
                     # that require a different display structure
 
                     class_name = key_split.join(
-                        (row.id, str(o_indx), object_array_keys[1]))
-                    columns.append(dict(
-                        title=label + " [{0}]".format(o_row[object_array_keys[0]]), data=class_name))
+                        (row.id, str(o_indx), object_array_keys[1])
+                    )
+                    columns.append(
+                        dict(
+                            title=label + " [{0}]".format(o_row[object_array_keys[0]]),
+                            data=class_name,
+                        )
+                    )
                     data.append({class_name: o_row[object_array_keys[1]]})
 
                     # add other headers/values e.g., unit in material_attribute_value schema
                     for subitem in object_array_keys[2:]:
-                        class_name = key_split.join(
-                            (row.id, str(o_indx), subitem))
-                        columns.append(dict(
-                            title=control_df[control_df.id2.str.lower(
-                            ) == subitem.lower()].iloc[0].label,
-                            data=class_name))
+                        class_name = key_split.join((row.id, str(o_indx), subitem))
+                        columns.append(
+                            dict(
+                                title=control_df[
+                                    control_df.id2.str.lower() == subitem.lower()
+                                ]
+                                .iloc[0]
+                                .label,
+                                data=class_name,
+                            )
+                        )
                         data.append({class_name: o_row[subitem]})
         else:
             # account for array types
-            if row.get("type","") == "array":
+            if row.get("type", "") == "array":
                 for tt_indx, tt_val in enumerate(resolved_data):
                     shown_keys = (row["id"], str(tt_indx))
                     class_name = key_split.join(shown_keys)
                     columns.append(
-                        dict(title=label + " [{0}]".format(str(tt_indx + 1)), data=class_name))
+                        dict(
+                            title=label + " [{0}]".format(str(tt_indx + 1)),
+                            data=class_name,
+                        )
+                    )
 
                     if isinstance(tt_val, list):
                         tt_val = ', '.join(tt_val)
@@ -1568,8 +1743,7 @@ def resolve_description_data(data, elem):
         attributes[st["ref"]] = attributes.get(st["ref"], dict())
         for item in st.get("items", list()):
             if str(item.get("hidden", False)).lower() == "false":
-                atrib_val = attributes.get(
-                    st["ref"], dict()).get(item["id"], str())
+                atrib_val = attributes.get(st["ref"], dict()).get(item["id"], str())
                 item["id"] = st["ref"] + key_split + item["id"]
                 datafile_attributes[item["id"]] = atrib_val
                 datafile_items.append(item)
@@ -1586,8 +1760,9 @@ def resolve_copo_characteristics_data(data, elem):
         if f.get("show_in_table", True):
             a = dict()
             if f["id"].split(".")[-1] in data:
-                a[f["id"].split(
-                    ".")[-1]] = resolve_ontology_term_data(data[f["id"].split(".")[-1]], elem)
+                a[f["id"].split(".")[-1]] = resolve_ontology_term_data(
+                    data[f["id"].split(".")[-1]], elem
+                )
                 resolved_data.append(a)
 
     return resolved_data
@@ -1602,8 +1777,9 @@ def resolve_environmental_characteristics_data(data, elem):
         if f.get("show_in_table", True):
             a = dict()
             if f["id"].split(".")[-1] in data:
-                a[f["id"].split(
-                    ".")[-1]] = resolve_ontology_term_data(data[f["id"].split(".")[-1]], elem)
+                a[f["id"].split(".")[-1]] = resolve_ontology_term_data(
+                    data[f["id"].split(".")[-1]], elem
+                )
                 resolved_data.append(a)
 
     return resolved_data  # turn this casting off after merge
@@ -1618,8 +1794,9 @@ def resolve_phenotypic_characteristics_data(data, elem):
         if f.get("show_in_table", True):
             a = dict()
             if f["id"].split(".")[-1] in data:
-                a[f["id"].split(
-                    ".")[-1]] = resolve_ontology_term_data(data[f["id"].split(".")[-1]], elem)
+                a[f["id"].split(".")[-1]] = resolve_ontology_term_data(
+                    data[f["id"].split(".")[-1]], elem
+                )
                 resolved_data.append(a)
 
     return resolved_data  # turn this casting off after merge
@@ -1682,8 +1859,11 @@ def resolve_copo_multi_search_data(data, elem):
 
     if option_values and data:
         for d_v in data.split(","):
-            resolved_value = resolved_value + [x[option_values["label_field"]] for x in option_values["options"] if
-                                               d_v == x[option_values["value_field"]]]
+            resolved_value = resolved_value + [
+                x[option_values["label_field"]]
+                for x in option_values["options"]
+                if d_v == x[option_values["value_field"]]
+            ]
 
     return resolved_value
 
@@ -1707,15 +1887,19 @@ def resolve_copo_lookup2_data(data, elem):
     option_values = get_control_options(elem, profile_id=None)
 
     if option_values:
-        resolved_value = [x[
-            'label'] + "<span class='copo-embedded' style='margin-left: 5px;' data-source='{"
+        resolved_value = [
+            x['label']
+            + "<span class='copo-embedded' style='margin-left: 5px;' data-source='{"
             "data_source}' data-accession='{data_accession}' >"
             "<i title='click for related information' style='cursor: pointer;' class='fa "
             ""
             ""
             ""
             "fa-info-circle'></i></span>".format(
-            data_source=elem['data_source'], data_accession=x['accession']) for x in option_values]
+                data_source=elem['data_source'], data_accession=x['accession']
+            )
+            for x in option_values
+        ]
 
     return resolved_value
 
@@ -1742,7 +1926,7 @@ def resolve_select_data(data, elem):
 
 
 def resolve_ontology_term_data(data, elem):
-    schema =DataSchemas.get_ui_template_node('COPO','ontology_annotation') 
+    schema = DataSchemas.get_ui_template_node('COPO', 'ontology_annotation')
 
     resolved_data = list()
 
@@ -1768,8 +1952,7 @@ def resolve_datetime_data(data, elem):
     if data:
         if data.date:
             try:
-                resolved_value = time.strftime(
-                    '%a, %d %b %Y %H:%M', data.timetuple())
+                resolved_value = time.strftime('%a, %d %b %Y %H:%M', data.timetuple())
             except ValueError:
                 pass
     return resolved_value
@@ -1781,10 +1964,11 @@ def resolve_datepicker_data(data, elem):
         resolved_value = data
     return resolved_value
 
+
 def resolve_copo_approval_data(data, elem, approval_schema=None):
     schema = approval_schema
     if not schema:
-       schema = d_utils.get_copo_schema("approval")
+        schema = d_utils.get_copo_schema("approval")
 
     resolved_data = list()
     for f in schema:
@@ -1793,14 +1977,17 @@ def resolve_copo_approval_data(data, elem, approval_schema=None):
             if f["id"].split(".")[-1] in data:
                 # a[f["label"]] = data[f["id"].split(".")[-1]]
                 resolved_data.append(
-                    ((f["label"] + ": ") if f["label"] else "") + get_resolver(data[f["id"].split(".")[-1]], f))
+                    ((f["label"] + ": ") if f["label"] else "")
+                    + get_resolver(data[f["id"].split(".")[-1]], f)
+                )
     return ",".join(resolved_data)
+
 
 def resolve_user_data(data, elem):
     resolved_value = str()
     if data:
         user = User.objects.get(pk=data)
-        resolved_value = user.first_name+ " " + user.last_name
+        resolved_value = user.first_name + " " + user.last_name
     return resolved_value
 
 
@@ -1814,8 +2001,7 @@ def resolve_copo_duration_data(data, elem):
             # a = dict()
             if f["id"].split(".")[-1] in data:
                 # a[f["label"]] = data[f["id"].split(".")[-1]]
-                resolved_data.append(
-                    f["label"] + ": " + data[f["id"].split(".")[-1]])
+                resolved_data.append(f["label"] + ": " + data[f["id"].split(".")[-1]])
 
     return resolved_data
 
@@ -1839,16 +2025,22 @@ def resolve_default_data(data):
     else:
         return str(data)
 
+
 def resolve_upper_text_data(data, elem):
     return data.upper() if data else ""
+
 
 # @register.filter("generate_copo_profiles_counts")
 def generate_copo_profiles_counts(profiles=list()):
     data_set = list()
 
     for pr in profiles:
-        data_set.append(dict(profile_id=str(
-            pr["_id"]), counts=ProfileInfo(str(pr["_id"])).get_counts()))
+        data_set.append(
+            dict(
+                profile_id=str(pr["_id"]),
+                counts=ProfileInfo(str(pr["_id"])).get_counts(),
+            )
+        )
     return data_set
 
 
@@ -1857,6 +2049,7 @@ def lookup_info(val):
     if val in lkup.UI_INFO.keys():
         return lkup.UI_INFO[val]
     return ""
+
 
 """
 def get_fields_list(field_id):
@@ -1870,6 +2063,7 @@ def get_fields_list(field_id):
 
     return new_dict["fields"]
 """
+
 
 # @register.filter("id_to_class")
 def id_to_class(val):
@@ -1885,8 +2079,12 @@ def get_ols_url():
     req = d_utils.get_current_request()
     protocol = req.META['wsgi.url_scheme']
     r = req.build_absolute_uri()
-    ols_url = protocol + '://' + d_utils.get_current_request().META['HTTP_HOST'] + reverse(
-        'copo:ajax_search_ontology')
+    ols_url = (
+        protocol
+        + '://'
+        + d_utils.get_current_request().META['HTTP_HOST']
+        + reverse('copo:ajax_search_ontology')
+    )
 
     return ols_url
 
@@ -1922,7 +2120,9 @@ def do_tag(the_elem, default_value=None):
 
     html_all_tags = HTML_TAGS
 
-    if (elem_control == "select" or elem_control == "copo-multi-select") and the_elem["option_values"]:
+    if (elem_control == "select" or elem_control == "copo-multi-select") and the_elem[
+        "option_values"
+    ]:
         for ov in the_elem["option_values"]:
             if isinstance(ov, str):
                 sv = ov
@@ -1935,10 +2135,13 @@ def do_tag(the_elem, default_value=None):
             if elem_value:
                 if elem_control == "select" and elem_value == sv:
                     selected = "selected"
-                elif elem_control == "copo-multi-select" and sv in elem_value.split(","):
+                elif elem_control == "copo-multi-select" and sv in elem_value.split(
+                    ","
+                ):
                     selected = "selected"
-            option_values += "<option value='{sv!s}' {selected!s}>{sl!s}</option>".format(
-                **locals())
+            option_values += (
+                "<option value='{sv!s}' {selected!s}>{sl!s}</option>".format(**locals())
+            )
 
     if elem_control == "copo-multi-search" and the_elem["elem_json"]:
         elem_json = json.dumps(the_elem["elem_json"])
@@ -1947,7 +2150,10 @@ def do_tag(the_elem, default_value=None):
         html_tag = html_all_tags["hidden"].format(**locals())
     else:
         if elem_control in [x.lower() for x in list(html_all_tags.keys())]:
-            if elem_control == "ontology term" or elem_control == "characteristic/factor":
+            if (
+                elem_control == "ontology term"
+                or elem_control == "characteristic/factor"
+            ):
                 v = ''
                 termAccession = ''
                 termSource = ''

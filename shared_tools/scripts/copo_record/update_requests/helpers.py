@@ -1,13 +1,13 @@
 import glob
 import json
 import logging
-import re
-import pymongo
 import os
+import re
 import sys
 import urllib.parse
-
 from datetime import date, datetime
+
+import pymongo
 
 # === File and directory configuration ===
 # Get today's date in in the format: YYYY-MM-DD
@@ -64,7 +64,6 @@ MAPPINGS = {
     'Specimen_id': 'SPECIMEN_ID',
     'New Specimen id': 'SPECIMEN_ID',
     'Specimen id': 'SPECIMEN_ID',
-    
 }
 
 ENA_MAPPINGS = {
@@ -80,15 +79,16 @@ TAXONOMY_FIELDS = ['SCIENTIFIC_NAME', 'GENUS', 'ORDER_OR_GROUP', 'TAXON_ID', 'FA
 OTHER_SAMPLE_FIELDS = ['SPECIMEN_ID']
 OTHER_SOURCE_FIELDS = ['SPECIMEN_ID']
 
+
 # === Classes ===
 class MicrosecondFormatter(logging.Formatter):
-    def formatTime(self, record, datefmt=None):
+    def format_time(self, record, datefmt=None):
         ct = self.converter(record.created)
         if datefmt:
             # Use datetime formatting with microseconds
             s = datetime.fromtimestamp(record.created).strftime(datefmt)
         else:
-            s = super().formatTime(record, datefmt)
+            s = super().format_time(record, datefmt)
         return s
 
 

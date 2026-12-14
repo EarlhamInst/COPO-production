@@ -4,13 +4,16 @@ import sys
 
 from playwright.sync_api import Page, expect
 
-from test.playwright.config.test_ids import ProfilePage
 from test.playwright.config.settings import (
     PROFILE_PAGE_URL,
     TEST_USER_PASSWORD,
     TEST_USER_USERNAME,
 )
-from test.playwright.e2e.utils.helpers import dismiss_onboarding_modals, fill_and_submit_login_form
+from test.playwright.config.test_ids import ProfilePage
+from test.playwright.e2e.utils.helpers import (
+    dismiss_onboarding_modals,
+    fill_and_submit_login_form,
+)
 
 
 def test_login(page: Page):
@@ -31,7 +34,9 @@ def test_login_rejects_bad_credentials(new_context):
     context = new_context()
     page = context.new_page()
 
-    fill_and_submit_login_form(page, TEST_USER_USERNAME, "definitely-the-wrong-password")
+    fill_and_submit_login_form(
+        page, TEST_USER_USERNAME, "definitely-the-wrong-password"
+    )
 
     expect(page.locator(".errorlist.nonfield")).to_contain_text(
         "The username and/or password you specified are not correct."
@@ -53,7 +58,14 @@ def test_login_shows_gdpr_modal_then_logout(new_context):
     # actually exercises that step; dismiss_onboarding_modals sets it again
     # via the modal itself.
     subprocess.run(
-        [sys.executable, "manage.py", "create_test_user", "--email=", "--password", TEST_USER_PASSWORD],
+        [
+            sys.executable,
+            "manage.py",
+            "create_test_user",
+            "--email=",
+            "--password",
+            TEST_USER_PASSWORD,
+        ],
         cwd="/copo",
         check=True,
     )

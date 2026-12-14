@@ -4,6 +4,7 @@ import pypdf
 
 # from dal.ena_da import EnaCollection
 import requests
+
 from common.utils.helpers import get_env
 from common.utils.logger import Logger
 
@@ -108,7 +109,7 @@ def is_gzipped(file_name):
         f.close()
 
 
-def filesize_toString(f_size):
+def filesize_to_string(f_size):
     import math
 
     KB = math.pow(10, 3)

@@ -1,10 +1,11 @@
 import pandas as pd
 from bson import ObjectId
+from django.conf import settings
+
 from common.dal.mongo_util import cursor_to_list, get_collection_ref
 from common.lookup import lookup
 from common.lookup.resolver import RESOLVER
 from common.utils import helpers
-from django.conf import settings
 
 lg = settings.LOGGER
 
@@ -41,7 +42,7 @@ class COPOLookup:
             'run_lookup': self.get_runs,
             'study_lookup': self.get_studies,
             'experiment_lookup': self.get_experiments,
-            'sample_lookup': self.get_samples
+            'sample_lookup': self.get_samples,
         }
 
         result = []
@@ -68,7 +69,9 @@ class COPOLookup:
 
         data = pths_map.get(self.data_source, str())
 
-        if isinstance(data, str) and data:  # it's only a path, resolve to get actual data
+        if (
+            isinstance(data, str) and data
+        ):  # it's only a path, resolve to get actual data
             data = helpers.json_to_pytype(data)
 
         return data
@@ -82,7 +85,11 @@ class COPOLookup:
         if self.accession or self.search_term:
             if self.accession:
                 bn = list()
-                bn.append(self.accession) if isinstance(self.accession, str) else bn.extend(self.accession)
+                (
+                    bn.append(self.accession)
+                    if isinstance(self.accession, str)
+                    else bn.extend(self.accession)
+                )
                 filter_by["accession"] = {'$in': bn}
             elif self.search_term:
                 filter_by["label"] = {'$regex': self.search_term, "$options": 'i'}
@@ -103,7 +110,6 @@ class COPOLookup:
         import common.utils.html_tags_utils as htags
         from common.dal.sample_da import Source
 
-
         df = pd.DataFrame()
 
         if self.accession:
@@ -111,15 +117,23 @@ class COPOLookup:
                 self.accession = self.accession.split(",")
 
             object_ids = [ObjectId(x) for x in self.accession if x.strip()]
-            records = cursor_to_list(Source().get_collection_handle().find({"_id": {"$in": object_ids}}))
+            records = cursor_to_list(
+                Source().get_collection_handle().find({"_id": {"$in": object_ids}})
+            )
 
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
-                df['desc'] = df['accession'].apply(lambda x: htags.generate_attributes(Source(), x))
-                df['description'] = df['desc'].apply(lambda x: self.format_description(x))
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['desc'] = df['accession'].apply(
+                    lambda x: htags.generate_attributes(Source(), x)
+                )
+                df['description'] = df['desc'].apply(
+                    lambda x: self.format_description(x)
+                )
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
         elif self.search_term:
             projection = dict(name=1)
             filter_by = dict()
@@ -128,25 +142,31 @@ class COPOLookup:
             sort_by = 'name'
             sort_direction = -1
 
-            records = Source(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                 projection=projection,
-                                                                                 sort_by=sort_by,
-                                                                                 sort_direction=sort_direction)
+            records = Source(profile_id=self.profile_id).get_all_records_columns(
+                filter_by=filter_by,
+                projection=projection,
+                sort_by=sort_by,
+                sort_direction=sort_direction,
+            )
 
             if not records:
                 # try getting all records
                 del filter_by["name"]
-                records = Source(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                     projection=projection,
-                                                                                     sort_by=sort_by,
-                                                                                     sort_direction=sort_direction)
+                records = Source(profile_id=self.profile_id).get_all_records_columns(
+                    filter_by=filter_by,
+                    projection=projection,
+                    sort_by=sort_by,
+                    sort_direction=sort_direction,
+                )
 
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
                 df['description'] = ''
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
 
         result = list()
 
@@ -162,6 +182,7 @@ class COPOLookup:
         :return:
         """
         import html_tags_utils as htags
+
         from common.dal.copo_da import CGCore
 
         result = list()
@@ -173,7 +194,9 @@ class COPOLookup:
                 self.accession = self.accession.split(",")
 
             object_ids = [ObjectId(x) for x in self.accession if x.strip()]
-            records = cursor_to_list(CGCore().get_collection_handle().find({"_id": {"$in": object_ids}}))
+            records = cursor_to_list(
+                CGCore().get_collection_handle().find({"_id": {"$in": object_ids}})
+            )
             result = list()
 
             if records:
@@ -186,16 +209,24 @@ class COPOLookup:
                     label = record.get(dependent_record_label, str())
 
                     # modify schema before generating description
-                    schema = [x for x in schema if
-                              'dependency' in x and x['dependency'] == referenced_field and x.get("show_in_table",
-                                                                                                  True)]
+                    schema = [
+                        x
+                        for x in schema
+                        if 'dependency' in x
+                        and x['dependency'] == referenced_field
+                        and x.get("show_in_table", True)
+                    ]
                     resolved = htags.resolve_display_data(schema, record)
                     description = self.format_description(resolved)
 
-                    item_dict = dict(accession=str(record["_id"]),
-                                     label=label,
-                                     description=description)
-                    item_dict['server-side'] = True  # ...to request callback to server for resolving item description
+                    item_dict = dict(
+                        accession=str(record["_id"]),
+                        label=label,
+                        description=description,
+                    )
+                    item_dict['server-side'] = (
+                        True  # ...to request callback to server for resolving item description
+                    )
 
                     result.append(item_dict)
         elif self.search_term:
@@ -208,24 +239,30 @@ class COPOLookup:
             sort_by = filter_name
             sort_direction = -1
 
-            records = CGCore(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                 projection=projection,
-                                                                                 sort_by=sort_by,
-                                                                                 sort_direction=sort_direction)
+            records = CGCore(profile_id=self.profile_id).get_all_records_columns(
+                filter_by=filter_by,
+                projection=projection,
+                sort_by=sort_by,
+                sort_direction=sort_direction,
+            )
 
             if not records:
                 # try getting all records
                 del filter_by[filter_name]
-                records = CGCore(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                     projection=projection,
-                                                                                     sort_by=sort_by,
-                                                                                     sort_direction=sort_direction)
+                records = CGCore(profile_id=self.profile_id).get_all_records_columns(
+                    filter_by=filter_by,
+                    projection=projection,
+                    sort_by=sort_by,
+                    sort_direction=sort_direction,
+                )
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df[filter_name]
                 df['description'] = ''
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
 
         if not df.empty:
             df = df[['accession', 'label', 'description', 'server-side']]
@@ -240,6 +277,7 @@ class COPOLookup:
         """
 
         import html_tags_utils as htags
+
         from common.dal.sample_da import Sample
 
         df = pd.DataFrame()
@@ -249,15 +287,23 @@ class COPOLookup:
                 self.accession = self.accession.split(",")
 
             object_ids = [ObjectId(x) for x in self.accession if x.strip()]
-            records = cursor_to_list(Sample().get_collection_handle().find({"_id": {"$in": object_ids}}))
+            records = cursor_to_list(
+                Sample().get_collection_handle().find({"_id": {"$in": object_ids}})
+            )
 
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
-                df['desc'] = df['accession'].apply(lambda x: htags.generate_attributes("sample", x))
-                df['description'] = df['desc'].apply(lambda x: self.format_description(x))
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['desc'] = df['accession'].apply(
+                    lambda x: htags.generate_attributes("sample", x)
+                )
+                df['description'] = df['desc'].apply(
+                    lambda x: self.format_description(x)
+                )
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
 
         elif self.search_term:
             projection = dict(name=1)
@@ -267,23 +313,29 @@ class COPOLookup:
             sort_by = 'name'
             sort_direction = -1
 
-            records = Sample(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                 projection=projection,
-                                                                                 sort_by=sort_by,
-                                                                                 sort_direction=sort_direction)
+            records = Sample(profile_id=self.profile_id).get_all_records_columns(
+                filter_by=filter_by,
+                projection=projection,
+                sort_by=sort_by,
+                sort_direction=sort_direction,
+            )
             if not records:
                 # try getting all records
                 del filter_by['name']
-                records = Sample(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                     projection=projection,
-                                                                                     sort_by=sort_by,
-                                                                                     sort_direction=sort_direction)
+                records = Sample(profile_id=self.profile_id).get_all_records_columns(
+                    filter_by=filter_by,
+                    projection=projection,
+                    sort_by=sort_by,
+                    sort_direction=sort_direction,
+                )
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
                 df['description'] = ''
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
 
         result = list()
 
@@ -300,6 +352,7 @@ class COPOLookup:
         """
 
         import html_tags_utils as htags
+
         from common.dal.sample_da import Sample
 
         df = pd.DataFrame()
@@ -309,15 +362,23 @@ class COPOLookup:
                 self.accession = self.accession.split(",")
 
             object_ids = [ObjectId(x) for x in self.accession if x.strip()]
-            records = cursor_to_list(Sample().get_collection_handle().find({"_id": {"$in": object_ids}}))
+            records = cursor_to_list(
+                Sample().get_collection_handle().find({"_id": {"$in": object_ids}})
+            )
 
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
-                df['desc'] = df['accession'].apply(lambda x: htags.generate_attributes("sample", x))
-                df['description'] = df['desc'].apply(lambda x: self.format_description(x))
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['desc'] = df['accession'].apply(
+                    lambda x: htags.generate_attributes("sample", x)
+                )
+                df['description'] = df['desc'].apply(
+                    lambda x: self.format_description(x)
+                )
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
         elif self.search_term:
             projection = dict(name=1)
             filter_by = dict()
@@ -326,24 +387,30 @@ class COPOLookup:
             sort_by = 'name'
             sort_direction = -1
 
-            records = Sample(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                 projection=projection,
-                                                                                 sort_by=sort_by,
-                                                                                 sort_direction=sort_direction)
+            records = Sample(profile_id=self.profile_id).get_all_records_columns(
+                filter_by=filter_by,
+                projection=projection,
+                sort_by=sort_by,
+                sort_direction=sort_direction,
+            )
             if not records:
                 # try getting all records
                 del filter_by['name']
-                records = Sample(profile_id=self.profile_id).get_all_records_columns(filter_by=filter_by,
-                                                                                     projection=projection,
-                                                                                     sort_by=sort_by,
-                                                                                     sort_direction=sort_direction)
+                records = Sample(profile_id=self.profile_id).get_all_records_columns(
+                    filter_by=filter_by,
+                    projection=projection,
+                    sort_by=sort_by,
+                    sort_direction=sort_direction,
+                )
 
             if records:
                 df = pd.DataFrame(records)
                 df['accession'] = df._id.astype(str)
                 df['label'] = df['name']
                 df['description'] = ''
-                df['server-side'] = True  # ...to request callback to server for resolving item description
+                df['server-side'] = (
+                    True  # ...to request callback to server for resolving item description
+                )
 
         result = list()
 
@@ -362,9 +429,10 @@ class COPOLookup:
         html += "</table>"
 
         return html
-    
+
     def get_runs(self):
         from common.dal.submission_da import Submission
+
         existing_sub = Submission().get_records_by_field("profile_id", self.profile_id)
         df = pd.DataFrame()
 
@@ -384,13 +452,16 @@ class COPOLookup:
             df['accession'] = accession_set
             df['label'] = accession_set
             df['description'] = ''
-            df['server-side'] = False  # ...to request callback to server for resolving item description
+            df['server-side'] = (
+                False  # ...to request callback to server for resolving item description
+            )
 
         result = df.to_dict('records')
         return result
 
     def get_studies(self):
         from common.dal.submission_da import Submission
+
         existing_sub = Submission().get_records_by_field("profile_id", self.profile_id)
         df = pd.DataFrame()
 
@@ -411,13 +482,16 @@ class COPOLookup:
             df = pd.DataFrame(accession_set)
             df['label'] = df["accession"]
             df['description'] = ''
-            df['server-side'] = False  # ...to request callback to server for resolving item description
+            df['server-side'] = (
+                False  # ...to request callback to server for resolving item description
+            )
 
         result = df.to_dict('records')
         return result
 
     def get_experiments(self):
         from common.dal.submission_da import Submission
+
         existing_sub = Submission().get_records_by_field("profile_id", self.profile_id)
         df = pd.DataFrame()
         existing_accessions = ""
@@ -435,13 +509,16 @@ class COPOLookup:
             df = pd.DataFrame(accession_set)
             df['label'] = df["accession"]
             df['description'] = ''
-            df['server-side'] = False  # ...to request callback to server for resolving item description
+            df['server-side'] = (
+                False  # ...to request callback to server for resolving item description
+            )
 
         result = df.to_dict('records')
         return result
 
     def get_samples(self):
         from common.dal.submission_da import Submission
+
         existing_sub = Submission().get_records_by_field("profile_id", self.profile_id)
         df = pd.DataFrame()
 
@@ -458,7 +535,9 @@ class COPOLookup:
             df = pd.DataFrame(accession_set)
             df['label'] = df["accession"]
             df['description'] = ''
-            df['server-side'] = False  # ...to request callback to server for resolving item description
+            df['server-side'] = (
+                False  # ...to request callback to server for resolving item description
+            )
 
         result = df.to_dict('records')
         return result

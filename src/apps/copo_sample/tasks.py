@@ -1,7 +1,8 @@
-from .utils.copo_sample import process_pending_submission, fetch_system_records
-from src.celery import app
 from common.utils.logger import Logger
 from src.apps.copo_core.tasks import CopoBaseClassForTask
+from src.celery import app
+
+from .utils.copo_sample import fetch_system_records, process_pending_submission
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)

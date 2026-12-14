@@ -1,10 +1,12 @@
 import traceback
 
-from common.utils.logger import Logger
-from common.lookup.copo_enums import Loglvl
 from django.http import HttpResponse
 
+from common.lookup.copo_enums import Loglvl
+from common.utils.logger import Logger
+
 # import logging
+
 
 # logger = logging.getLogger(__name__)
 class LogUncaughtExceptions:

@@ -1,15 +1,17 @@
-from common.dal.sample_da import Sample
-from common.dal.profile_da import Profile
-from common.utils.helpers import notify_frontend
-from common.validators.validator import Validator
-from .validation_messages import MESSAGES as msg
 from collections import Counter
+
+from common.dal.profile_da import Profile
+from common.dal.sample_da import Sample
 from common.schema_versions.lookup.dtol_lookups import (
     BLANK_VALS,
     NA_VALS,
     POP_GENOMICS_OPTIONAL_COLUMNS_DEFAULT_VALUES_MAPPING,
     SLASHES_LIST,
 )
+from common.utils.helpers import notify_frontend
+from common.validators.validator import Validator
+
+from .validation_messages import MESSAGES as msg
 
 
 class ColumnValidator(Validator):
@@ -486,7 +488,7 @@ class PopGenomicsAssociatedTypeValidator(Validator):
                 # 'POP_GENOMICS' but the value of 'PURPOSE_OF_SPECIMEN' column is 'RESEQUENCING'
                 # Truncate profile name to 25 characters
                 p_name = f'{p_name[:25]}...' if len(p_name) > 28 else p_name
-                
+
                 # Insert error message at the beginning of the list
                 self.errors.insert(
                     0, msg['validation_msg_invalid_associated_tol_project'] % p_name

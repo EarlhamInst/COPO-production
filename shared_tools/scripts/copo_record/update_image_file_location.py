@@ -1,13 +1,13 @@
-import pymongo
-import urllib.parse
-import requests
 import os
+import urllib.parse
 
+import pymongo
+import requests
 from tenacity import (
     retry,
+    retry_if_exception_type,
     stop_after_attempt,
     wait_exponential,
-    retry_if_exception_type,
 )
 
 username = urllib.parse.quote_plus('copo_user')
@@ -30,11 +30,13 @@ projection = {'file_location': 1, 'name': 1, 'bioimage_name': 1}
 cursor = datafile_collection.find(filter, projection)
 
 
-bia_image_file_prefix = f'https://ftp.ebi.ac.uk/pub/databases/biostudies/S-BIAD/012/S-BIAD1012/Files/'
+bia_image_file_prefix = (
+    f'https://ftp.ebi.ac.uk/pub/databases/biostudies/S-BIAD/012/S-BIAD1012/Files/'
+)
 
 # BioImage Archive (BIA) has updated their image file path prefix
-# This MongoDB query to finds all records that 
-# matches the previous prefix and replaces it with the correct one 
+# This MongoDB query to finds all records that
+# matches the previous prefix and replaces it with the correct one
 '''
 db.DataFileCollection.updateMany(
   {
@@ -58,6 +60,7 @@ db.DataFileCollection.updateMany(
   ]
 )
 '''
+
 
 @retry(
     stop=stop_after_attempt(5),  # Retry up to 5 times

@@ -1,5 +1,6 @@
-from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
 from common.dal.copo_da import EnaChecklist
 from common.dal.profile_da import Profile
 from src.apps.copo_core.views import web_page_access_checker
@@ -12,7 +13,16 @@ def copo_taggedseq(request, profile_id, ui_component):
     profile = Profile().get_record(profile_id)
     checklists = EnaChecklist().get_barcoding_checklists_no_fields()
 
-    return render(request, 'copo/copo_tagged_seq.html', {'profile_id': profile_id, 'profile': profile,  'checklists': checklists, "ui_component": ui_component})
+    return render(
+        request,
+        'copo/copo_tagged_seq.html',
+        {
+            'profile_id': profile_id,
+            'profile': profile,
+            'checklists': checklists,
+            "ui_component": ui_component,
+        },
+    )
 
 
 @login_required

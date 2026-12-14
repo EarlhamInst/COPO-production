@@ -1,60 +1,66 @@
-import os
 import glob
-import time
+import os
+import re
 import shutil
-import pexpect
 import subprocess
-import requests
-import pandas as pd
-from lxml import etree
-from bson import ObjectId
+import tempfile
+import time
 from datetime import datetime
-from common.utils.helpers import (
-    notify_read_status,
-    get_env,
-    get_datetime,
-    json_to_pytype,
-    get_not_deleted_flag,
-    get_db_data_sources
-)
-from common.schemas.utils.data_utils import simple_utc, render_html_list
+from pathlib import Path
+
+import pandas as pd
+import pexpect
+import requests
+from bson import ObjectId
 from django.conf import settings
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils import ena_requests
+from lxml import etree
+
+import common.dal.mongo_util as mutil
+import common.ena_utils.FileTransferUtils as tx
 from common.dal.copo_da import EnaChecklist, EnaFileTransfer
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
-from common.lookup.lookup import SRA_SETTINGS
-from common.ena_utils.ena_helper import SubmissionHelper,EnaSubmissionHelper
+from common.ena_utils import ena_requests
+from common.ena_utils import generic_helper as ghlper
+from common.ena_utils.ena_helper import EnaSubmissionHelper, SubmissionHelper
+from common.lookup.lookup import (
+    ENA_CLI,
+    SRA_EXPERIMENT_TEMPLATE,
+    SRA_PROJECT_TEMPLATE,
+    SRA_RUN_TEMPLATE,
+    SRA_SAMPLE_TEMPLATE,
+    SRA_SETTINGS,
+    SRA_SUBMISSION_MODIFY_TEMPLATE,
+    SRA_SUBMISSION_TEMPLATE,
+)
+from common.schemas.utils.data_utils import render_html_list, simple_utc
 
 # import common.schemas.utils.data_utils as d_utils
 from common.utils.copo_lookup_service import COPOLookup
-from common.lookup.lookup import (
-    SRA_SUBMISSION_TEMPLATE,
-    SRA_EXPERIMENT_TEMPLATE,
-    SRA_RUN_TEMPLATE,
-    SRA_PROJECT_TEMPLATE,
-    SRA_SAMPLE_TEMPLATE,
-    SRA_SUBMISSION_MODIFY_TEMPLATE,
-    ENA_CLI,
+from common.utils.helpers import (
+    get_datetime,
+    get_db_data_sources,
+    get_env,
+    get_not_deleted_flag,
+    json_to_pytype,
+    notify_read_status,
 )
-import common.ena_utils.FileTransferUtils as tx
 from common.utils.logger import Logger
-import common.dal.mongo_util as mutil
-from pathlib import Path
-import tempfile
+from src.apps.copo_read_submission.utils.ena_validator.validation_messages import MESSAGES
 
-
-#REPOSITORIES = settings.REPOSITORIES
+# REPOSITORIES = settings.REPOSITORIES
 BASE_DIR = settings.BASE_DIR
 ENA_TYPES = settings.ENA_TYPES
 """
 class handles read data submissions to the ENA - see: https://ena-docs.readthedocs.io/en/latest/cli_06.html
 """
 
-REFRESH_THRESHOLD = (
-    5 * 3600
-)  # in hours, time to reset a potentially staled task to pending
+READ_ALREADY_EXISTS_ACCESSION_PATTERN = re.compile(
+    re.escape(MESSAGES['validation_msg_read_already_exists']) + r'.*?accession:\s*"([A-Z]{3}\d+)"'
+)
+
+# in hours, time to reset a potentially staled task to pending
+REFRESH_THRESHOLD = 5 * 3600
 TRANSFER_REFRESH_THRESHOLD = 10 * 3600
 
 
@@ -214,8 +220,9 @@ class EnaReads:
             return dict(status=True, message=message)
 
         self.profile_id = submission_record.get("profile_id", str())
-        enaSubmissionHelper = EnaSubmissionHelper(profile_id=self.profile_id, submission_id=self.submission_id)
-
+        enaSubmissionHelper = EnaSubmissionHelper(
+            profile_id=self.profile_id, submission_id=self.submission_id
+        )
 
         notify_read_status(
             data={"profile_id": self.profile_id},
@@ -261,7 +268,9 @@ class EnaReads:
 
         submission_xml_path = context['value']
 
-        context = enaSubmissionHelper.get_edit_submission_xml(output_location, submission_xml_path)
+        context = enaSubmissionHelper.get_edit_submission_xml(
+            output_location, submission_xml_path
+        )
         modify_submission_xml_path = context['value']
 
         # register project
@@ -477,6 +486,7 @@ class EnaReads:
 
         return self.write_xml_file(xml_object=root, file_name="submission_edit.xml")
     '''
+
     def _register_project(self, submission_xml_path=str()):
         """
         function creates and submits project (study) xml
@@ -523,7 +533,12 @@ class EnaReads:
                     "Please update the profile description and resubmit."
                 )
                 ghlper.logging_error(message, self.submission_id)
-                notify_read_status(data={"profile_id": self.profile_id}, msg=message, action="error", html_id="sample_info")
+                notify_read_status(
+                    data={"profile_id": self.profile_id},
+                    msg=message,
+                    action="error",
+                    html_id="sample_info",
+                )
                 return dict(status=False, message=message)
             etree.SubElement(project, 'DESCRIPTION').text = description
 
@@ -559,13 +574,14 @@ class EnaReads:
         )
 
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
         except Exception as e:
             if settings.DEBUG:
                 Logger().exception(e)
-            message = (
-                'API call error submitting project xml to ENA: '
-                + str(e).replace(self.pass_word, "xxxxxx")
+            message = 'API call error submitting project xml to ENA: ' + str(e).replace(
+                self.pass_word, "xxxxxx"
             )
 
             ghlper.logging_error(message, self.submission_id)
@@ -699,7 +715,7 @@ class EnaReads:
 
         # modify samples
 
-        is_modifed_sample = False
+        is_modified_sample = False
         is_new_sample = False
 
         # add samples
@@ -708,7 +724,7 @@ class EnaReads:
             sample_alias = self.project_alias + ":sample:" + sample.get("name", str())
             root = root_add
             if sample['sample_id'] in submitted_samples_id:
-                is_modifed_sample = True
+                is_modified_sample = True
                 root = root_modify
             else:
                 is_new_sample = True
@@ -747,9 +763,7 @@ class EnaReads:
                 )
                 if checklist:
                     fields = checklist["fields"]
-                    key_mapping = {
-                        key: value["name"] for key, value in fields.items()
-                    }
+                    key_mapping = {key: value["name"] for key, value in fields.items()}
                     unit_mapping = {
                         key: value["unit"] if "unit" in value.keys() else ""
                         for key, value in fields.items()
@@ -818,7 +832,7 @@ class EnaReads:
         sra_df.index = sra_df['sample_alias']
 
         # do it for modify
-        if is_modifed_sample:
+        if is_modified_sample:
             result = self.process_sample(
                 root_modify, modify_submission_xml_path, sra_df, is_new=False
             )
@@ -857,11 +871,15 @@ class EnaReads:
         )
 
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
         except Exception as e:
             if settings.DEBUG:
                 Logger().exception(e)
-            message = 'API call error submitting samples to ENA: ' + str(e).replace(self.pass_word, "xxxxxx")
+            message = 'API call error submitting samples to ENA: ' + str(e).replace(
+                self.pass_word, "xxxxxx"
+            )
             ghlper.logging_error(message, self.submission_id)
             result['message'] = message
             result['status'] = False
@@ -1074,7 +1092,9 @@ class EnaReads:
             )
 
             try:
-                receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+                receipt = ena_requests.post_xml_files(
+                    self.ena_service, self.user_token, self.pass_word, xml_files
+                ).content
             except Exception as e:
                 if settings.DEBUG:
                     Logger().exception(e)
@@ -1161,7 +1181,7 @@ class EnaReads:
         enaSubmissionHelper = EnaSubmissionHelper(
             submission_id=self.submission_id,
             profile_id=self.profile_id,
-         )
+        )
         # read in datafiles
         try:
             datafiles_df = pd.read_csv(
@@ -1297,7 +1317,9 @@ class EnaReads:
         # retrieve file upload status
 
         local_file_paths = list(datafiles_df.datafile_location)
-        file_submit_status_map = EnaFileTransfer().get_transfer_status_by_local_path(profile_id=self.profile_id, local_paths=local_file_paths)
+        file_submit_status_map = EnaFileTransfer().get_transfer_status_by_local_path(
+            profile_id=self.profile_id, local_paths=local_file_paths
+        )
         status_for_files_in_remote = [
             tx.TransferStatus.TRANSFERRED_TO_ENA,
             tx.TransferStatus.COMPLETED_VALIDATION_IN_ENA,
@@ -1305,12 +1327,15 @@ class EnaReads:
             tx.TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA,
         ]
         files_not_in_remote = []
-        
+
         # Iterate over submissions' data files rather than the files from the transfer records
         # so, that data files that have no transfer records can still get a placeholder uploaded in ENA
         for local_path in local_file_paths:
             enaFile = file_submit_status_map.get(local_path)
-            if enaFile is None or tx.get_transfer_status(enaFile) not in status_for_files_in_remote:
+            if (
+                enaFile is None
+                or tx.get_transfer_status(enaFile) not in status_for_files_in_remote
+            ):
                 files_not_in_remote.append(os.path.basename(local_path))
 
         # retrieve already uploaded files
@@ -1329,8 +1354,8 @@ class EnaReads:
 
         kwargs = dict(submission_id=self.submission_id)
         is_file_transferred = ghlper.transfer_to_ena(
-            #webin_user=self.webin_user,
-            #pass_word=self.pass_word,
+            # webin_user=self.webin_user,
+            # pass_word=self.pass_word,
             remote_path=self.remote_location,
             file_paths=mock_file_names,
             **kwargs,
@@ -1339,17 +1364,19 @@ class EnaReads:
         # ENA rejects read/run XMLs if data files are missing from ENA's file upload area.
         # Stop trying to make the submission at this point because the submission will fail.
         if not is_file_transferred:
-            files_not_in_remote_html = [f'<strong>{f}</strong>' for f in files_not_in_remote]
+            files_not_in_remote_html = [
+                f'<strong>{f}</strong>' for f in files_not_in_remote
+            ]
             message = (
                 'Error uploading data file placeholders to the ENA file upload area: '
                 + f'{render_html_list(files_not_in_remote_html)}'
                 + 'Please try submitting again.'
             )
-            
+
             ghlper.logging_error(message, self.submission_id)
             result = dict(status=False, value='', message=message)
             return result
-        
+
         # branch for manifest submissions
         if Submission().is_manifest_submission(self.submission_id):
             pass
@@ -1361,7 +1388,7 @@ class EnaReads:
             )
 
         # get sequencing instruments
-        instruments = get_db_data_sources(source='sequencing_instrument') 
+        instruments = get_db_data_sources(source='sequencing_instrument')
         # COPOLookup(
         #     data_source='sequencing_instrument'
         # ).broker_data_source()
@@ -1595,8 +1622,11 @@ class EnaReads:
                 run_file_node.set("checksum_method", "MD5")
 
             # write run xml
-            result = enaSubmissionHelper.write_xml_file(output_location=submission_location, xml_object=run_root,
-                                         file_name="run.xml")
+            result = enaSubmissionHelper.write_xml_file(
+                output_location=submission_location,
+                xml_object=run_root,
+                file_name="run.xml",
+            )
 
             if result['status'] is False:
                 submission_errors.append(result['message'])
@@ -1606,7 +1636,10 @@ class EnaReads:
 
             final_submission_xml_path = submission_xml_path
             if not is_new:
-                result = enaSubmissionHelper.get_edit_submission_xml(output_location=submission_location, submission_xml_path=submission_xml_path)
+                result = enaSubmissionHelper.get_edit_submission_xml(
+                    output_location=submission_location,
+                    submission_xml_path=submission_xml_path,
+                )
                 final_submission_xml_path = result['value']
 
             # submit xmls to ENA service
@@ -1624,7 +1657,9 @@ class EnaReads:
             )
 
             try:
-                receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+                receipt = ena_requests.post_xml_files(
+                    self.ena_service, self.user_token, self.pass_word, xml_files
+                ).content
             except Exception as e:
                 if settings.DEBUG:
                     Logger().exception(e)
@@ -1638,48 +1673,75 @@ class EnaReads:
             receipt_root = etree.fromstring(receipt)
 
             if receipt_root.get('success') == 'false':
-                result['status'] = False
-                result['message'] = "Submission error for datafiles: " + str(
-                    submission_file_names
+                error_texts = [
+                    e.text for e in receipt_root.findall('.//ERROR') if e.text
+                ]
+
+                # The experiment or run may already be registered at ENA by an earlier
+                # attempt but receipt may have never saved so in that case, recover
+                # its accessions
+                recovered = None
+                if is_new:
+                    recovered = self._recover_existing_run_accessions(
+                        experiment_alias=experiment_alias,
+                        error_texts=error_texts,
+                    )
+
+                if not recovered:
+                    result['status'] = False
+                    result['message'] = "Submission error for data files: " + str(
+                        submission_file_names
+                    )
+                    for error_text in error_texts:
+                        result['message'] = result['message'] + ' \n' + error_text
+
+                    # log error
+                    ghlper.logging_error(result['message'], self.submission_id)
+
+                    submission_errors.append(result['message'])
+                    continue
+
+                run_accession, run_alias, experiment_accession, experiment_alias = (
+                    recovered
                 )
-                errors = receipt_root.findall('.//ERROR')
-                if errors:
-                    error_text = str()
-                    for e in errors:
-                        error_text = error_text + " \n" + e.text
+                ghlper.logging_info(
+                    f'EXPERIMENT {experiment_accession} and RUN {run_accession} '
+                    f'already registered at ENA for {str(submission_file_names)}. '
+                    'Saving the existing accessions to the database',
+                    self.submission_id,
+                )
+            else:
+                # retrieve and save accessions
+                self.write_xml_file(
+                    location=submission_location,
+                    xml_object=receipt_root,
+                    file_name="receipt.xml",
+                )
+                ghlper.logging_info(
+                    "Saving EXPERIMENT and RUN accessions to the database",
+                    self.submission_id,
+                )
+                run_accession = receipt_root.find('RUN').get('accession', default=str())
+                run_alias = receipt_root.find('RUN').get('alias', default=str())
+                experiment_accession = receipt_root.find('EXPERIMENT').get(
+                    'accession', default=str()
+                )
+                experiment_alias = receipt_root.find('EXPERIMENT').get(
+                    'alias', default=str()
+                )
 
-                    result['message'] = result['message'] + error_text
-
-                # log error
-                ghlper.logging_error(result['message'], self.submission_id)
-
-                submission_errors.append(result['message'])
-                continue
-
-            # retrieve and save accessions
-            self.write_xml_file(
-                location=submission_location,
-                xml_object=receipt_root,
-                file_name="receipt.xml",
-            )
-            ghlper.logging_info(
-                "Saving EXPERIMENT and RUN accessions to the database",
-                self.submission_id,
-            )
             run_dict = dict(
-                accession=receipt_root.find('RUN').get('accession', default=str()),
-                alias=receipt_root.find('RUN').get('alias', default=str()),
+                accession=run_accession,
+                alias=run_alias,
                 datafiles=submitted_files_id,
-                project_accession = project_accession,
+                project_accession=project_accession,
                 sample_accession=sample_accession,
             )
 
             experiment_dict = dict(
-                accession=receipt_root.find('EXPERIMENT').get(
-                    'accession', default=str()
-                ),
-                alias=receipt_root.find('EXPERIMENT').get('alias', default=str()),
-                project_accession = project_accession,
+                accession=experiment_accession,
+                alias=experiment_alias,
+                project_accession=project_accession,
                 sample_accession=sample_accession,
             )
 
@@ -1750,6 +1812,97 @@ class EnaReads:
                 self.finalise_submission(is_new)
 
         return result
+
+    def _recover_existing_run_accessions(
+        self, experiment_alias=str(), error_texts=None
+    ):
+        '''
+        Handles ENA's `object being added already exists` rejection of an
+        EXPERIMENT/RUN ADD. ENA accepts or rejects a submission as a whole, so if either
+        object already exists under this alias, an earlier attempt was accepted but its
+        receipt was never saved in the database.
+
+        This can be caused by a timeout, Celery worker restart or stale-task reset etc.
+
+        The existing run is then fetched from the ENA report service and its
+        accessions are returned.
+        '''
+        error_texts = error_texts or list()
+
+        existing_accessions = list()
+        for error_text in error_texts:
+            if experiment_alias not in error_text:
+                continue
+            match = READ_ALREADY_EXISTS_ACCESSION_PATTERN.search(error_text)
+            if match:
+                existing_accessions.append(match.group(1))
+
+        # Recover only when each error is an 'already exists' error for this alias
+        if not existing_accessions or len(existing_accessions) != len(error_texts):
+            return None
+
+        # Get by the run accession
+        existing_accessions.sort(key=lambda acc: acc[2] != 'R')
+        lookup_accession = existing_accessions[0]
+
+        try:
+            response = requests.get(
+                f"{get_env('ENA_ENDPOINT_REPORT')}runs/{lookup_accession}",
+                headers={'accept': '*/*'},
+                params={'format': 'json'},
+                auth=(self.user_token, self.pass_word),
+                timeout=300,
+            )
+        except Exception as e:
+            ghlper.logging_error(
+                'API call error ' + str(e).replace(self.pass_word, 'xxxxxx'),
+                self.submission_id,
+            )
+            return None
+
+        if response.status_code != 200:
+            ghlper.logging_error(
+                f'Error fetching existing run for {lookup_accession}: '
+                f'{response.status_code} {response.text}',
+                self.submission_id,
+            )
+            return None
+
+        try:
+            reports = [x.get('report', dict()) for x in response.json()]
+        except Exception as e:
+            ghlper.logging_error(
+                f'Unrecognised response from ENA for {lookup_accession}: {str(e)}',
+                self.submission_id,
+            )
+            return None
+
+        # If ENA named the experiment then, the `run` found must belong to it
+        known_experiments = [acc for acc in existing_accessions if acc[2] == 'X']
+
+        # Set `run` alias to the `experiment` alias at submission time
+        for report in reports:
+            run_accession = report.get('id', str())
+            experiment_accession = report.get('experimentId', str())
+            if (
+                report.get('alias', str()) == experiment_alias
+                and run_accession
+                and experiment_accession
+                and (not known_experiments or experiment_accession in known_experiments)
+            ):
+                return (
+                    run_accession,
+                    experiment_alias,
+                    experiment_accession,
+                    experiment_alias,
+                )
+
+        ghlper.logging_error(
+            f'No existing run with alias {experiment_alias} found at ENA for '
+            f'{lookup_accession}',
+            self.submission_id,
+        )
+        return None
 
     def finalise_submission(self, is_new=True):
         """
@@ -1918,7 +2071,9 @@ class EnaReads:
         )
 
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
         except Exception as e:
             if settings.DEBUG:
                 Logger().exception(e)

@@ -1,32 +1,40 @@
-from django.conf import settings
-from django_tools.middlewares import threadlocal as ThreadLocal
-from common.utils.helpers import get_env, get_datetime, get_not_deleted_flag, json_to_pytype,notify_tagged_seq_status, map_to_dict
-from common.dal.copo_da import EnaChecklist
-from common.dal.submission_da import Submission
-from .da import TaggedSequence
-from common.utils.logger import Logger
-from bson import ObjectId
-from django_tools.middlewares import threadlocal as ThreadLocal
-from lxml import etree as ET
-from django.http import HttpResponse, JsonResponse
+import glob
+import gzip
 import os
-from common.lookup.lookup import SRA_PROJECT_TEMPLATE, SRA_SETTINGS, ENA_CLI
-from rest_framework import status
+import re
+import shutil
 import subprocess
 from pathlib import Path
-import pandas as pd
-import gzip
-import shutil
-import re
-import glob
-from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet
-from django.contrib.auth.decorators import login_required
-from django.utils.decorators import method_decorator
-import numpy as np
-from common.ena_utils.ena_helper import EnaSubmissionHelper
-from common.ena_utils import ena_requests
-from common.ena_utils.ena_requests import WEBIN_CLI_PASSWORD_OPTION, webin_cli_env
 
+import numpy as np
+import pandas as pd
+from bson import ObjectId
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, JsonResponse
+from django.utils.decorators import method_decorator
+from django_tools.middlewares import threadlocal as ThreadLocal
+from lxml import etree as ET
+from rest_framework import status
+
+from common.dal.copo_da import EnaChecklist
+from common.dal.submission_da import Submission
+from common.ena_utils import ena_requests
+from common.ena_utils.ena_helper import EnaSubmissionHelper
+from common.ena_utils.ena_requests import WEBIN_CLI_PASSWORD_OPTION, webin_cli_env
+from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet
+from common.lookup.lookup import ENA_CLI, SRA_PROJECT_TEMPLATE, SRA_SETTINGS
+from common.utils.helpers import (
+    get_datetime,
+    get_env,
+    get_not_deleted_flag,
+    json_to_pytype,
+    map_to_dict,
+    notify_tagged_seq_status,
+)
+from common.utils.logger import Logger
+
+from .da import TaggedSequence
 
 l = Logger()
 
@@ -42,7 +50,7 @@ class EnaTaggedSequence:
     the_submission = None
 
     '''
-    def loadCheckList(self):
+    def load_checklist(self):
         url = f"https://{settings.ENA_URL_HOSTNAME}/ena/submit/report/checklists/xml/*?type=sequence"
         with requests.Session() as session:    
             session.auth = (self.user_token, self.pass_word) 
@@ -54,7 +62,7 @@ class EnaTaggedSequence:
                 return False            
     
 
-    def _parseCheckList(self, xmlstr):
+    def _parse_checklist(self, xmlstr):
         xml = xmlstr.encode('utf-8')
         parser = ET.XMLParser(ns_clean=True, recover=True, encoding='utf-8')
         checklist_set = []
@@ -106,9 +114,9 @@ class EnaTaggedSequence:
                 break
         return checklist_set
 
-    def updateCheckList(self):
-        xmlstr = self.loadCheckList()
-        checklist_set = self._parseCheckList(xmlstr)
+    def update_checklist(self):
+        xmlstr = self.load_checklist()
+        checklist_set = self._parse_checklist(xmlstr)
         for checklist in checklist_set:
             TaggedSequenceChecklist().get_collection_handle().find_one_and_update({"primary_id": checklist["primary_id"]},
                                                                             {"$set": checklist},
@@ -175,7 +183,10 @@ class EnaTaggedSequence:
         checklist_id = request.POST["checklist_id"]
         name = file.name
         ena = EnaCheckListSpreadsheet(
-            file=file, checklist_id=checklist_id, with_read=False, component="tagged_seq"
+            file=file,
+            checklist_id=checklist_id,
+            with_read=False,
+            component="tagged_seq",
         )
         if name.endswith("xlsx") or name.endswith("xls"):
             fmt = 'xls'
@@ -184,7 +195,7 @@ class EnaTaggedSequence:
                 status=415, content="Please make sure your manifest is in xlxs format"
             )
 
-        if ena.loadManifest(fmt):
+        if ena.load_manifest(fmt):
             l.log("Dtol manifest loaded")
             if ena.validate():
                 ena.collect()
@@ -197,8 +208,14 @@ class EnaTaggedSequence:
         tagged_seq_data = request.session.get("tagged_seq_data")
         profile_id = request.session["profile_id"]
         uid = str(request.user.id)
-        checklist = EnaChecklist().get_collection_handle().find_one({"primary_id": request.session["checklist_id"]})
-        column_name_mapping = { field["label"].upper() : key  for key, field in checklist["fields"].items()  }
+        checklist = (
+            EnaChecklist()
+            .get_collection_handle()
+            .find_one({"primary_id": request.session["checklist_id"]})
+        )
+        column_name_mapping = {
+            field["label"].upper(): key for key, field in checklist["fields"].items()
+        }
         fields = checklist["fields"]
         if tagged_seq_data:
             for p in range(1, len(tagged_seq_data)):
@@ -287,7 +304,10 @@ class EnaTaggedSequence:
                         message="Barcoding manifest submission is processing. Please wait for the current submission to complete before submitting another.",
                     )
 
-        return dict(status='error', message="System error. Barcoding manifest submission has NOT been scheduled! Please contact system administrator.")        
+        return dict(
+            status='error',
+            message="System error. Barcoding manifest submission has NOT been scheduled! Please contact system administrator.",
+        )
 
     """
     def _get_submission_xml(self):
@@ -419,14 +439,18 @@ class EnaTaggedSequence:
             return
 
         for sub in submissions:
-            notify_tagged_seq_status(data={"profile_id": sub["profile_id"]},
-                    msg="Biomanifest submitting...",
-                    action="info",
-                    html_id="tagged_seq_info")
+            notify_tagged_seq_status(
+                data={"profile_id": sub["profile_id"]},
+                msg="Biomanifest submitting...",
+                action="info",
+                html_id="tagged_seq_info",
+            )
 
-            enaSubmissionHelper = EnaSubmissionHelper(submission_id=str(sub["_id"]), profile_id=sub["profile_id"])
+            enaSubmissionHelper = EnaSubmissionHelper(
+                submission_id=str(sub["_id"]), profile_id=sub["profile_id"]
+            )
             # self.submission_helper = SubmissionHelper(submission_id=str(sub["_id"]))
-            self.the_submission = os.path.join(self.submission_path, sub["profile_id"]) 
+            self.the_submission = os.path.join(self.submission_path, sub["profile_id"])
             try:
                 if not os.path.exists(self.the_submission):
                     os.makedirs(self.the_submission)
@@ -435,7 +459,9 @@ class EnaTaggedSequence:
                 context = enaSubmissionHelper.get_submission_xml()
                 submission_xml_path = context['value']
 
-                context = enaSubmissionHelper.get_edit_submission_xml(submission_xml_path) 
+                context = enaSubmissionHelper.get_edit_submission_xml(
+                    submission_xml_path
+                )
                 modify_submission_xml_path = context['value']
 
                 # register project
@@ -683,12 +709,12 @@ class EnaTaggedSequence:
             'PROJECT': project_xml_path,
         }
 
-        l.log(
-            "Submitting project xml to ENA via requests: " + str(xml_files)
-        )
+        l.log("Submitting project xml to ENA via requests: " + str(xml_files))
 
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
         except Exception as e:
             if settings.DEBUG:
                 l.exception(e)
@@ -824,7 +850,8 @@ class EnaTaggedSequence:
         webin_cmd = (
             f"java -Xmx2048m -jar {ENA_CLI} -username "
             + self.user_token
-            + " " + WEBIN_CLI_PASSWORD_OPTION
+            + " "
+            + WEBIN_CLI_PASSWORD_OPTION
             + test
             + " -context sequence -manifest "
             + str(manifest_path)
@@ -841,7 +868,10 @@ class EnaTaggedSequence:
                 html_id="tagged_seq_info",
             )
             output = subprocess.check_output(
-                webin_cmd, stderr=subprocess.STDOUT, shell=True, env=webin_cli_env(self.pass_word)
+                webin_cmd,
+                stderr=subprocess.STDOUT,
+                shell=True,
+                env=webin_cli_env(self.pass_word),
             )
             output = output.decode("ascii")
         except subprocess.CalledProcessError as cpe:
@@ -913,7 +943,8 @@ class EnaTaggedSequence:
         webin_cmd = (
             f"java -Xmx2048m -jar {ENA_CLI} -username "
             + self.user_token
-            + " " + WEBIN_CLI_PASSWORD_OPTION
+            + " "
+            + WEBIN_CLI_PASSWORD_OPTION
             + test
             + " -context sequence -manifest "
             + manifest_path
@@ -931,7 +962,10 @@ class EnaTaggedSequence:
                 html_id="tagged_seq_info",
             )
             output = subprocess.check_output(
-                webin_cmd, stderr=subprocess.STDOUT, shell=True, env=webin_cli_env(self.pass_word)
+                webin_cmd,
+                stderr=subprocess.STDOUT,
+                shell=True,
+                env=webin_cli_env(self.pass_word),
             )
             output = output.decode("ascii")
         except subprocess.CalledProcessError as cpe:
@@ -975,7 +1009,14 @@ class EnaTaggedSequence:
             [dict(data=x, title=fields[x]["name"], defaultContent='') for x in label]
         )
         columns.append(dict(data="status", title="STATUS", defaultContent=''))
-        columns.append(dict(data="accession", title="ACCESSION", defaultContent='', render="render_repo_accession('ena')"))
+        columns.append(
+            dict(
+                data="accession",
+                title="ACCESSION",
+                defaultContent='',
+                render="render_repo_accession('ena')",
+            )
+        )
         columns.append(dict(data="error", title="ERROR", defaultContent=''))
 
         tag_sequences = TaggedSequence(profile_id=profile_id).execute_query(

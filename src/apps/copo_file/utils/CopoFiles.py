@@ -1,8 +1,8 @@
 import os
+from io import BytesIO
 
 from django.conf import settings
 from django.contrib.auth.models import User
-from io import BytesIO
 from PIL import Image
 
 from common.utils.helpers import get_thumbnail_folder
@@ -10,18 +10,26 @@ from common.utils.logger import Logger
 
 l = Logger()
 
-def generate_files_record(profile_id=str()):
-    from common.s3.s3Connection import S3Connection as s3
-    from common.s3.checksum import get_s3_object_md5s
 
-    label = ['file_name', "md5", "last_uploaded", "size_in_bytes", "size_bytes"] # "S3_ETag"
+def generate_files_record(profile_id=str()):
+    from common.s3.checksum import get_s3_object_md5s
+    from common.s3.s3Connection import S3Connection as s3
+
+    label = [
+        'file_name',
+        "md5",
+        "last_uploaded",
+        "size_in_bytes",
+        "size_bytes",
+    ]  # "S3_ETag"
     data_set = []
     columns = []
     columns.append(dict(data="record_id", visible=False))
     columns.append(dict(data="DT_RowId", visible=False))
 
-    detail_dict = dict(orderable=False, data=None,
-                       title='', defaultContent='', width="5%")
+    detail_dict = dict(
+        orderable=False, data=None, title='', defaultContent='', width="5%"
+    )
 
     columns.insert(0, detail_dict)
     size_render = (
@@ -69,7 +77,9 @@ def generate_files_record(profile_id=str()):
         files = s3obj.list_objects(bucket_name)
         if files:
             # Queue the hashing of large file uploads that are not yet hashed
-            md5s = get_s3_object_md5s(bucket_name, {file["Key"]: file["ETag"] for file in files})
+            md5s = get_s3_object_md5s(
+                bucket_name, {file["Key"]: file["ETag"] for file in files}
+            )
 
             for file in files:
                 row_data = dict()
@@ -84,10 +94,11 @@ def generate_files_record(profile_id=str()):
                 data_set.append(row_data)
                 # bucket_size += file["Size"]
 
-    return_dict = dict(dataSet=data_set,
-                       columns=columns,
-                       #bucket_size_in_GB=round(bucket_size/1024/1024/1024,2),  
-                       )
+    return_dict = dict(
+        dataSet=data_set,
+        columns=columns,
+        # bucket_size_in_GB=round(bucket_size/1024/1024/1024,2),
+    )
 
     return return_dict
 
@@ -96,10 +107,10 @@ def delete_image_thumbnail(file_name, profile_id):
     # Remove generated thumbnails when an image file is deleted
     try:
         final_dot = file_name.rfind('.')
-        
+
         if final_dot == -1:
             return  # Invalid file name, so there is nothing to be deleted
-        
+
         file_extension = file_name[final_dot:]
 
         if file_extension.lower() in settings.IMAGE_FILE_EXTENSIONS:
@@ -125,9 +136,7 @@ def create_image_thumbnail(
             local_path = f'{settings.UPLOAD_URL}/{profile_id}/{file_name}'
 
         # Create a thumbnail directory if it doesn't exist
-        thumbnail_path = (
-            f'{get_thumbnail_folder(profile_id)}/{file_name[:final_dot]}_thumb{file_extension}'
-        )
+        thumbnail_path = f'{get_thumbnail_folder(profile_id)}/{file_name[:final_dot]}_thumb{file_extension}'
         os.makedirs(os.path.dirname(thumbnail_path), exist_ok=True)
 
         img = Image.open(uploaded_file)

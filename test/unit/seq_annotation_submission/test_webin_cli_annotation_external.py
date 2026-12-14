@@ -37,7 +37,7 @@ from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
 
 # A study (PRJEB...) owned by the Webin account. ENA requires the annotation's
 # study to belong to the submitter.
-STUDY_ACCESSION = 'PRJEB101635' # Study for Golden Jackal genome annotation
+STUDY_ACCESSION = 'PRJEB101635'  # Study for Golden Jackal genome annotation
 
 # Each case: the GCA accession (with version, e.g. 'GCA_977927465.1'), and
 # optionally a path to a GFF3 file (.gff3 or .gff3.gz) whose sequence names
@@ -74,7 +74,12 @@ DEFAULT_GFF3 = (
 
 CASES = [
     pytest.param('public', PUBLIC_GCA, PUBLIC_GCA_GFF3, id='public_gca_owned_by_us'),
-    pytest.param('other_owner', OTHER_OWNER_GCA, OTHER_OWNER_GCA_GFF3, id='public_gca_owned_by_someone_else'),
+    pytest.param(
+        'other_owner',
+        OTHER_OWNER_GCA,
+        OTHER_OWNER_GCA_GFF3,
+        id='public_gca_owned_by_someone_else',
+    ),
 ]
 
 pytestmark = pytest.mark.external
@@ -96,7 +101,9 @@ def only_when_asked_for(request):
     if not STUDY_ACCESSION:
         pytest.skip('Set STUDY_ACCESSION at the top of this file')
     if ALSO_SUBMIT and 'dev' not in ena_helper.ena_service:
-        pytest.fail('ALSO_SUBMIT would create a real submission: ENA_SERVICE is not the dev server')
+        pytest.fail(
+            'ALSO_SUBMIT would create a real submission: ENA_SERVICE is not the dev server'
+        )
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -129,8 +136,11 @@ def run_copo_submission(tmp_path):
     Returns a function taking (gca, gff3_path) and returning what happened:
     the Webin-CLI calls made, and the accession or error COPO saved.
     '''
+
     def run(gca, gff3_path):
-        annotation_id = f'copotest{uuid.uuid4().hex[:12]}'  # ENA needs a new NAME each time
+        annotation_id = (
+            f'copotest{uuid.uuid4().hex[:12]}'  # ENA needs a new NAME each time
+        )
         gff3 = write_gff3(gff3_path, tmp_path)
         seq_annotation = {
             '_id': annotation_id,
@@ -148,26 +158,42 @@ def run_copo_submission(tmp_path):
             if action == 'submit' and not ALSO_SUBMIT:
                 calls.append(('submit', None, 'skipped (ALSO_SUBMIT is False)'))
                 return 1, 'submit skipped'
-            return_code, output = real_run_webin_cli(helper, manifest_path, context, action, output_dir)
+            return_code, output = real_run_webin_cli(
+                helper, manifest_path, context, action, output_dir
+            )
             calls.append((action, return_code, output))
             return return_code, output
 
-        with override_settings(MEDIA_ROOT=str(tmp_path)), \
-                mock.patch.object(ena_helper, 'Profile'), \
-                mock.patch.object(ena_helper, 'ghlper'), \
-                mock.patch.object(ena_helper.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli), \
-                mock.patch.object(EnaAnnotation, 'l'), \
-                mock.patch.object(EnaAnnotation, 'notify_annotation_status'), \
-                mock.patch.object(EnaAnnotation, 'Submission'), \
-                mock.patch.object(EnaAnnotation, 'DataFile') as data_file, \
-                mock.patch.object(EnaAnnotation, 'SequenceAnnotation') as seq_annotation_da:
-            data_file.return_value.get_record.return_value = {'file_location': str(gff3)}
+        with override_settings(MEDIA_ROOT=str(tmp_path)), mock.patch.object(
+            ena_helper, 'Profile'
+        ), mock.patch.object(ena_helper, 'ghlper'), mock.patch.object(
+            ena_helper.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
+        ), mock.patch.object(
+            EnaAnnotation, 'l'
+        ), mock.patch.object(
+            EnaAnnotation, 'notify_annotation_status'
+        ), mock.patch.object(
+            EnaAnnotation, 'Submission'
+        ), mock.patch.object(
+            EnaAnnotation, 'DataFile'
+        ) as data_file, mock.patch.object(
+            EnaAnnotation, 'SequenceAnnotation'
+        ) as seq_annotation_da:
+            data_file.return_value.get_record.return_value = {
+                'file_location': str(gff3)
+            }
             EnaAnnotation.submit_decoupled_annotation(seq_annotation, sub)
 
         work_dir = tmp_path / 'ena_annotation_files' / sub['profile_id'] / annotation_id
         da = seq_annotation_da.return_value
-        accession = da.add_accession.call_args.args[1] if da.add_accession.called else None
-        error = da.update_seq_annotation_error.call_args.args[2] if da.update_seq_annotation_error.called else None
+        accession = (
+            da.add_accession.call_args.args[1] if da.add_accession.called else None
+        )
+        error = (
+            da.update_seq_annotation_error.call_args.args[2]
+            if da.update_seq_annotation_error.called
+            else None
+        )
         return calls, accession, error, (work_dir / 'manifest.txt').read_text()
 
     return run
@@ -203,4 +229,5 @@ def test_webin_cli_on_annotation_for_gca(run_copo_submission, case, gca, gff3_pa
     expected = EXPECT_ACCEPTED[case]
     assert accepted == expected, (
         f'Expected ENA to {"accept" if expected else "reject"} the annotation, '
-        f'but it was {"accepted" if accepted else "rejected"}.\n{details}')
+        f'but it was {"accepted" if accepted else "rejected"}.\n{details}'
+    )

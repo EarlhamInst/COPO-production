@@ -1,32 +1,41 @@
+from functools import partial, wraps
+
 from django.contrib.auth.decorators import login_required
 from django.forms import formset_factory
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
-from functools import partial, wraps
 from rest_framework import status
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
 from common.s3.s3Connection import S3Connection
 from common.utils.helpers import notify_annotation_status
+from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_core.views import web_page_access_checker
 from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
-    SEQUENCE_ANNOTATION_TYPES, SEQUENCE_ANNOTATION_TYPES_MAP,
+    SEQUENCE_ANNOTATION_TYPES,
+    SEQUENCE_ANNOTATION_TYPES_MAP,
 )
+
 from .forms import AnnotationFilesForm, AnnotationForm
-from .utils.da import SequenceAnnotation
 from .utils import EnaAnnotation
-from common.validators.ena_validators.validation_messages import MESSAGES
+from .utils.da import SequenceAnnotation
+
 
 @login_required
 @web_page_access_checker
 def copo_seq_annotation(request, profile_id="", ui_component=None):
     request.session["profile_id"] = profile_id
     profile = Profile().get_record(profile_id)
-    return render(request, 'copo/copo_seq_annotation.html', {'profile_id': profile_id, 'profile': profile, "ui_component": ui_component})
+    return render(
+        request,
+        'copo/copo_seq_annotation.html',
+        {'profile_id': profile_id, 'profile': profile, "ui_component": ui_component},
+    )
+
 
 @login_required
-def ena_annotation(request, profile_id, seq_annotation_id=None):  
+def ena_annotation(request, profile_id, seq_annotation_id=None):
     request.session["profile_id"] = profile_id
     is_error = False
     seq_annotation = None
@@ -38,9 +47,9 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
                 content="Sequence Annotation not exists",
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
+
     # Get annotation type from the form data
-    seq_annotation_type =  (
+    seq_annotation_type = (
         request.POST.get('annotation_type')
         or request.GET.get('annotation_type')
         or (seq_annotation or {}).get('annotation_type')
@@ -53,7 +62,9 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
     sample_accession = []
     run_accession = []
     experiment_accession = []
-    existing_sub = Submission().get_all_records_columns(filter_by={"profile_id": profile_id, "repository": "ena"} )
+    existing_sub = Submission().get_all_records_columns(
+        filter_by={"profile_id": profile_id, "repository": "ena"}
+    )
     existing_accessions = ""
     if existing_sub:
         existing_accessions = existing_sub[0].get("accessions", "")
@@ -90,7 +101,13 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
                 ecs_files.append(file["Key"])
 
     AnnotationFilesFormSet = formset_factory(
-        wraps(AnnotationFilesForm)(partial(AnnotationFilesForm, ecs_files=ecs_files, annotation_type=seq_annotation_type)),
+        wraps(AnnotationFilesForm)(
+            partial(
+                AnnotationFilesForm,
+                ecs_files=ecs_files,
+                annotation_type=seq_annotation_type,
+            )
+        ),
         extra=SEQUENCE_ANNOTATION_TYPES_MAP[seq_annotation_type]['num_form_file_rows'],
     )
     if request.method == 'POST' or request.method == 'PUT':
@@ -102,7 +119,7 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
             study_accession=study_accession,
             run_accession=run_accession,
             experiment_accession=experiment_accession,
-            seq_annotation=seq_annotation
+            seq_annotation=seq_annotation,
         )
 
         formset = AnnotationFilesFormSet(
@@ -166,11 +183,11 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
             sample_accession=sample_accession,
             run_accession=run_accession,
             experiment_accession=experiment_accession,
-            seq_annotation=seq_annotation
+            seq_annotation=seq_annotation,
         )
         # Show the annotation type in the form
         form.fields['annotation_type'].initial = seq_annotation_type
-        
+
         # AnnotationFilesFormSet = formset_factory(AnnotationFilesForm(ecs_files), extra=3 )
         formset = AnnotationFilesFormSet(prefix="annotation_files")
         if seq_annotation:
@@ -195,4 +212,3 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
                 "hide_form": False,
             },
         )
-

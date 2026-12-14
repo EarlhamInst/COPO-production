@@ -15,7 +15,9 @@ UPLOAD_FOLDERS = {
 def set_upload_folders(apps, schema_editor):
     Component = apps.get_model('copo_core', 'Component')
     for schema_name, upload_folder in UPLOAD_FOLDERS.items():
-        Component.objects.filter(schema_name=schema_name).update(upload_folder=upload_folder)
+        Component.objects.filter(schema_name=schema_name).update(
+            upload_folder=upload_folder
+        )
 
 
 class Migration(migrations.Migration):

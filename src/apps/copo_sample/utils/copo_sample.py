@@ -1,8 +1,8 @@
 import os
-import pandas as pd
 import subprocess
 import tempfile
 
+import pandas as pd
 from bson import ObjectId
 from django_tools.middlewares import threadlocal as ThreadLocal
 from lxml import etree
@@ -16,16 +16,16 @@ from common.ena_utils import generic_helper as ghlper
 from common.ena_utils.ena_helper import EnaSubmissionHelper
 from common.ena_utils.ena_record_synchroniser import EnaRecordSynchroniser
 from common.lookup.lookup import SRA_SAMPLE_TEMPLATE, SRA_SETTINGS
+from common.repositories import credentials as credential_resolver
 from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import (
     get_datetime,
-    get_not_deleted_flag,
     get_env,
-    notify_submission_status,
+    get_not_deleted_flag,
     json_to_pytype,
+    notify_submission_status,
 )
 from common.utils.logger import Logger
-from common.repositories import credentials as credential_resolver
 
 l = Logger()
 ena_service = get_env('ENA_SERVICE')
@@ -144,7 +144,13 @@ def generate_table_records(profile_id=str(), checklist_id=str()):
     return return_dict
 
 
-def submit_sample(profile_id,  target_ids=list(), target_id=None, checklist_id=None, credential_source="user"):
+def submit_sample(
+    profile_id,
+    target_ids=list(),
+    target_id=None,
+    checklist_id=None,
+    credential_source="user",
+):
 
     if target_id:
         target_ids = [target_id]
@@ -176,7 +182,7 @@ def submit_sample(profile_id,  target_ids=list(), target_id=None, checklist_id=N
     # resolves the submitter's own Webin creds (or falls back to COPO default).
     update_info["submitter"] = user.id
     update_info["credential_source"] = credential_source
-    
+
     if not sub:
         sub = dict()
         sub["date_created"] = dt
@@ -242,13 +248,17 @@ def delete_sample_records(profile_id, target_ids=list(), target_id=None):
     ]
     message = str()
     if sample_with_biosample:
-        sample_with_biosample_html = [f'<strong>{x}</strong>' for x in sample_with_biosample]
+        sample_with_biosample_html = [
+            f'<strong>{x}</strong>' for x in sample_with_biosample
+        ]
         message = (
             "Sample records cannot be deleted because they have already been submitted to ENA: "
             f"{render_html_list(sample_with_biosample_html)}"
         )
     if sample_with_processing:
-        sample_with_processing_html = [f'<strong>{x}</strong>' for x in sample_with_processing]
+        sample_with_processing_html = [
+            f'<strong>{x}</strong>' for x in sample_with_processing
+        ]
         message += (
             "\nSample records cannot be deleted because they are being processed: "
             f"{render_html_list(sample_with_processing_html)}"
@@ -294,14 +304,23 @@ def process_pending_submission():
         }
 
         credentials = credential_resolver.resolve_for_submission(submission, "ena")
-        ena_submission_helper = EnaSubmissionHelper(submission_id=submission_id, profile_id=profile_id, credentials=credentials)
+        ena_submission_helper = EnaSubmissionHelper(
+            submission_id=submission_id, profile_id=profile_id, credentials=credentials
+        )
 
-        samples = Sample(profile_id=profile_id).get_all_records_columns(filter_by={"_id": {"$in": [ObjectId(id) for id in sample_ids]},
-                                                                   "deleted": get_not_deleted_flag()}
-                                                              )
-        
-        sample_processing_ids = {sample["_id"]: sample for sample in samples if sample.get("status", "") == "processing"}
-    
+        samples = Sample(profile_id=profile_id).get_all_records_columns(
+            filter_by={
+                "_id": {"$in": [ObjectId(id) for id in sample_ids]},
+                "deleted": get_not_deleted_flag(),
+            }
+        )
+
+        sample_processing_ids = {
+            sample["_id"]: sample
+            for sample in samples
+            if sample.get("status", "") == "processing"
+        }
+
         if sample_processing_ids:
             # Update the status of the samples to 'sending'
             # Sample(profile_id=profile_id).get_collection_handle().update_many(

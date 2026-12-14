@@ -9,21 +9,22 @@ To generate the 'standards_map.json' file:
    '/common/schema_versions/isa_mappings/' directory
 '''
 
+import json
+import os
+from io import BytesIO
+
+import pandas as pd
+import requests
+from django.conf import settings
+from django.core.management import BaseCommand
+
 from common.lookup import lookup as lk
-from common.schemas.utils.data_utils import get_copo_schema
 from common.schema_versions.lookup.dtol_lookups import (
     DTOL_ENA_MAPPINGS,
     DTOL_RULES,
     DTOL_UNITS,
 )
-from django.conf import settings
-from django.core.management import BaseCommand
-from io import BytesIO
-
-import json
-import os
-import pandas as pd
-import requests
+from common.schemas.utils.data_utils import get_copo_schema
 
 
 # The class must be named Command, and subclass BaseCommand
@@ -626,7 +627,7 @@ class Command(BaseCommand):
             schema_data = self.read_json_file(schema_file_path)
 
             # Update schema standards using schema data
-            for entry in schema_data:                
+            for entry in schema_data:
                 # Extract the key (i.e. field name) from the 'id' field
                 key = entry['id'].split('.')[-1]
 

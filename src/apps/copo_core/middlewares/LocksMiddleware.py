@@ -1,4 +1,6 @@
 from src.apps.copo_core.models import ViewLock
+
+
 class LocksMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

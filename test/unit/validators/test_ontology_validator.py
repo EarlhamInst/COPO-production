@@ -17,7 +17,11 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from common.utils.manifest_layout import SEPARATOR_TEXT, remove_blank_rows, remove_guide_rows
+from common.utils.manifest_layout import (
+    SEPARATOR_TEXT,
+    remove_blank_rows,
+    remove_guide_rows,
+)
 from common.validators.ena_validators import ena_checklist_validators
 from common.validators.ena_validators.ena_checklist_validators import OntologyValidator
 
@@ -38,7 +42,6 @@ INVALID = 'not a body part'
 
 
 def new_layout(*samples):
-    # The sheet as `xl.parse` returns it: rows 2-4 are the guide rows
     rows = ['The part of the organism sampled', 'heart', SEPARATOR_TEXT, *samples]
     data = pd.DataFrame({'organism part': rows})
     return remove_blank_rows(remove_guide_rows(data))
@@ -59,17 +62,24 @@ def validate(data):
         flag=True,
         checklist=CHECKLIST,
     )
-    with mock.patch.object(ena_checklist_validators, 'checkOntologyTerm',
-                           side_effect=lambda ontology_id, ancestor, term: term == VALID):
+    with mock.patch.object(
+        ena_checklist_validators,
+        'check_ontology_term',
+        side_effect=lambda ontology_id, ancestor, term: term == VALID,
+    ):
         return validator.validate()
 
 
 def reported_rows(errors):
-    return [int(error.split('at row <strong>')[1].split('</strong>')[0]) for error in errors]
+    return [
+        int(error.split('at row <strong>')[1].split('</strong>')[0]) for error in errors
+    ]
 
 
 @pytest.mark.parametrize('layout, first_row', [(new_layout, 5), (old_layout, 2)])
-def test_invalid_term_in_the_first_sample_is_reported_at_its_spreadsheet_row(layout, first_row):
+def test_invalid_term_in_the_first_sample_is_reported_at_its_spreadsheet_row(
+    layout, first_row
+):
     errors, _, flag, _ = validate(layout(INVALID))
 
     assert flag is False

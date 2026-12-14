@@ -1,9 +1,10 @@
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from rest_framework.decorators import api_view
 from rest_framework.views import APIView
+
 from common.s3.s3Connection import S3Connection as s3
 from src.apps.copo_core.views import web_page_access_checker
-from rest_framework.decorators import api_view
 
 
 @api_view(['GET'])
@@ -45,5 +46,3 @@ def api_file_presigned_urls(request, profile_id):
                 file_url = {"name": file_name, "url": url}
                 urls_list.append(file_url)
         return JsonResponse(urls_list, safe=False)
-
- 

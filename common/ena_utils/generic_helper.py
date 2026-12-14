@@ -1,36 +1,40 @@
+import ftplib
 import os
+import re
+import shlex
+import ssl
+import subprocess
+import tempfile
+import time
+
 import pexpect
 import requests
 from bson import ObjectId
-import common.dal.mongo_util as mutil
+from channels.layers import get_channel_layer
 from django.conf import settings
 from django.utils.html import strip_tags
-from channels.layers import get_channel_layer
+
+import common.dal.mongo_util as mutil
 from common.lookup.copo_enums import Loglvl, Logtype
 from common.utils import helpers
 from common.utils.channels import send_to_group
 from common.utils.logger import Logger
-import ftplib
-import ssl
-import re
-import shlex
-import subprocess
-import tempfile
-import time
 
 lg = Logger()
 from common.utils.helpers import get_env
 
 BASE_DIR = settings.BASE_DIR
 # REPOSITORIES = settings.REPOSITORIES
-ASPERA_PATH = get_env("ASPERA_PATH")  #"/root/.aspera/cli"
+ASPERA_PATH = get_env("ASPERA_PATH")  # "/root/.aspera/cli"
 WEBIN_USER_PASSWORD = get_env('WEBIN_USER_PASSWORD')
 WEBIN_USER = get_env('WEBIN_USER')
+
 
 def _to_plain_text(message):
     # Convert HTML formatting into plain text
     message = re.sub(r'<br\s*/?>|</li>', '; ', str(message))
     return strip_tags(message).strip('; ')
+
 
 def get_submission_handle():
     return mutil.get_collection_ref('SubmissionCollection')
@@ -107,7 +111,7 @@ def logging_error(message=str(), submission_id=str()):
     :return:
     """
     lg.error('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
- 
+
     return True
 
 
@@ -122,7 +126,9 @@ def log_general_info(message):
     :return:
     """
 
-    lg.log('[Submission:] ' + _to_plain_text(message), level=Loglvl.INFO, type=Logtype.FILE)
+    lg.log(
+        '[Submission:] ' + _to_plain_text(message), level=Loglvl.INFO, type=Logtype.FILE
+    )
 
     return True
 
@@ -134,7 +140,11 @@ def log_general_error(message):
     :return:
     """
     try:
-        lg.log('[Submission: ] ' + _to_plain_text(message), level=Loglvl.ERROR, type=Logtype.FILE)
+        lg.log(
+            '[Submission: ] ' + _to_plain_text(message),
+            level=Loglvl.ERROR,
+            type=Logtype.FILE,
+        )
     except Exception as e:
         return False
 
@@ -310,7 +320,10 @@ def notify_tagged_seq_status(
     send_to_group(channel_layer, group_name, event)
     return True
 
-def notify_ena_object_status(action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()):
+
+def notify_ena_object_status(
+    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
+):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py
     if checklist_id.startswith("ERC"):
         group_name = 'read_status_%s' % data["profile_id"]
@@ -327,13 +340,23 @@ def notify_ena_object_status(action="message", msg=str(), data={}, html_id="", p
     send_to_group(channel_layer, group_name, event)
     return True
 
-def notify_singlecell_status(action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()):
+
+def notify_singlecell_status(
+    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
+):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {"type": "msg", "action": action, "message": msg, "data": data, "html_id": html_id}
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
     channel_layer = get_channel_layer()
     group_name = 'singlecell_status_%s' % data["profile_id"]
     send_to_group(channel_layer, group_name, event)
     return True
+
 
 def notify_transfer_status(profile_id=str(), submission_id=str(), status_message=str()):
     """
@@ -464,7 +487,7 @@ def get_study_status(user_token=str(), pass_word=str(), project_accession=str())
     if not response.status_code == 200:
         log_general_error(
             f"Error fetching study status for {project_accession}: {response.status_code} {response.text}"
-        )   
+        )
         return list()
 
     return response.json()
@@ -486,6 +509,7 @@ def touch_files(file_paths=list()):
             log_general_error('Error touching file ' + path + ' ' + str(e))
 
     return True
+
 
 def _notify_transfer_method(method, message, profile_id=""):
     """Send transfer method notification to frontend via channels."""
@@ -539,8 +563,14 @@ def _notify_transfer_progress(method, file_path, pct, profile_id, extra=None):
 ENA_UPLOAD_TIMEOUT_SECONDS = 48 * 60 * 60
 
 
-def _transfer_via_aspera(remote_path, file_paths, submission_id="", profile_id="",
-                         webin_user=None, webin_password=None):
+def _transfer_via_aspera(
+    remote_path,
+    file_paths,
+    submission_id="",
+    profile_id="",
+    webin_user=None,
+    webin_password=None,
+):
     """Attempt file transfer to ENA using Aspera CLI. Returns True on success.
     No progress reporting on this path -- ascp's progress output is PTY-only and
     fragile under subprocess. The FTP fallback emits real byte-level progress.
@@ -553,16 +583,32 @@ def _transfer_via_aspera(remote_path, file_paths, submission_id="", profile_id="
     ascp_bin = f"{ASPERA_PATH}/bin/ascp"
     ascp_key = f"{ASPERA_PATH}/etc/asperaweb_id_dsa.openssh"
     # -P 33001 = ENA's documented Aspera SSH/FASP control port.
-    cmd = [
-        ascp_bin, "-P", "33001", "-l", "300M", "-i", ascp_key, "-d",
-    ] + list(file_paths) + [f"{webin_user}:{remote_path}"]
+    cmd = (
+        [
+            ascp_bin,
+            "-P",
+            "33001",
+            "-l",
+            "300M",
+            "-i",
+            ascp_key,
+            "-d",
+        ]
+        + list(file_paths)
+        + [f"{webin_user}:{remote_path}"]
+    )
     ascp_env = {**os.environ, "ASPERA_SCP_PASS": webin_password}
 
-    _notify_transfer_method("Aspera", f'Commencing transfer of {" ".join(file_paths)} to ENA', profile_id)
+    _notify_transfer_method(
+        "Aspera", f'Commencing transfer of {" ".join(file_paths)} to ENA', profile_id
+    )
 
     try:
         output = subprocess.check_output(
-            cmd, env=ascp_env, stderr=subprocess.STDOUT, timeout=ENA_UPLOAD_TIMEOUT_SECONDS
+            cmd,
+            env=ascp_env,
+            stderr=subprocess.STDOUT,
+            timeout=ENA_UPLOAD_TIMEOUT_SECONDS,
         )
         lg.log(output)
         _notify_transfer_method(
@@ -600,8 +646,14 @@ def _write_netrc_file(host, login, password):
     return path
 
 
-def _transfer_via_ftp(remote_path, file_paths, submission_id="", profile_id="",
-                      webin_user=None, webin_password=None):
+def _transfer_via_ftp(
+    remote_path,
+    file_paths,
+    submission_id="",
+    profile_id="",
+    webin_user=None,
+    webin_password=None,
+):
     """Attempt file transfer to ENA using FTP via curl. Returns True on success.
 
     webin_user/webin_password default to COPO's shared env credentials so the
@@ -612,21 +664,27 @@ def _transfer_via_ftp(remote_path, file_paths, submission_id="", profile_id="",
     # FTP basic-auth wants just the Webin token (before '@'), not the full domain.
     webin_token = webin_user.split("@")[0]
     ftp_host = "webin2.ebi.ac.uk"
-    
+
     # File names are appended directly to `remote_path` so, it must end with a
-    # slash separator for example 'abc/reads', otherwise a file upload 
+    # slash separator for example 'abc/reads', otherwise a file upload
     # like 'abc/readsfile.fq.gz' would be incorrect
     if remote_path and not remote_path.endswith('/'):
         remote_path += '/'
-        
+
     ftp_base = f"ftp://{ftp_host}/{remote_path}"
 
     netrc_path = _write_netrc_file(ftp_host, webin_token, webin_password)
     try:
         return _do_ftp_transfers(
-            ftp_base, file_paths, netrc_path, submission_id, profile_id,
-            ftp_host=ftp_host, remote_path=remote_path,
-            login=webin_token, password=webin_password,
+            ftp_base,
+            file_paths,
+            netrc_path,
+            submission_id,
+            profile_id,
+            ftp_host=ftp_host,
+            remote_path=remote_path,
+            login=webin_token,
+            password=webin_password,
         )
     finally:
         os.remove(netrc_path)
@@ -649,8 +707,9 @@ def _remote_ftp_size(ftp_host, remote_file, login, password, timeout=20):
     existed.
     """
     try:
-        ftp = ftplib.FTP_TLS(ftp_host, timeout=timeout,
-                             context=ssl.create_default_context())
+        ftp = ftplib.FTP_TLS(
+            ftp_host, timeout=timeout, context=ssl.create_default_context()
+        )
     except Exception as e:
         lg.error(f'FTP size probe could not connect to {ftp_host}: {e}')
         return 0
@@ -681,29 +740,46 @@ def _build_ftp_upload_cmd(file_path, ftp_url, netrc_path, resume_from=0):
     """
     # -# emits a progress bar to stderr; -N disables output buffering so we see it in real time
     cmd = [
-        "curl", "-#", "-N", "-T", file_path,
+        "curl",
+        "-#",
+        "-N",
+        "-T",
+        file_path,
         ftp_url,
-        "--netrc-file", netrc_path,
+        "--netrc-file",
+        netrc_path,
         "--ftp-create-dirs",
         # Explicit FTPS: fail rather than fall back to clear text if TLS can't
         # be negotiated, so the Webin password and data are never sent unencrypted.
         "--ssl-reqd",
-        "--retry", "3",
-        "--retry-delay", "5",
+        "--retry",
+        "3",
+        "--retry-delay",
+        "5",
     ]
     if resume_from > 0:
         cmd += ["-C", "-"]
     return cmd
 
 
-def _do_ftp_transfers(ftp_base, file_paths, netrc_path, submission_id, profile_id,
-                      ftp_host=None, remote_path="", login=None, password=None):
+def _do_ftp_transfers(
+    ftp_base,
+    file_paths,
+    netrc_path,
+    submission_id,
+    profile_id,
+    ftp_host=None,
+    remote_path="",
+    login=None,
+    password=None,
+):
     for file_path in file_paths:
         file_name = os.path.basename(file_path)
         ftp_url = f"{ftp_base}{file_name}"
         resume_from = (
             _remote_ftp_size(ftp_host, f"{remote_path}{file_name}", login, password)
-            if ftp_host and login else 0
+            if ftp_host and login
+            else 0
         )
         cmd = _build_ftp_upload_cmd(file_path, ftp_url, netrc_path, resume_from)
 
@@ -731,7 +807,9 @@ def _do_ftp_transfers(ftp_base, file_paths, netrc_path, submission_id, profile_i
             )
         except Exception as e:
             lg.error(f'FTP spawn failed for {file_path}: {e}')
-            _notify_transfer_method("FTP", f'Transfer failed for {file_path}', profile_id)
+            _notify_transfer_method(
+                "FTP", f'Transfer failed for {file_path}', profile_id
+            )
             return False
 
         try:
@@ -741,7 +819,9 @@ def _do_ftp_transfers(ftp_base, file_paths, netrc_path, submission_id, profile_i
                 if time.time() > deadline:
                     proc.kill()
                     lg.error(f'FTP transfer timed out for {file_path}')
-                    _notify_transfer_method("FTP", f'Transfer timed out for {file_path}', profile_id)
+                    _notify_transfer_method(
+                        "FTP", f'Transfer timed out for {file_path}', profile_id
+                    )
                     return False
                 chunk = proc.stderr.read(64)
                 if not chunk:
@@ -767,19 +847,25 @@ def _do_ftp_transfers(ftp_base, file_paths, netrc_path, submission_id, profile_i
                         last_pct = pct
             rc = proc.wait()
             if rc != 0:
-                err_tail = (proc.stdout.read() if proc.stdout else b"")
+                err_tail = proc.stdout.read() if proc.stdout else b""
                 lg.error(f'FTP transfer failed (rc={rc}) for {file_path}: {err_tail!r}')
-                _notify_transfer_method("FTP", f'Transfer failed for {file_path}', profile_id)
+                _notify_transfer_method(
+                    "FTP", f'Transfer failed for {file_path}', profile_id
+                )
                 return False
             _notify_transfer_progress("FTP", file_path, 100, profile_id, {"done": True})
-            _notify_transfer_method("FTP", f'Transfer of {file_path} completed', profile_id)
+            _notify_transfer_method(
+                "FTP", f'Transfer of {file_path} completed', profile_id
+            )
         except Exception as e:
             try:
                 proc.kill()
             except Exception:
                 pass
             lg.error(f'FTP transfer error for {file_path}: {e}')
-            _notify_transfer_method("FTP", f'Transfer failed for {file_path}', profile_id)
+            _notify_transfer_method(
+                "FTP", f'Transfer failed for {file_path}', profile_id
+            )
             return False
 
     return True
@@ -800,23 +886,41 @@ def transfer_to_ena(remote_path, file_paths=list(), **kwargs):
     logging_info(message, submission_id)
 
     # Try Aspera first, fall back to FTP if it fails
-    if _transfer_via_aspera(remote_path, file_paths, submission_id, profile_id,
-                            webin_user=webin_user, webin_password=webin_password):
+    if _transfer_via_aspera(
+        remote_path,
+        file_paths,
+        submission_id,
+        profile_id,
+        webin_user=webin_user,
+        webin_password=webin_password,
+    ):
         return True
 
-    _notify_transfer_method("FTP", "Aspera unavailable, falling back to FTP", profile_id)
+    _notify_transfer_method(
+        "FTP", "Aspera unavailable, falling back to FTP", profile_id
+    )
     lg.log(f'Aspera failed, falling back to FTP for {" ".join(file_paths)}')
 
-    if _transfer_via_ftp(remote_path, file_paths, submission_id, profile_id,
-                         webin_user=webin_user, webin_password=webin_password):
+    if _transfer_via_ftp(
+        remote_path,
+        file_paths,
+        submission_id,
+        profile_id,
+        webin_user=webin_user,
+        webin_password=webin_password,
+    ):
         return True
 
     lg.error(f'{" ".join(file_paths)} was not uploaded to ENA via Aspera or FTP')
-    _notify_transfer_method("FTP", f'All transfer methods failed for {" ".join(file_paths)}', profile_id)
+    _notify_transfer_method(
+        "FTP", f'All transfer methods failed for {" ".join(file_paths)}', profile_id
+    )
     return False
 
 
-def transfer_to_ena_old(webin_user, pass_word, remote_path, file_paths=list(), **kwargs):
+def transfer_to_ena_old(
+    webin_user, pass_word, remote_path, file_paths=list(), **kwargs
+):
     """
     function transfers files to ENA using Aspera CLI
     :param webin_user:

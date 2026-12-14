@@ -1,17 +1,16 @@
 import json
-import pymongo
 import re
-import requests
-
-from bson import ObjectId
 from datetime import datetime
+
+import pymongo
+import requests
+from bson import ObjectId
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from jsonpickle import encode
 from lxml import etree
-from django.http import HttpResponse
 from rest_framework import status
 
 from common.dal.mongo_util import cursor_to_list_str2
@@ -19,14 +18,17 @@ from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
 from common.ena_utils.generic_helper import get_study_status
 from common.lookup.lookup import SRA_SUBMISSION_MODIFY_TEMPLATE, SRA_SUBMISSION_TEMPLATE
-from common.utils.helpers import get_group_membership_asString, get_datetime, get_env
+from common.utils.helpers import get_datetime, get_env, get_group_membership_as_string
 from common.utils.logger import Logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
-from src.apps.copo_core.models import Banner
-from src.apps.copo_core.models import SequencingCentre, ProfileType
+from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
+from src.apps.copo_core.profile_type_hooks import (
+    get_all_profile_card_fields,
+    get_all_profile_page_scripts,
+    get_profile_type_hooks,
+)
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
-
 
 l = Logger()
 
@@ -34,7 +36,7 @@ l = Logger()
 @login_required
 def copo_profile_index(request):
     # Banner and groups
-    member_groups = get_group_membership_asString()
+    member_groups = get_group_membership_as_string()
     banner = Banner.objects.filter(active=True)
 
     if len(banner) > 0:
@@ -60,40 +62,58 @@ def copo_profile_index(request):
     excluded_shared_profileIDs = list()
 
     # Get/load 8 profiles on downwards scroll
-    existing_profiles_paginated = Profile() \
-        .get_collection_handle() \
-        .aggregate([
-            {"$match": {"_id": {"$in": list(shared_profiles_mapping.keys())}}},
-            {"$addFields": {
-                "submission_profile_id": {
-                    "$convert": {
-                        "input": "$_id",
-                        "to": "string",
-                        "onError": 0
-                    }
-                }
-            }
-            },
-            {"$lookup":
+    existing_profiles_paginated = (
+        Profile()
+        .get_collection_handle()
+        .aggregate(
+            [
+                {"$match": {"_id": {"$in": list(shared_profiles_mapping.keys())}}},
                 {
-                    "from": 'SubmissionCollection',
-                    "localField": "submission_profile_id",
-                    "foreignField": "profile_id",
-                    "pipeline": [
-                        { "$match" : 
-                         {"$expr": { "$eq": [ "ena", "$repository" ] }}
-                        } ],
-                    "as": "submission"
-                }
-             },
-            {"$unwind": {'path': '$submission', "preserveNullAndEmptyArrays": True}},
-            {"$sort":  {"date_created": pymongo.DESCENDING}},
-            {"$skip": db_skip_num},
-            {"$limit": num_of_profiles_per_page},
-            {"$project": {"study_status": "$submission.accessions.project.status", "study_release_date": "$submission.accessions.project.release_date",
-                          "sequencing_centre": 1, "title": 1, "description": 1, "associated_type": 1, "type": 1, "date_created": 1, "date_modified": 1}}
-        ])
-    
+                    "$addFields": {
+                        "submission_profile_id": {
+                            "$convert": {"input": "$_id", "to": "string", "onError": 0}
+                        }
+                    }
+                },
+                {
+                    "$lookup": {
+                        "from": 'SubmissionCollection',
+                        "localField": "submission_profile_id",
+                        "foreignField": "profile_id",
+                        "pipeline": [
+                            {"$match": {"$expr": {"$eq": ["ena", "$repository"]}}}
+                        ],
+                        "as": "submission",
+                    }
+                },
+                {
+                    "$unwind": {
+                        'path': '$submission',
+                        "preserveNullAndEmptyArrays": True,
+                    }
+                },
+                {"$sort": {"date_created": pymongo.DESCENDING}},
+                {"$skip": db_skip_num},
+                {"$limit": num_of_profiles_per_page},
+                {
+                    "$project": {
+                        "study_status": "$submission.accessions.project.status",
+                        "study_release_date": "$submission.accessions.project.release_date",
+                        "sequencing_centre": 1,
+                        "title": 1,
+                        "description": 1,
+                        "associated_type": 1,
+                        "type": 1,
+                        "date_created": 1,
+                        "date_modified": 1,
+                        # Fields that the profile types' cards read (see `get_profile_card`)
+                        **{field: 1 for field in get_all_profile_card_fields()},
+                    }
+                },
+            ]
+        )
+    )
+
     profile_page = cursor_to_list_str2(
         existing_profiles_paginated, use_underscore_in_id=False
     )
@@ -134,6 +154,11 @@ def copo_profile_index(request):
 
     schema_map = dict()
     for profile in profile_page:
+        # Add details to the profile based on the profile type
+        profile['card'] = get_profile_type_hooks(
+            profile.get('type') or profile.get('shared_type')
+        ).get_profile_card(profile)
+
         profile_type = profile.get('type', '')
         if type not in schema_map:
             schema = Profile().get_component_schema(profile_type=profile_type)
@@ -154,6 +179,8 @@ def copo_profile_index(request):
         context['profile_types'] = get_all_profile_types_for_options_for_user(
             request.user
         )
+        # Scripts that profile types add to the page (see `ProfileTypeHooks`)
+        context['profile_type_scripts'] = get_all_profile_page_scripts()
         return render(request, 'copo/profile/copo_profile_index.html', context)
     else:
         # Set up the profile grids that are loaded when a user scrolls down the web page
@@ -251,14 +278,18 @@ def delete_profile(request):
     response = HttpResponse(content_type="application/json")
     response.status_code = 200
     profile_undeleted = []
+    feedback = {}
 
     if not profile_id:
         response.status_code = 405
     else:
-        if not Profile().validate_and_delete(profile_id):
+        feedback = Profile().validate_and_delete(profile_id)
+        if feedback.get('status') == 'error':
             profile_undeleted.append(profile_id)
             response.status_code = 405
-    undeleted_json = json.dumps({"undeleted": [profile_undeleted]})
+    undeleted_json = json.dumps(
+        {"undeleted": [profile_undeleted], 'action_feedback': feedback}
+    )
     response.write(undeleted_json)
     return response
 

@@ -7,8 +7,10 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('copo_core', '0005_alter_userdetails_options'),
-        ('copo_core', '0006_rename_isapprovalrequired_associatedprofiletype_is_approval_required_and_more'),
+        (
+            'copo_core',
+            '0006_rename_isapprovalrequired_associatedprofiletype_is_approval_required_and_more',
+        ),
     ]
 
-    operations = [
-    ]
+    operations = []

@@ -1,8 +1,13 @@
-import requests
 import xml.etree.ElementTree as ET
 
+import requests
 from requests.exceptions import ConnectionError, RequestException, Timeout
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from common.dal.copo_da import EnaReadPlatformCollection
 from common.utils.helpers import (
@@ -10,7 +15,6 @@ from common.utils.helpers import (
     get_not_deleted_flag,
 )
 from common.utils.logger import Logger
-
 
 l = Logger()
 
@@ -59,9 +63,12 @@ Example structure of the XML to be parsed
 </xs:schema>
 '''
 
+
 @retry(
     stop=stop_after_attempt(MAX_ATTEMPTS),
-    wait=wait_exponential(multiplier=1, min=2, max=10),  # e.g. 2s, 4s, ... between attempts
+    wait=wait_exponential(
+        multiplier=1, min=2, max=10
+    ),  # e.g. 2s, 4s, ... between attempts
     retry=retry_if_exception_type((Timeout, ConnectionError)),
     reraise=True,
 )
@@ -133,9 +140,11 @@ class EnaReadPlatformHandler:
                 # Extract local type name e.g. com:type454Model -> type454Model
                 type_name = type_ref.split(':')[-1]
                 instrument_values = model_map.get(type_name, [])
-                
+
                 # Omit 'unspecified' from the list of instruments if present
-                instrument_values = [v for v in instrument_values if v.lower() != 'unspecified']
+                instrument_values = [
+                    v for v in instrument_values if v.lower() != 'unspecified'
+                ]
 
                 platform = {
                     'platform': platform_name,

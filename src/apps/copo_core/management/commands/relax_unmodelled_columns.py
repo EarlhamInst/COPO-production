@@ -47,25 +47,36 @@ def get_tables_and_modelled_columns():
 
 
 class Command(BaseCommand):
-    help = ("Drop NOT NULL from columns that other branches' migrations added but this "
-            "branch's models don't define (local databases only)")
+    help = (
+        "Drop NOT NULL from columns that other branches' migrations added but this "
+        "branch's models don't define (local databases only)"
+    )
 
     def add_arguments(self, parser):
-        parser.add_argument('--dry-run', action='store_true',
-                            help='List the columns without changing them')
+        parser.add_argument(
+            '--dry-run',
+            action='store_true',
+            help='List the columns without changing them',
+        )
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
-            raise CommandError('relax_unmodelled_columns only runs with DEBUG=True (local databases)')
+            raise CommandError(
+                'relax_unmodelled_columns only runs with DEBUG=True (local databases)'
+            )
         if connection.vendor != 'postgresql':
-            self.stdout.write(f'Skipped: only PostgreSQL is supported, not {connection.vendor}')
+            self.stdout.write(
+                f'Skipped: only PostgreSQL is supported, not {connection.vendor}'
+            )
             return
 
         quote = connection.ops.quote_name
         relaxed = []
         with connection.cursor() as cursor:
             existing_tables = set(connection.introspection.table_names(cursor))
-            for table, modelled_columns in sorted(get_tables_and_modelled_columns().items()):
+            for table, modelled_columns in sorted(
+                get_tables_and_modelled_columns().items()
+            ):
                 if table not in existing_tables:
                     continue
                 cursor.execute(UNMODELLED_REQUIRED_COLUMNS_SQL, [table])
@@ -73,7 +84,9 @@ class Command(BaseCommand):
                     if column in modelled_columns:
                         continue
                     if not options['dry_run']:
-                        cursor.execute(f'ALTER TABLE {quote(table)} ALTER COLUMN {quote(column)} DROP NOT NULL')
+                        cursor.execute(
+                            f'ALTER TABLE {quote(table)} ALTER COLUMN {quote(column)} DROP NOT NULL'
+                        )
                     relaxed.append(f'{table}.{column}')
 
         if not relaxed:

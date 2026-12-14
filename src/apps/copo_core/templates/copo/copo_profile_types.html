@@ -60,7 +60,7 @@ const component_def = {
       buttonLabel: '{{ component.button_label|default:"" }}',
       schema_name: '{{ component.schema_name }}',
       tableID: '{{ component.table_id }}',
-      url: "{% if component.reverse_url and component.schema_name %}{% url component.reverse_url  schema_name=component.schema_name  profile_id='999' ui_component=component.name  %}{% elif component.reverse_url %}{% url component.reverse_url  profile_id='999' ui_component=component.name %}{% endif %}",
+      url: "{% if component.schema_name %}{% url 'copo_schema_submission:copo_schema_component' profile_id='999' ui_component=component.name %}{% elif component.reverse_url %}{% url component.reverse_url  profile_id='999' ui_component=component.name %}{% endif %}",
       semanticIcon: '{{ component.widget_icon|default:"" }}',
       iconClass: '{{ component.widget_icon_class|default:"" }}',
       materialIcon: '{{ component.material_icon|default:"" }}',

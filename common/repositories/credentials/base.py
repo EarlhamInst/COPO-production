@@ -72,10 +72,11 @@ def all_providers() -> list:
 
 # --- provider ABC ----------------------------------------------------------
 
+
 class RepositoryCredentialProvider(ABC):
-    key: str = ""            # matches the repository=="..." branches (e.g. "ena")
-    label: str = ""          # human-facing name for the UI
-    fields: list = []        # list[CredentialField]
+    key: str = ""  # matches the repository=="..." branches (e.g. "ena")
+    label: str = ""  # human-facing name for the UI
+    fields: list = []  # list[CredentialField]
 
     def normalize(self, values: dict) -> dict:
         """Map raw form input to the canonical shape used everywhere else.
@@ -111,9 +112,7 @@ class RepositoryCredentialProvider(ABC):
                 # back to COPO's account if they turn out to be wrong. That is
                 # the accountability rule — a silent downgrade would submit a
                 # user's data under COPO's identity without their knowledge.
-                return ResolvedCredentials(
-                    repo_key=self.key, source="user", values=own
-                )
+                return ResolvedCredentials(repo_key=self.key, source="user", values=own)
 
         default = self.default_credentials()
         if default is None:
@@ -127,18 +126,21 @@ class RepositoryCredentialProvider(ABC):
 
 # --- storage (encrypted at rest) ------------------------------------------
 
+
 def _secret_field_names(provider: RepositoryCredentialProvider) -> set:
     return {f.name for f in provider.fields if f.secret}
 
 
-def save_user_credentials(user, repo_key: str, values: dict,
-                          validate: bool = True) -> tuple:
+def save_user_credentials(
+    user, repo_key: str, values: dict, validate: bool = True
+) -> tuple:
     """Persist a user's own credentials for a repo, encrypting secret fields.
 
     Returns (ok: bool, message: str). When validate=True the credentials are
     checked against the live repository before the row is marked valid.
     """
     import json
+
     from common.utils import credential_crypto
     from src.apps.copo_core.models import UserRepositoryCredential
 
@@ -167,12 +169,11 @@ def save_user_credentials(user, repo_key: str, values: dict,
 def load_user_credentials(user, repo_key: str) -> Optional[dict]:
     """Return the user's decrypted credential values for a repo, or None."""
     import json
+
     from common.utils import credential_crypto
     from src.apps.copo_core.models import UserRepositoryCredential
 
-    row = UserRepositoryCredential.objects.filter(
-        user=user, repo_key=repo_key
-    ).first()
+    row = UserRepositoryCredential.objects.filter(user=user, repo_key=repo_key).first()
     if row is None or not row.payload:
         return None
     return json.loads(credential_crypto.decrypt(row.payload))

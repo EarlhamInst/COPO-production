@@ -1,8 +1,8 @@
 from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
-from django.conf.urls.static import static
 
 import src.apps.copo_core.views as views
 from src.apps.copo_landing_page import views as landing_views
@@ -28,10 +28,27 @@ urlpatterns = [
         include('src.apps.copo_read_submission.urls', namespace='copo_read_submission'),
     ),
     path(
-        'copo/copo_single_cell/',
+        settings.SCHEMA_SUBMISSION_URL_PREFIX,
         include(
-            'src.apps.copo_single_cell_submission.urls',
+            'src.apps.copo_schema_submission.urls',
+            namespace='copo_schema_submission',
+        ),
+    ),
+    # The app's old namespace, so that `Component.reverse_url` values saved
+    # before the app was renamed still reverse. Re-running `setup_profile_types`
+    # saves the new namespace
+    path(
+        settings.SCHEMA_SUBMISSION_URL_PREFIX,
+        include(
+            'src.apps.copo_schema_submission.urls',
             namespace='copo_single_cell_submission',
+        ),
+    ),
+    path(
+        settings.SCHEMA_SUBMISSION_LEGACY_URL_PREFIX,
+        include(
+            'src.apps.copo_schema_submission.urls',
+            namespace='copo_schema_submission_legacy',
         ),
     ),
     path(
@@ -74,7 +91,9 @@ urlpatterns = [
     ),
     path(
         'copo/copo_accessions_schema/',
-        include('src.apps.copo_accessions_schema.urls', namespace='copo_accession_schema'),
+        include(
+            'src.apps.copo_accessions_schema.urls', namespace='copo_accession_schema'
+        ),
     ),
     path(
         'copo/tol_dashboard/',

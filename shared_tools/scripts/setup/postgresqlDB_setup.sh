@@ -18,7 +18,7 @@ python manage.py makemigrations
 python manage.py makemigrations allauth
 python manage.py migrate
 python manage.py setup_groups
-python manage.py setup_schemas
+python manage.py setup_form_schemas
 python manage.py createcachetable
 python manage.py social_accounts
 python manage.py setup_sequencing_centres

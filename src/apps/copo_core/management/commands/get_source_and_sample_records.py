@@ -1,14 +1,15 @@
-from collections import defaultdict
 import os
+import urllib.parse
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
 import pandas as pd
 import pymongo
-import urllib.parse
-import common.schemas.utils.data_utils as d_utils
-
-from datetime import datetime
 from django.core.management import BaseCommand
-from pathlib import Path
 from tabulate import tabulate
+
+import common.schemas.utils.data_utils as d_utils
 
 '''
 To run this Django command, get_source_and_sample_records, execute the following in the terminal:

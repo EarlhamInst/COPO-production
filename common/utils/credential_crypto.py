@@ -52,6 +52,5 @@ def decrypt(token: str) -> str:
         return _get_fernet().decrypt(token.encode("utf-8")).decode("utf-8")
     except InvalidToken as exc:
         raise CredentialEncryptionError(
-            "Stored credential could not be decrypted (wrong key or corrupted "
-            "data)."
+            "Stored credential could not be decrypted (wrong key or corrupted " "data)."
         ) from exc

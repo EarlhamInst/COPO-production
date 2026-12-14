@@ -18,13 +18,20 @@ def test_note_lists_the_repository_files_first_then_the_other_repositories():
 
 
 def test_note_for_a_repository_without_data_files_only_lists_the_others():
-    note = render_repository_files_note({'zenodo': FILES_BY_REPOSITORY['zenodo']}, 'ena')
+    note = render_repository_files_note(
+        {'zenodo': FILES_BY_REPOSITORY['zenodo']}, 'ena'
+    )
 
-    assert note == 'Data files submitted separately to <strong>Zenodo</strong>: <ul><li>Index 1 file</li></ul>'
+    assert (
+        note
+        == 'Data files submitted separately to <strong>Zenodo</strong>: <ul><li>Index 1 file</li></ul>'
+    )
 
 
 def test_file_labels_are_escaped():
-    note = render_repository_files_note({'ena': {'label': 'ENA', 'files': ['<b>file</b>']}}, 'ena')
+    note = render_repository_files_note(
+        {'ena': {'label': 'ENA', 'files': ['<b>file</b>']}}, 'ena'
+    )
 
     assert '&lt;b&gt;file&lt;/b&gt;' in note
 

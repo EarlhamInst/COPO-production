@@ -1,15 +1,16 @@
+import logging
+
 import boto3
+from boto3.s3.transfer import TransferConfig
 from botocore.config import Config
-from botocore.exceptions import ClientError, EndpointConnectionError, BotoCoreError
+from botocore.exceptions import BotoCoreError, ClientError, EndpointConnectionError
 from django.conf import settings as s
 from django_tools.middlewares.threadlocal import get_current_request
+
+from common.dal.copo_da import DataFileChecksum, EnaFileTransfer
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import notify_read_status
+from common.utils.helpers import get_env, notify_read_status
 from common.utils.logger import Logger
-from boto3.s3.transfer import TransferConfig
-import logging
-from common.dal.copo_da import EnaFileTransfer, DataFileChecksum
-from common.utils.helpers import get_env
 from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
 
 
@@ -310,8 +311,8 @@ class S3Connection:
 
     def validate_and_delete(self, target_id=str(), target_ids=list()):
         from common.ena_utils.FileTransferUtils import (
-            get_transfer_status,
             TransferStatus,
+            get_transfer_status,
         )
 
         bucket_name = self.profile_id
@@ -325,14 +326,15 @@ class S3Connection:
             # ok to delete the file if there is no need to transfer to ENA
             enaFile = filestatus_map.get(f"{bucket_name}/{key}")
             file_transfer_status = get_transfer_status(enaFile) if enaFile else None
-            
+
             if (
                 not enaFile
                 or (
                     file_transfer_status is not None
                     and file_transfer_status >= TransferStatus.DOWNLOADED_TO_LOCAL
                 )
-                or file_transfer_status in [
+                or file_transfer_status
+                in [
                     TransferStatus.ARCHIVE_TRANSFERRED_TO_ENA,
                     TransferStatus.ARCHIVE_COMPLETED_VALIDATION_IN_ENA,
                 ]

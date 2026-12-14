@@ -1,9 +1,10 @@
 import logging
 import os
-import pymongo
-import requests
 import urllib.parse
 import xml.etree.ElementTree as ET
+
+import pymongo
+import requests
 
 
 def main():
@@ -127,7 +128,9 @@ def main():
     if child_project_accessions_to_be_added:
         # Output to a file
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        output_path = os.path.join(script_dir, 'child_project_accessions_to_be_added.txt')
+        output_path = os.path.join(
+            script_dir, 'child_project_accessions_to_be_added.txt'
+        )
         with open(output_path, 'w') as f:
             for accession in child_project_accessions_to_be_added:
                 f.write(f'{accession}\n')

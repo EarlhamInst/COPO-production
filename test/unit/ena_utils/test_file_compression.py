@@ -24,9 +24,13 @@ import pytest
 
 from src.apps.copo_assembly_submission.forms import AssemblyForm
 from src.apps.copo_assembly_submission.utils import assembly_utils
-from src.apps.copo_read_submission.utils.ena_validator.ena_seq_validators import FileSuffixValidator
+from src.apps.copo_read_submission.utils.ena_validator.ena_seq_validators import (
+    FileSuffixValidator,
+)
 from src.apps.copo_seq_annotation_submission.forms import AnnotationFilesForm
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import SEQUENCE_ANNOTATION_TYPES_MAP
+from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+    SEQUENCE_ANNOTATION_TYPES_MAP,
+)
 
 ASSEMBLY_FILE_NAMES = {
     'FASTA': 'genome.fasta',
@@ -34,7 +38,12 @@ ASSEMBLY_FILE_NAMES = {
     'CHROMOSOME_LIST': 'chromosomes.txt',
     'UNLOCALISED_LIST': 'unlocalised.txt',
 }
-SEQUENCE_ANNOTATION_FILE_NAMES = ['features.gff', 'features.tab', 'features.fasta', 'features.bed']
+SEQUENCE_ANNOTATION_FILE_NAMES = [
+    'features.gff',
+    'features.tab',
+    'features.fasta',
+    'features.bed',
+]
 
 
 def offered_files(form, field, ecs_files):
@@ -43,6 +52,7 @@ def offered_files(form, field, ecs_files):
 
 
 # ── Assemblies: gzip only ───────────────────────────────────────────────
+
 
 @pytest.mark.parametrize('file_type, file_name', ASSEMBLY_FILE_NAMES.items())
 def test_gzipped_assembly_file_is_accepted(file_type, file_name):
@@ -62,28 +72,43 @@ def test_bzip2_assembly_file_is_rejected(file_type, file_name):
     error = assembly_utils.get_assembly_file_error(file_type, f'{file_name}.bz2')
 
     assert error.startswith(f'Invalid file <strong>{file_name}.bz2</strong>')
-    assert '.bz2' not in error.split('</summary>')[-1]  # .bz2 is not listed as a valid extension
+    assert (
+        '.bz2' not in error.split('</summary>')[-1]
+    )  # .bz2 is not listed as a valid extension
 
 
 @pytest.mark.parametrize('field', assembly_utils.ASSEMBLY_FILE_FIELDS)
 def test_every_assembly_extension_is_gzip(field):
-    assert all(ext.endswith('.gz') for ext in assembly_utils.ASSEMBLY_FIELD_EXT_MAP[field])
+    assert all(
+        ext.endswith('.gz') for ext in assembly_utils.ASSEMBLY_FIELD_EXT_MAP[field]
+    )
 
 
 def test_assembly_form_offers_only_gzipped_files():
-    ecs_files = ['genome.fasta.gz', 'genome.fasta.bz2', 'genome.fasta',
-                 'chromosomes.txt.gz', 'chromosomes.txt.bz2', 'chromosomes.txt']
+    ecs_files = [
+        'genome.fasta.gz',
+        'genome.fasta.bz2',
+        'genome.fasta',
+        'chromosomes.txt.gz',
+        'chromosomes.txt.bz2',
+        'chromosomes.txt',
+    ]
 
     form = AssemblyForm(ecs_files=ecs_files)
 
     assert offered_files(form, 'fasta', ecs_files) == ['genome.fasta.gz']
     # Chromosome lists only need to be gzipped, so any .gz file is offered
-    assert offered_files(form, 'chromosome_list', ecs_files) == ['genome.fasta.gz', 'chromosomes.txt.gz']
+    assert offered_files(form, 'chromosome_list', ecs_files) == [
+        'genome.fasta.gz',
+        'chromosomes.txt.gz',
+    ]
 
 
 # ── Sequence annotation: uncompressed or gzip ───────────────────────────
 
-SEQUENCE_ANNOTATION_EXTENSIONS = SEQUENCE_ANNOTATION_TYPES_MAP['sequence_annotation']['valid_file_extensions']
+SEQUENCE_ANNOTATION_EXTENSIONS = SEQUENCE_ANNOTATION_TYPES_MAP['sequence_annotation'][
+    'valid_file_extensions'
+]
 
 
 @pytest.mark.parametrize('file_name', SEQUENCE_ANNOTATION_FILE_NAMES)
@@ -104,38 +129,52 @@ def test_bzip2_sequence_annotation_file_is_rejected(file_name):
 def test_sequence_annotation_form_offers_uncompressed_and_gzipped_files_only():
     ecs_files = ['features.tab', 'features.tab.gz', 'features.tab.bz2']
 
-    form = AnnotationFilesForm(ecs_files=ecs_files, annotation_type='sequence_annotation')
+    form = AnnotationFilesForm(
+        ecs_files=ecs_files, annotation_type='sequence_annotation'
+    )
 
     assert offered_files(form, 'file', ecs_files) == ['features.tab', 'features.tab.gz']
 
 
 # ── Decoupled GFF3 annotation: gzip only ────────────────────────────────
 
-@pytest.mark.parametrize('file_name, offered', [
-    ('genes.gff3.gz', True),
-    ('genes.gff3', False),  # Webin-CLI rejects uncompressed GFF3
-    ('genes.gff3.bz2', False),
-])
+
+@pytest.mark.parametrize(
+    'file_name, offered',
+    [
+        ('genes.gff3.gz', True),
+        ('genes.gff3', False),  # Webin-CLI rejects uncompressed GFF3
+        ('genes.gff3.bz2', False),
+    ],
+)
 def test_decoupled_annotation_form_offers_only_gzipped_gff3(file_name, offered):
-    form = AnnotationFilesForm(ecs_files=[file_name], annotation_type='decoupled_annotation')
+    form = AnnotationFilesForm(
+        ecs_files=[file_name], annotation_type='decoupled_annotation'
+    )
 
     assert (offered_files(form, 'file', [file_name]) == [file_name]) is offered
 
 
 # ── Reads: gzip or bzip2 ────────────────────────────────────────────────
 
+
 def validate_read_files(file_names):
     data = pd.DataFrame({'file_name': [file_names]})
-    validator = FileSuffixValidator(profile_id='profile1', fields=[], data=data, errors=[], warnings=[], flag=True)
+    validator = FileSuffixValidator(
+        profile_id='profile1', fields=[], data=data, errors=[], warnings=[], flag=True
+    )
     errors, warnings, flag, _ = validator.validate()
     return errors, flag
 
 
-@pytest.mark.parametrize('file_names', [
-    'reads_1.fastq.gz,reads_2.fastq.gz',
-    'reads_1.fastq.bz2,reads_2.fastq.bz2',  # ENA documents bzip2 for FASTQ
-    'reads.fastq.bz2',
-])
+@pytest.mark.parametrize(
+    'file_names',
+    [
+        'reads_1.fastq.gz,reads_2.fastq.gz',
+        'reads_1.fastq.bz2,reads_2.fastq.bz2',  # ENA documents bzip2 for FASTQ
+        'reads.fastq.bz2',
+    ],
+)
 def test_gzipped_or_bzip2_fastq_files_are_accepted(file_names):
     assert validate_read_files(file_names) == ([], True)
 

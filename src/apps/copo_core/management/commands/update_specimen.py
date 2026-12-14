@@ -1,15 +1,15 @@
-
-from django.core.management import BaseCommand
+import datetime
 import os
 import subprocess
-from common.ena_utils import ena_requests
 import xml.etree.ElementTree as ET
 
-import datetime
+from django.core.management import BaseCommand
+
 from common.dal.mongo_util import cursor_to_list
-from common.dal.sample_da import Source, Sample
-from common.utils.helpers import get_env
+from common.dal.sample_da import Sample, Source
+from common.ena_utils import ena_requests
 from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS, DTOL_UNITS
+from common.utils.helpers import get_env
 from common.utils.logger import Logger
 
 # The class must be named Command, and subclass BaseCommand
@@ -24,8 +24,9 @@ class Command(BaseCommand):
         self.user_token = get_env('WEBIN_USER').split("@")[0]
         # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
         self.ena_service = get_env('ENA_SERVICE')
-        self.ena_sample_retrieval = self.ena_service[:-len(
-            'submit/')]+"samples/"  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
+        self.ena_sample_retrieval = (
+            self.ena_service[: -len('submit/')] + "samples/"
+        )  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
 
     # A command must define handle()
     def handle(self, *args, **options):
@@ -45,7 +46,9 @@ class Command(BaseCommand):
             # retrieve submitted XML for source
             url = self.ena_sample_retrieval + accession
             print(url)
-            registered_source = ena_requests.get(url, self.user_token, self.pass_word).content
+            registered_source = ena_requests.get(
+                url, self.user_token, self.pass_word
+            ).content
 
             # modify XML (remember to change chcklist and project name)
             sour = Source().get_by_specimen(reference_sam["SPECIMEN_ID"])[0]
@@ -60,16 +63,19 @@ class Command(BaseCommand):
             if reference_sam["ORGANISM_PART"] == "WHOLE_ORGANISM":
                 # update db entry, remove value from derived from and add same as
 
-                Sample().update_field("sampleSameAs",
-                                      sour["biosampleAccession"], reference_sam["_id"])
-                Sample().remove_field(
-                    "sampleDerivedFrom", reference_sam["_id"])
-                sample = Sample().get_by_biosampleAccessions(
-                    [reference_sam['biosampleAccession']])[0]
+                Sample().update_field(
+                    "sampleSameAs", sour["biosampleAccession"], reference_sam["_id"]
+                )
+                Sample().remove_field("sampleDerivedFrom", reference_sam["_id"])
+                sample = Sample().get_by_biosample_accessions(
+                    [reference_sam['biosampleAccession']]
+                )[0]
 
                 # retrieve submitted xml
                 url = self.ena_sample_retrieval + reference_sam["biosampleAccession"]
-                registered_sample = ena_requests.get(url, self.user_token, self.pass_word).content
+                registered_sample = ena_requests.get(
+                    url, self.user_token, self.pass_word
+                ).content
 
                 # modify xml
                 self.update_sample_relationship(registered_sample, sample)
@@ -85,13 +91,17 @@ class Command(BaseCommand):
         "COLLECTED_BY" :
             {$exists : false}
         }})'''
-        fromdb = Source().get_collection_handle().find({"date_created": {
-            "$lt": cutoff_date
-        },
-            "sample_type": "dtol_specimen",
-            "COLLECTED_BY":
-                {"$exists": False}
-        })
+        fromdb = (
+            Source()
+            .get_collection_handle()
+            .find(
+                {
+                    "date_created": {"$lt": cutoff_date},
+                    "sample_type": "dtol_specimen",
+                    "COLLECTED_BY": {"$exists": False},
+                }
+            )
+        )
         sub = cursor_to_list(fromdb)
         list_to_update = list()
         for s in sub:
@@ -101,12 +111,18 @@ class Command(BaseCommand):
     def populate_source_fields(self, sampleobj):
         '''populate source in db to copy most of sample fields
         but change organism part and gal sample_id'''
-        fields = {"sample_type": "dtol_specimen", "profile_id": sampleobj['profile_id'],
-                  "TAXON_ID": sampleobj["species_list"][0]["TAXON_ID"]}
+        fields = {
+            "sample_type": "dtol_specimen",
+            "profile_id": sampleobj['profile_id'],
+            "TAXON_ID": sampleobj["species_list"][0]["TAXON_ID"],
+        }
         for item in sampleobj.items():
             try:
                 print(item[0])
-                if item[0] == "COLLECTION_LOCATION" or DTOL_ENA_MAPPINGS[item[0]]['ena']:
+                if (
+                    item[0] == "COLLECTION_LOCATION"
+                    or DTOL_ENA_MAPPINGS[item[0]]['ena']
+                ):
                     if item[0] == "GAL_SAMPLE_ID":
                         fields[item[0]] = "NOT_PROVIDED"
                     elif item[0] == "ORGANISM_PART":
@@ -121,8 +137,9 @@ class Command(BaseCommand):
         doc = ET.fromstring(registered_sample)
         tree = ET.ElementTree(doc)
         attributes_block = tree.find('SAMPLE').find('SAMPLE_ATTRIBUTES')
-        attributes = tree.find('SAMPLE').find(
-            'SAMPLE_ATTRIBUTES').findall('SAMPLE_ATTRIBUTE')
+        attributes = (
+            tree.find('SAMPLE').find('SAMPLE_ATTRIBUTES').findall('SAMPLE_ATTRIBUTE')
+        )
         existing_tags = []
         for attribute in attributes:
             tags_block = attribute.find('TAG')
@@ -132,8 +149,14 @@ class Command(BaseCommand):
                 # check attribute name
                 try:
                     if item[0] == 'COLLECTION_LOCATION':
-                        attribute_name = DTOL_ENA_MAPPINGS['COLLECTION_LOCATION_1']['ena']
-                    elif item[0] in ["DATE_OF_COLLECTION", "DECIMAL_LATITUDE", "DECIMAL_LONGITUDE"]:
+                        attribute_name = DTOL_ENA_MAPPINGS['COLLECTION_LOCATION_1'][
+                            'ena'
+                        ]
+                    elif item[0] in [
+                        "DATE_OF_COLLECTION",
+                        "DECIMAL_LATITUDE",
+                        "DECIMAL_LONGITUDE",
+                    ]:
                         attribute_name = DTOL_ENA_MAPPINGS[item[0]]['ena']
                     # handling annoying edge case below
                     else:
@@ -145,57 +168,65 @@ class Command(BaseCommand):
                         try:
                             # exceptional handling of COLLECTION_LOCATION
                             if item[0] == 'COLLECTION_LOCATION':
-                                attribute_name = DTOL_ENA_MAPPINGS['COLLECTION_LOCATION_1']['ena']
+                                attribute_name = DTOL_ENA_MAPPINGS[
+                                    'COLLECTION_LOCATION_1'
+                                ]['ena']
                                 sample_attribute = ET.SubElement(
-                                    attributes_block, 'SAMPLE_ATTRIBUTE')
+                                    attributes_block, 'SAMPLE_ATTRIBUTE'
+                                )
                                 tag = ET.SubElement(sample_attribute, 'TAG')
                                 tag.text = attribute_name
-                                value = ET.SubElement(
-                                    sample_attribute, 'VALUE')
+                                value = ET.SubElement(sample_attribute, 'VALUE')
                                 value.text = str(item[1]).split('|')[0]
-                                attribute_name = DTOL_ENA_MAPPINGS['COLLECTION_LOCATION_2']['ena']
+                                attribute_name = DTOL_ENA_MAPPINGS[
+                                    'COLLECTION_LOCATION_2'
+                                ]['ena']
                                 sample_attribute = ET.SubElement(
-                                    attributes_block, 'SAMPLE_ATTRIBUTE')
+                                    attributes_block, 'SAMPLE_ATTRIBUTE'
+                                )
                                 tag = ET.SubElement(sample_attribute, 'TAG')
                                 tag.text = attribute_name
-                                value = ET.SubElement(
-                                    sample_attribute, 'VALUE')
-                                value.text = '|'.join(
-                                    str(item[1]).split('|')[1:])
-                            elif item[0] in ["DATE_OF_COLLECTION", "DECIMAL_LATITUDE", "DECIMAL_LONGITUDE"]:
+                                value = ET.SubElement(sample_attribute, 'VALUE')
+                                value.text = '|'.join(str(item[1]).split('|')[1:])
+                            elif item[0] in [
+                                "DATE_OF_COLLECTION",
+                                "DECIMAL_LATITUDE",
+                                "DECIMAL_LONGITUDE",
+                            ]:
                                 attribute_name = DTOL_ENA_MAPPINGS[item[0]]['ena']
                                 sample_attribute = ET.SubElement(
-                                    attributes_block, 'SAMPLE_ATTRIBUTE')
+                                    attributes_block, 'SAMPLE_ATTRIBUTE'
+                                )
                                 tag = ET.SubElement(sample_attribute, 'TAG')
                                 tag.text = attribute_name
-                                value = ET.SubElement(
-                                    sample_attribute, 'VALUE')
-                                value.text = str(
-                                    item[1]).lower().replace("_", " ")
+                                value = ET.SubElement(sample_attribute, 'VALUE')
+                                value.text = str(item[1]).lower().replace("_", " ")
                             # handling annoying edge case below
-                            elif item[0] == "LIFESTAGE" and item[1] == "SPORE_BEARING_STRUCTURE":
+                            elif (
+                                item[0] == "LIFESTAGE"
+                                and item[1] == "SPORE_BEARING_STRUCTURE"
+                            ):
                                 attribute_name = DTOL_ENA_MAPPINGS[item[0]]['ena']
                                 sample_attribute = ET.SubElement(
-                                    attributes_block, 'SAMPLE_ATTRIBUTE')
+                                    attributes_block, 'SAMPLE_ATTRIBUTE'
+                                )
                                 tag = ET.SubElement(sample_attribute, 'TAG')
                                 tag.text = attribute_name
-                                value = ET.SubElement(
-                                    sample_attribute, 'VALUE')
+                                value = ET.SubElement(sample_attribute, 'VALUE')
                                 value.text = "spore-bearing structure"
                             else:
                                 attribute_name = DTOL_ENA_MAPPINGS[item[0]]['ena']
                                 sample_attribute = ET.SubElement(
-                                    attributes_block, 'SAMPLE_ATTRIBUTE')
+                                    attributes_block, 'SAMPLE_ATTRIBUTE'
+                                )
                                 tag = ET.SubElement(sample_attribute, 'TAG')
                                 tag.text = attribute_name
-                                value = ET.SubElement(
-                                    sample_attribute, 'VALUE')
+                                value = ET.SubElement(sample_attribute, 'VALUE')
                                 value.text = str(item[1]).replace("_", " ")
                             # add ena units where necessary
                             if DTOL_UNITS.get(item[0], ""):
                                 if DTOL_UNITS[item[0]].get('ena_unit', ""):
-                                    unit = ET.SubElement(
-                                        sample_attribute, 'UNITS')
+                                    unit = ET.SubElement(sample_attribute, 'UNITS')
                                     unit.text = DTOL_UNITS[item[0]]['ena_unit']
                         except KeyError:
                             # pass, item is not supposed to be submitted to ENA
@@ -208,8 +239,7 @@ class Command(BaseCommand):
         # adding project DTOL
         sample_attributes = tree.find('SAMPLE').find('SAMPLE_ATTRIBUTES')
         if "project name" not in existing_tags:
-            sample_attribute = ET.SubElement(
-                sample_attributes, 'SAMPLE_ATTRIBUTE')
+            sample_attribute = ET.SubElement(sample_attributes, 'SAMPLE_ATTRIBUTE')
             tag = ET.SubElement(sample_attribute, 'TAG')
             tag.text = 'project name'
             value = ET.SubElement(sample_attribute, 'VALUE')
@@ -227,10 +257,16 @@ class Command(BaseCommand):
     def modify_sample(self, accession):
         xml_files = {'SUBMISSION': 'modifysubmission.xml', 'SAMPLE': accession + ".xml"}
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
             print(receipt)
         except Exception as e:
-            message = 'API call error ' + "Submitting project xml to ENA: " + str(e).replace(self.pass_word, "xxxxxx")
+            message = (
+                'API call error '
+                + "Submitting project xml to ENA: "
+                + str(e).replace(self.pass_word, "xxxxxx")
+            )
             Logger().exception(e)
             return False
 
@@ -248,8 +284,7 @@ class Command(BaseCommand):
                 flag = True
                 break
         if flag == False:
-            sample_attribute = ET.SubElement(
-                attributes_block, 'SAMPLE_ATTRIBUTE')
+            sample_attribute = ET.SubElement(attributes_block, 'SAMPLE_ATTRIBUTE')
             tag = ET.SubElement(sample_attribute, 'TAG')
             tag.text = 'sample same as'
             value = ET.SubElement(sample_attribute, 'VALUE')
@@ -261,5 +296,4 @@ class Command(BaseCommand):
                 attributes_block.remove(child)
 
         ET.dump(tree)
-        tree.write(open(object['biosampleAccession'] +
-                   ".xml", 'w'), encoding='unicode')
+        tree.write(open(object['biosampleAccession'] + ".xml", 'w'), encoding='unicode')

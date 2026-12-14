@@ -1,4 +1,5 @@
 from django.core.management import BaseCommand
+
 from common.dal.sample_da import Sample
 
 
@@ -7,9 +8,17 @@ class Command(BaseCommand):
     help = "update old DTOL samples in db to move taxonomy metadata intospecies_list"
 
     def __init__(self):
-        self.TAXONOMY_FIELDS = ["TAXON_ID", "ORDER_OR_GROUP", "FAMILY", "GENUS",
-                                "SCIENTIFIC_NAME", "INFRASPECIFIC_EPITHET", "CULTURE_OR_STRAIN_ID",
-                                "COMMON_NAME", "TAXON_REMARKS"]
+        self.TAXONOMY_FIELDS = [
+            "TAXON_ID",
+            "ORDER_OR_GROUP",
+            "FAMILY",
+            "GENUS",
+            "SCIENTIFIC_NAME",
+            "INFRASPECIFIC_EPITHET",
+            "CULTURE_OR_STRAIN_ID",
+            "COMMON_NAME",
+            "TAXON_REMARKS",
+        ]
 
     def handle(self, *args, **options):
         samples_to_update = self.identify_old_dtol_samples()

@@ -17,9 +17,19 @@ class Command(BaseCommand):
     # A command must define handle()
     def handle(self, *args, **options):
         manifest_id = options["manifest_id"]
-        fromdb = Sample().get_collection_handle().count_documents({"manifest_id": manifest_id, "status": "processing"})
+        fromdb = (
+            Sample()
+            .get_collection_handle()
+            .count_documents({"manifest_id": manifest_id, "status": "processing"})
+        )
         print("samples stuck: " + str(fromdb))
-        fromdb =  Sample().get_collection_handle().update_many({"manifest_id": manifest_id, "status": "processing"},
-                                                      {"$set": {"status": "pending"}})
+        fromdb = (
+            Sample()
+            .get_collection_handle()
+            .update_many(
+                {"manifest_id": manifest_id, "status": "processing"},
+                {"$set": {"status": "pending"}},
+            )
+        )
         print("samples unstuck: " + str(fromdb.modified_count))
         print("done")

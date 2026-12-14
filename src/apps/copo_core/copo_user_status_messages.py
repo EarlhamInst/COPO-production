@@ -1,5 +1,7 @@
 from datetime import datetime
+
 from django.contrib.auth.decorators import login_required
+
 
 @login_required
 def latest_message(request):
@@ -10,7 +12,10 @@ def latest_message(request):
     try:
         if request.user.userdetails.active_task:
             status_msgs = request.user.statusmessage_set.latest()
-            return {"latest_message": status_msgs.message, "created": status_msgs.created}
+            return {
+                "latest_message": status_msgs.message,
+                "created": status_msgs.created,
+            }
         else:
             return {"latest_message": "No Active Tasks", "created": datetime.utcnow()}
     except:

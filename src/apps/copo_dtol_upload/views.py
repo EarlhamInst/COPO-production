@@ -1,16 +1,17 @@
 import json
-import jsonpickle
 import pickle
-
 from datetime import datetime
+from io import BytesIO
+
+import jsonpickle
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from io import BytesIO
 from rest_framework import status
 
 from common.dal.sample_da import Sample
-from common.utils.logger import Logger
 from common.utils import html_tags_utils as htags
+from common.utils.logger import Logger
+
 from .utils.da import ValidationQueue
 from .utils.Dtol_Spreadsheet import DtolSpreadsheet
 
@@ -39,7 +40,7 @@ def sample_spreadsheet(request, report_id=""):
         l.log(msg)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=msg)
 
-    if dtol.loadManifest(m_format=fmt):
+    if dtol.load_manifest(m_format=fmt):
         bytesstring = BytesIO()
         dtol.data.to_pickle(bytesstring)
         # srlz_dtol = pickle.dumps(dtol.file)

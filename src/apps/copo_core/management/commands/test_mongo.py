@@ -1,7 +1,9 @@
-from django.core.management import BaseCommand
-from common.dal.copo_da import TestObjectType
-from datetime import datetime
 import random
+from datetime import datetime
+
+from django.core.management import BaseCommand
+
+from common.dal.copo_da import TestObjectType
 
 
 # The class must be named Command, and subclass BaseCommand
@@ -71,7 +73,7 @@ class Command(BaseCommand):
                         "INFRASPECIFIC_EPITHET": "",
                         "CULTURE_OR_STRAIN_ID": "",
                         "COMMON_NAME": "SETACEOUS HEBREW CHARACTER",
-                        "TAXON_REMARKS": ""
+                        "TAXON_REMARKS": "",
                     }
                 ],
                 "RELATIONSHIP": "",
@@ -114,7 +116,7 @@ class Command(BaseCommand):
                 "deleted": "0",
                 "date_modified": now,
                 "created_by": "felix.shaw@tgac.ac.uk",
-                "time_created": now
+                "time_created": now,
             }
             if x % 15 == 0:
                 t_sample.pop("GAL")

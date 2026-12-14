@@ -10,5 +10,4 @@ class Migration(migrations.Migration):
         ('copo_core', '0025_remove_profiletype_record_action_buttons_and_more'),
     ]
 
-    operations = [
-    ]
+    operations = []

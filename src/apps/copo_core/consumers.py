@@ -1,6 +1,7 @@
-#from asgiref.sync import async_to_sync
-from channels.generic.websocket import WebsocketConsumer, AsyncWebsocketConsumer
+# from asgiref.sync import async_to_sync
 import json
+
+from channels.generic.websocket import AsyncWebsocketConsumer, WebsocketConsumer
 
 """
 class SubmissionConsumer(WebsocketConsumer):
@@ -47,6 +48,7 @@ class SubmissionConsumer(WebsocketConsumer):
         self.send(text_data=json.dumps(event))
 """
 
+
 class SampleConsumer(AsyncWebsocketConsumer):
 
     async def connect(self):
@@ -54,10 +56,7 @@ class SampleConsumer(AsyncWebsocketConsumer):
         self.group_name = 'sample_status_%s' % self.profile_id
 
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -66,26 +65,23 @@ class SampleConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
 class DtolConsumer(AsyncWebsocketConsumer):
@@ -95,10 +91,7 @@ class DtolConsumer(AsyncWebsocketConsumer):
         self.group_name = 'dtol_status'
 
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -107,28 +100,25 @@ class DtolConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'max_ellipsis_length': event["max_ellipsis_length"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'max_ellipsis_length': event["max_ellipsis_length"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
 class s3Consumer(AsyncWebsocketConsumer):
@@ -144,10 +134,7 @@ class s3Consumer(AsyncWebsocketConsumer):
         gn = "s3_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -156,27 +143,25 @@ class s3Consumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
 
 class assemblyConsumer(AsyncWebsocketConsumer):
     """
@@ -191,10 +176,7 @@ class assemblyConsumer(AsyncWebsocketConsumer):
         gn = "assembly_status_" + self.scope['url_route']['kwargs']['profile_id']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -203,27 +185,25 @@ class assemblyConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
 
 class annotationConsumer(AsyncWebsocketConsumer):
     """
@@ -238,10 +218,7 @@ class annotationConsumer(AsyncWebsocketConsumer):
         gn = "annotation_status_" + self.scope['url_route']['kwargs']['profile_id']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -250,28 +227,25 @@ class annotationConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
-
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
 
 class readConsumer(AsyncWebsocketConsumer):
     """
@@ -286,10 +260,7 @@ class readConsumer(AsyncWebsocketConsumer):
         gn = "read_status_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -298,27 +269,24 @@ class readConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
 class taggedSeqConsumer(AsyncWebsocketConsumer):
@@ -334,10 +302,7 @@ class taggedSeqConsumer(AsyncWebsocketConsumer):
         gn = "tagged_seq_status_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -346,28 +311,24 @@ class taggedSeqConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
-
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
 class singlecellConsumer(AsyncWebsocketConsumer):
@@ -383,10 +344,7 @@ class singlecellConsumer(AsyncWebsocketConsumer):
         gn = "singlecell_status_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -395,27 +353,24 @@ class singlecellConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
 class CopoConsumer(AsyncWebsocketConsumer):
@@ -428,13 +383,10 @@ class CopoConsumer(AsyncWebsocketConsumer):
     """
 
     async def connect(self):
-        #gn = "submission_status_" + self.scope['url_route']['kwargs']['uid']
-        #self.group_name = gn
+        # gn = "submission_status_" + self.scope['url_route']['kwargs']['uid']
+        # self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -443,40 +395,35 @@ class CopoConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # send message to WebSocket
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
-
-    async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
         )
 
- 
     async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+    async def disconnect(self, close_code):
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+
 """ 
 class submissionConsumer(CopoConsumer):
     def __init__(self):
         super().__init__()
         self.grup_name = "submission_status_" + self.scope['url_route']['kwargs']['uid']
-""" 
+"""
 
 
 class submissionConsumer(AsyncWebsocketConsumer):
@@ -492,10 +439,7 @@ class submissionConsumer(AsyncWebsocketConsumer):
         gn = "submission_status_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
-        await self.channel_layer.group_add(
-            self.group_name,
-            self.channel_name
-        )
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
 
         await self.accept()
 
@@ -504,46 +448,50 @@ class submissionConsumer(AsyncWebsocketConsumer):
         message = text_data_json["message"]
         # send message to group
         await self.channel_layer.group_send(
-            self.group_name,
-            {
-                'type': 'msg',
-                'message': message
-            }
+            self.group_name, {'type': 'msg', 'message': message}
         )
 
     async def msg(self, event):
         # Forward generic notify_submission_status messages to the browser.
-        await self.send(text_data=json.dumps({
-            'message': event["message"],
-            'action': event["action"],
-            'html_id': event["html_id"],
-            'data': event["data"]
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'message': event["message"],
+                    'action': event["action"],
+                    'html_id': event["html_id"],
+                    'data': event["data"],
+                }
+            )
+        )
 
     async def submission_status(self, event):
         # Forward submission_status events (sent by notify_status_change in
         # common/ena_utils/generic_helper.py) to the browser so the JS
         # type == 'submission_status' branch in copo_submission.js can trigger
         # get_submission_information() and update the table row status.
-        await self.send(text_data=json.dumps({
-            'type': 'submission_status',
-            'submission_id': event.get('submission_id', ''),
-        }))
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'type': 'submission_status',
+                    'submission_id': event.get('submission_id', ''),
+                }
+            )
+        )
 
     async def file_transfer_status(self, event):
         # Forward file_transfer_status events (sent by notify_file_transfer_status
         # in common/ena_utils/generic_helper.py) to the browser so the JS
         # type == 'file_transfer_status' branch can call get_file_transfer_status()
         # and log the transfer progress line.
-        await self.send(text_data=json.dumps({
-            'type': 'file_transfer_status',
-            'submission_id': event.get('submission_id', ''),
-            'status_message': event.get('status_message', ''),
-        }))
-
-    async def disconnect(self, close_code):
-        await self.channel_layer.group_discard(
-            self.group_name,
-            self.channel_name
+        await self.send(
+            text_data=json.dumps(
+                {
+                    'type': 'file_transfer_status',
+                    'submission_id': event.get('submission_id', ''),
+                    'status_message': event.get('status_message', ''),
+                }
+            )
         )
 
+    async def disconnect(self, close_code):
+        await self.channel_layer.group_discard(self.group_name, self.channel_name)

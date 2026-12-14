@@ -8,7 +8,10 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('copo_core', '0018_alter_component_options_add_component_order_component_button_label'),
+        (
+            'copo_core',
+            '0018_alter_component_options_add_component_order_component_button_label',
+        ),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

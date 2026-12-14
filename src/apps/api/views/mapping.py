@@ -1,6 +1,6 @@
-import bson.json_util as jsonb
-
 from datetime import datetime, timezone
+
+import bson.json_util as jsonb
 from django.conf import settings
 from django.http import HttpResponse
 

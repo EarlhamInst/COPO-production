@@ -24,9 +24,9 @@ def _decompose(webin_user: str, password: str) -> dict:
     webin_user = (webin_user or "").strip()
     token, _, domain = webin_user.partition("@")
     return {
-        "webin_user": webin_user,   # full "Webin-NNNNN@domain"
-        "user_token": token,        # portion before '@'
-        "webin_domain": domain,     # portion after '@'
+        "webin_user": webin_user,  # full "Webin-NNNNN@domain"
+        "user_token": token,  # portion before '@'
+        "webin_domain": domain,  # portion after '@'
         "password": password or "",
     }
 
@@ -61,13 +61,24 @@ class EnaCredentialProvider(RepositoryCredentialProvider):
         Return (ok: bool, message: str).
         """
         import requests as r
+
         creds = _decompose(values.get("webin_user"), values.get("webin_password"))
 
         # Confirm `creds["webin_user"]` + `creds["password"]` are accepted by
         # Webin, and return (True, "...") on success or (False, "<reason>")
         url = get_env('ENA_WEBIN_AUTH_URL')
-        resp = r.post(url, json={"authRealms": ["ENA"], "password": creds["password"], "username": creds["webin_user"]})
+        resp = r.post(
+            url,
+            json={
+                "authRealms": ["ENA"],
+                "password": creds["password"],
+                "username": creds["webin_user"],
+            },
+        )
         if resp.status_code == 200:
             return (True, "ENA Webin credentials are valid.")
         else:
-            return (False, f"ENA Webin credentials are invalid: {resp.status_code} {resp.text}")
+            return (
+                False,
+                f"ENA Webin credentials are invalid: {resp.status_code} {resp.text}",
+            )

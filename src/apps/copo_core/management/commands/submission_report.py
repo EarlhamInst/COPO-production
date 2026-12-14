@@ -31,7 +31,17 @@ class Command(BaseCommand):
             if profile:
                 title = profile.get("title", "No Title")
                 user = User.objects.get(pk=profile.get("user_id", ""))
-                print(acc + ", " + title + ", " + user.first_name + " " + user.last_name + ", " + str(date))
+                print(
+                    acc
+                    + ", "
+                    + title
+                    + ", "
+                    + user.first_name
+                    + " "
+                    + user.last_name
+                    + ", "
+                    + str(date)
+                )
             else:
                 title = "No Title"
                 print(acc + ", " + title + ", " + "No Names,  " + str(date))

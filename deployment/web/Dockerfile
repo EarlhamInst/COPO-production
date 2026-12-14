@@ -72,6 +72,6 @@ ENV PATH="/root/.aspera/cli/bin:$PATH"
 # silently ignored: this full production boot sequence ran regardless,
 # including an rsync that overwrites the bind-mounted repo. As CMD, any
 # override genuinely replaces this, the way both of those callers expect.
-CMD ["bash","-c","rsync -avhW --no-compress --progress /code/ /copo/ &&  rm -rf /code/ && python manage.py migrate && python manage.py social_accounts && python manage.py setup_groups && python manage.py setup_schemas && python manage.py createcachetable && python manage.py collectstatic --noinput && supervisord -c src/celery.conf && supervisorctl -c src/celery.conf start all && /opt/venv/bin/daphne -b 0.0.0.0 -p 8000 src.main_config.asgi:application"]
+CMD ["bash","-c","rsync -avhW --no-compress --progress /code/ /copo/ &&  rm -rf /code/ && python manage.py migrate && python manage.py social_accounts && python manage.py setup_groups && python manage.py setup_form_schemas && python manage.py createcachetable && python manage.py collectstatic --noinput && supervisord -c src/celery.conf && supervisorctl -c src/celery.conf start all && /opt/venv/bin/daphne -b 0.0.0.0 -p 8000 src.main_config.asgi:application"]
 
 #wget -nv -O- https://download.calibre-ebook.com/linux-installer.sh | sh /dev/stdin &&

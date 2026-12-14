@@ -15,22 +15,22 @@ To execute the script, run the following Django command in the terminal:
 '''
 
 import json
-import pandas as pd
 import warnings
+from itertools import groupby
+from os.path import exists, join
 
-import common.schemas.utils.data_utils as d_utils
+import pandas as pd
 from django.conf import settings
 from django.core.management import BaseCommand
-from openpyxl.utils.cell import get_column_letter, column_index_from_string
-from os.path import join, exists
-from itertools import groupby
+from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
-from common.schemas.utils.data_utils import get_copo_schema
+import common.schemas.utils.data_utils as d_utils
 from common.schema_versions.lookup.dtol_lookups import (
     DTOL_ENUMS,
     DTOL_RULES,
     DTOL_UNITS,
 )
+from common.schemas.utils.data_utils import get_copo_schema
 from src.apps.api.enums import ProjectEnum
 
 # Ignore the warning: UserWarning: Unknown extension is not supported and will be removed warn(msg)
@@ -304,7 +304,7 @@ class Command(BaseCommand):
             x['id'].split('.')[-1]: {
                 'label': x.get('label', ''),
                 'required': (
-                    d_utils.convertStringToBoolean(x.get('required', False))
+                    d_utils.convert_string_to_boolean(x.get('required', False))
                     if isinstance(x.get('required', False), str)
                     else x.get('required', False)
                 ),

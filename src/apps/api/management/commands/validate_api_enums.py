@@ -7,8 +7,8 @@ To execute run: `python manage.py validate_api_enums`
 '''
 
 import os
-import yaml
 
+import yaml
 from django.conf import settings
 from django.core.management import BaseCommand
 

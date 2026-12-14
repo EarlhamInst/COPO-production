@@ -1,16 +1,20 @@
-from django.core.management import BaseCommand
-from Bio import Entrez
-from src.apps.copo_dtol_submission.utils.Dtol_Submission import build_specimen_sample_xml,\
-    build_bundle_sample_xml, update_bundle_sample_xml
-import xml.etree.ElementTree as ET
-import subprocess
-from common.ena_utils import ena_requests
-from common.utils import helpers as resolve_env
-import os
-from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
 import json
+import os
+import subprocess
+import xml.etree.ElementTree as ET
+
+from Bio import Entrez
+from django.core.management import BaseCommand
 
 from common.dal.sample_da import Sample, Source
+from common.ena_utils import ena_requests
+from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
+from common.utils import helpers as resolve_env
+from src.apps.copo_dtol_submission.utils.Dtol_Submission import (
+    build_bundle_sample_xml,
+    build_specimen_sample_xml,
+    update_bundle_sample_xml,
+)
 
 '''this is a script to solve the issue observed in db
 in which there are sources with different specimen ids, sra accessions
@@ -23,8 +27,10 @@ db.SourceCollection.aggregate([{"$group":{"_id": "$biosampleAccession", "count" 
 
 # The class must be named Command, and subclass BaseCommand
 class Command(BaseCommand):
-    help = "correct sources with duplicated biosampleAccession -" \
+    help = (
+        "correct sources with duplicated biosampleAccession -"
         "provide comma separated list of duplicated biosample accessions in sources"
+    )
     Entrez.email = "copo@earlham.ac.uk"
 
     def __init__(self):
@@ -32,8 +38,9 @@ class Command(BaseCommand):
         self.user_token = resolve_env.get_env('WEBIN_USER').split("@")[0]
         # 'https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/'
         self.ena_service = resolve_env.get_env('ENA_SERVICE')
-        self.ena_sample_retrieval = self.ena_service[:-len(
-            'submit/')] + "samples/"  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
+        self.ena_sample_retrieval = (
+            self.ena_service[: -len('submit/')] + "samples/"
+        )  # https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples/" \
         self.ena_report = resolve_env.get_env('ENA_ENDPOINT_REPORT') + "samples"
 
     def add_arguments(self, parser):
@@ -47,7 +54,9 @@ class Command(BaseCommand):
         for accession in updates_to_make:
             # todo it's possible isntead of this use the receipt command to get the alias, which is the COPO _id
             url = self.ena_sample_retrieval + accession
-            registered_source = ena_requests.get(url, self.user_token, self.pass_word).content
+            registered_source = ena_requests.get(
+                url, self.user_token, self.pass_word
+            ).content
             # print(registered_source)
             root = ET.fromstring(registered_source)
             for sample in root.findall("SAMPLE"):
@@ -56,11 +65,17 @@ class Command(BaseCommand):
                         if att.find("TAG").text == "specimen_id":
                             correct_specimen = att.find("VALUE").text
             print(
-                "************************************************************************\n")
-            print("correct SPECIMEN_ID for biosample ",
-                  accession, " is ", correct_specimen)
+                "************************************************************************\n"
+            )
             print(
-                "\n************************************************************************\n")
+                "correct SPECIMEN_ID for biosample ",
+                accession,
+                " is ",
+                correct_specimen,
+            )
+            print(
+                "\n************************************************************************\n"
+            )
             source_list = Source().get_by_field("biosampleAccession", accession)
             for possible_source in source_list:
                 if possible_source["SPECIMEN_ID"] == correct_specimen:
@@ -70,44 +85,54 @@ class Command(BaseCommand):
                     # retrieve information from the SRA accession instead
                     url = self.ena_report + possible_source["sraAccession"]
                     # print(url)
-                    ena_receipt = ena_requests.get(url, self.user_token, self.pass_word, timeout=(30, 300)).content
+                    ena_receipt = ena_requests.get(
+                        url, self.user_token, self.pass_word, timeout=(30, 300)
+                    ).content
                     # print(ena_receipt)
-                    report = json.loads(
-                        ena_receipt.decode('utf8').replace("'", '"'))
-                    correct_biosample = report[0]["report"].get(
-                        "secondaryId", "")
+                    report = json.loads(ena_receipt.decode('utf8').replace("'", '"'))
+                    correct_biosample = report[0]["report"].get("secondaryId", "")
                     print(
-                        "************************************************************************\n")
-                    print("source with SPECIMEN_ID ", specimen_to_correct,
-                          " correct biosample is ", correct_biosample)
+                        "************************************************************************\n"
+                    )
                     print(
-                        "\n************************************************************************\n")
+                        "source with SPECIMEN_ID ",
+                        specimen_to_correct,
+                        " correct biosample is ",
+                        correct_biosample,
+                    )
+                    print(
+                        "\n************************************************************************\n"
+                    )
 
                     value = correct_biosample
                     oldvalue = accession
 
                     # update source and record change in the 'AuditCollection'
-                    Source().update_field("biosampleAccession",
-                                             value, possible_source['_id'])
+                    Source().update_field(
+                        "biosampleAccession", value, possible_source['_id']
+                    )
                     # correct children samples
                     # identify all samples to be corrected
-                    samples_to_correct = Sample().get_sample_by_specimen_id(specimen_to_correct)
+                    samples_to_correct = Sample().get_sample_by_specimen_id(
+                        specimen_to_correct
+                    )
                     for sample in samples_to_correct:
                         # todo local update in db as for source
                         if sample["ORGANISM_PART"] == "WHOLE_ORGANISM":
                             print(
-                                "HERE**********************************************************8")
+                                "HERE**********************************************************8"
+                            )
                             # the relationship to update is sampleSameAs
 
                             # update sample and record change in the 'AuditCollection'
-                            Sample().update_field(
-                                "sampleSameAs", value, sample["_id"])
+                            Sample().update_field("sampleSameAs", value, sample["_id"])
                         else:
                             # the relationship to update is sampleDerivedFrom
 
                             # update sample and record change in the 'AuditCollection'
                             Sample().update_field(
-                                "sampleDerivedFrom", value, sample["_id"])
+                                "sampleDerivedFrom", value, sample["_id"]
+                            )
                         # todo change function -this needs to be updated in ENA too-
                         self.update_sample(sample['_id'])
 
@@ -122,7 +147,8 @@ class Command(BaseCommand):
         #     #self.update_samplexml(registered_sample, updatedrecord['biosampleAccession'])
         build_bundle_sample_xml(str(updatedrecord['_id']))
         update_bundle_sample_xml(
-            [updatedrecord['_id']], "bundle_" + str(updatedrecord['_id']) + ".xml")
+            [updatedrecord['_id']], "bundle_" + str(updatedrecord['_id']) + ".xml"
+        )
         print(updatedrecord['_id'])
         self.modify_sample(updatedrecord['_id'])
 
@@ -130,10 +156,16 @@ class Command(BaseCommand):
         fileis = "bundle_" + str(id) + ".xml"
         xml_files = {'SUBMISSION': 'modifysubmission.xml', 'SAMPLE': fileis}
         try:
-            receipt = ena_requests.post_xml_files(self.ena_service, self.user_token, self.pass_word, xml_files).content
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
             # print(receipt)
         except Exception as e:
-            message = 'API call error ' + "Submitting xml to ENA: " + str(e).replace(self.pass_word, "xxxxxx")
+            message = (
+                'API call error '
+                + "Submitting xml to ENA: "
+                + str(e).replace(self.pass_word, "xxxxxx")
+            )
             # print(message)
             return False
             os.remove(fileis)

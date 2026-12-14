@@ -2,11 +2,12 @@ import json
 import os
 import re
 
+from django.conf import settings
+
 import common.lookup.lookup as lkup
 from common.schemas.utils import data_utils as d_utils
-from django.conf import settings
-from common.utils import helpers
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
+from common.utils import helpers
 
 
 class DataFormats:

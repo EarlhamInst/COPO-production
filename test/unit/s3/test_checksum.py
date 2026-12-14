@@ -27,21 +27,28 @@ class StoredMd5s(dict):
 @pytest.fixture
 def stored():
     stored = StoredMd5s()
-    with mock.patch.object(checksum, 'DataFileChecksum') as data_file_checksum, \
-            mock.patch.object(checksum, 'request_s3_object_md5') as request_md5:
+    with mock.patch.object(
+        checksum, 'DataFileChecksum'
+    ) as data_file_checksum, mock.patch.object(
+        checksum, 'request_s3_object_md5'
+    ) as request_md5:
         data_file_checksum.return_value.get_md5_map.side_effect = (
-            lambda bucket, etags: {k: v for k, v in stored.items() if k in etags})
+            lambda bucket, etags: {k: v for k, v in stored.items() if k in etags}
+        )
         stored.request_md5 = request_md5
         yield stored
 
 
 def test_matching_single_part_upload_passes(stored):
-    assert checksum.verify_s3_checksums(BUCKET, {'r1.fq.gz': MD5_A}, {'r1.fq.gz': MD5_A}) == ([], [])
+    assert checksum.verify_s3_checksums(
+        BUCKET, {'r1.fq.gz': MD5_A}, {'r1.fq.gz': MD5_A}
+    ) == ([], [])
 
 
 def test_mismatched_single_part_upload_is_reported(stored):
     mismatched, pending = checksum.verify_s3_checksums(
-        BUCKET, {'r1.fq.gz': MD5_A}, {'r1.fq.gz': MD5_B})
+        BUCKET, {'r1.fq.gz': MD5_A}, {'r1.fq.gz': MD5_B}
+    )
 
     assert mismatched == ['r1.fq.gz']
     assert pending == []
@@ -50,20 +57,24 @@ def test_mismatched_single_part_upload_is_reported(stored):
 def test_declared_checksum_is_normalised(stored):
     declared = f'  "{MD5_A.upper()}" '
 
-    assert checksum.verify_s3_checksums(BUCKET, {'r1.fq.gz': declared}, {'r1.fq.gz': MD5_A}) == ([], [])
+    assert checksum.verify_s3_checksums(
+        BUCKET, {'r1.fq.gz': declared}, {'r1.fq.gz': MD5_A}
+    ) == ([], [])
 
 
 def test_multipart_upload_uses_stored_md5(stored):
     stored['big.fq.gz'] = MD5_A
 
     assert checksum.verify_s3_checksums(
-        BUCKET, {'big.fq.gz': MD5_B}, {'big.fq.gz': MULTIPART_ETAG}) == (['big.fq.gz'], [])
+        BUCKET, {'big.fq.gz': MD5_B}, {'big.fq.gz': MULTIPART_ETAG}
+    ) == (['big.fq.gz'], [])
     stored.request_md5.assert_not_called()
 
 
 def test_multipart_upload_without_md5_is_pending_and_queued(stored):
     mismatched, pending = checksum.verify_s3_checksums(
-        BUCKET, {'big.fq.gz': MD5_A}, {'big.fq.gz': MULTIPART_ETAG})
+        BUCKET, {'big.fq.gz': MD5_A}, {'big.fq.gz': MULTIPART_ETAG}
+    )
 
     assert (mismatched, pending) == ([], ['big.fq.gz'])
     stored.request_md5.assert_called_once_with(BUCKET, 'big.fq.gz', MULTIPART_ETAG)

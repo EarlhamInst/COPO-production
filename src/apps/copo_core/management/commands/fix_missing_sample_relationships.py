@@ -1,12 +1,14 @@
-import common.dal.copo_da as da
 import re
 import subprocess
+
 from Bio import Entrez
+from django.conf import settings
+from django.core.management import BaseCommand
+
+import common.dal.copo_da as da
 from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample
 from common.utils.helpers import get_env
-from django.conf import settings
-from django.core.management import BaseCommand
 from src.apps.copo_core.management.commands import update_samplefield
 
 # To run this file in the PyCharm terminal: $ python manage.py fix_missing_sample_relationships
@@ -39,19 +41,19 @@ class Command(BaseCommand):
         # Use the links sent to determine how to search for the biosample from the ENA website
         ena_api_search_service = get_env('ENA_PORTAL_SEARCH_URL')
         curl_cmd = r"""curl -X POST -H "Content-Type: application/x-www-form-urlencoded" -d 'result=sample&query=secondary_sample_accession={}&fields=accession&format=json' {}""".format(
-            sraAccession, ena_api_search_service)
+            sraAccession, ena_api_search_service
+        )
 
         try:
-            source_submitted_on_ENA = subprocess.check_output(
-                curl_cmd, shell=True)
+            source_submitted_on_ENA = subprocess.check_output(curl_cmd, shell=True)
             decodedOutput = source_submitted_on_ENA.decode(
-                'utf-8')  # Convert bytes to string
+                'utf-8'
+            )  # Convert bytes to string
             pattern_accession = "SAMEA\d{9}"
             # Checks if pattern matches and the field exists to prevent an AttributeError: 'NoneType' error
             # isPatternAMatch = re.search(pattern_accession, decodedOutput)
             # if isPatternAMatch:
-            accession_value = re.search(
-                pattern_accession, decodedOutput).group(0)
+            accession_value = re.search(pattern_accession, decodedOutput).group(0)
             return accession_value
         except subprocess.CalledProcessError as error:
             print("Ping stdout output: ", error.output)
@@ -69,10 +71,20 @@ class Command(BaseCommand):
     # A command must define handle()
     def handle(self, *args, **options):
         # Find the list of biosamples that have no relationship
-        samples_in_db = cursor_to_list(Sample().get_collection_handle().find(
-            {"status": "accepted", "tol_project": {"$in": ["DTOL", "ASG"]}, "sampleDerivedFrom": {"$exists": False},
-             "sampleSameAs": {"$exists": False}, "sampleSymbiontOf": {"$exists": False},
-             "biosampleAccession": {"$ne": ""}}))
+        samples_in_db = cursor_to_list(
+            Sample()
+            .get_collection_handle()
+            .find(
+                {
+                    "status": "accepted",
+                    "tol_project": {"$in": ["DTOL", "ASG"]},
+                    "sampleDerivedFrom": {"$exists": False},
+                    "sampleSameAs": {"$exists": False},
+                    "sampleSymbiontOf": {"$exists": False},
+                    "biosampleAccession": {"$ne": ""},
+                }
+            )
+        )
 
         # Get all the biosamples to be updated based on the value of the field, "biosampleAccession"
         # updates_to_make = [x['biosampleAccession'] for x in samples_in_db]
@@ -90,22 +102,27 @@ class Command(BaseCommand):
 
             # Check if "biosampleAccession" field and "sraAccession" field exist in the source object
             # .get(<field-name>,"") prevents a KeyError if a field does not exist
-            if source_object[0].get("biosampleAccession", "") and source_object[0].get("sraAccession", ""):
+            if source_object[0].get("biosampleAccession", "") and source_object[0].get(
+                "sraAccession", ""
+            ):
                 print("\"biosampleAccession\" and \"sraAccession\" fields exist")
                 self.update_sample_relationship(command, sample, source_object)
             else:
                 print(
-                    "\"biosampleAccession\" field and \"sraAccession\" field do not exist but an error exists")
+                    "\"biosampleAccession\" field and \"sraAccession\" field do not exist but an error exists"
+                )
 
                 """Access the ENA production webin submission portal to get the values of 
                    the"biosampleAccession" field and the "accession" """
 
                 error_to_parse = source_object[0].get("error", "")
-                if "The object being added already exists in the submission account with accession" in error_to_parse:
+                if (
+                    "The object being added already exists in the submission account with accession"
+                    in error_to_parse
+                ):
                     # Catch alias and accession
                     pattern_accession = "ERS\d{7}"
-                    sraAccession = re.search(
-                        pattern_accession, error_to_parse).group()
+                    sraAccession = re.search(pattern_accession, error_to_parse).group()
 
                     accession = self.retrieve_accession_from_ena(sraAccession)
 
@@ -116,37 +133,54 @@ class Command(BaseCommand):
                         is entered as the default value in order for it to be consistent with an
                         actual value for the "submissionAccession" """
 
-                    da.Source().update_field("biosampleAccession",
-                                             accession, source_object[0]["_id"])
-                    da.Source().update_field("sraAccession",
-                                             sraAccession, source_object[0]["_id"])
-                    da.Source().update_field("submissionAccession",
-                                             "ERA000000", source_object[0]["_id"])
-                    da.Source().update_field("error1", "Wrong submission accession entered manually for db consistency",
-                                             source_object[0]["_id"])
+                    da.Source().update_field(
+                        "biosampleAccession", accession, source_object[0]["_id"]
+                    )
+                    da.Source().update_field(
+                        "sraAccession", sraAccession, source_object[0]["_id"]
+                    )
+                    da.Source().update_field(
+                        "submissionAccession", "ERA000000", source_object[0]["_id"]
+                    )
+                    da.Source().update_field(
+                        "error1",
+                        "Wrong submission accession entered manually for db consistency",
+                        source_object[0]["_id"],
+                    )
 
-                    self.update_sample_relationship(
-                        command, sample, source_object)
+                    self.update_sample_relationship(command, sample, source_object)
 
                     """ Insert a note/comment field in the "SourcesCollection" and "SampleCollection" 
                         as a record to convey that the sample was updated with the script 
                     """
-                    da.Source().update_field("copo_admin_note", "Source was updated with the script, "
-                                             "\"fix_missing_sample_relationships.py\"",
-                                             source_object[0]["_id"])
+                    da.Source().update_field(
+                        "copo_admin_note",
+                        "Source was updated with the script, "
+                        "\"fix_missing_sample_relationships.py\"",
+                        source_object[0]["_id"],
+                    )
 
-                    da.Sample().update_field("copo_admin_note", "Sample was updated with the script, "
-                                             "\"fix_missing_sample_relationships.py\"",
-                                             sample["_id"])
+                    da.Sample().update_field(
+                        "copo_admin_note",
+                        "Sample was updated with the script, "
+                        "\"fix_missing_sample_relationships.py\"",
+                        sample["_id"],
+                    )
                 else:
                     # If "error" field does not exist or the error is in a different format than expected
                     print(
-                        '\n****************************************************************************************')
+                        '\n****************************************************************************************'
+                    )
                     print(
-                        '****************************************************************************************\n')
-                    print(f"Look at the sample with biosampleAccession, {sample['biosampleAccession']}, to determine "
-                          f"what the error could be.")
+                        '****************************************************************************************\n'
+                    )
                     print(
-                        '\n****************************************************************************************')
+                        f"Look at the sample with biosampleAccession, {sample['biosampleAccession']}, to determine "
+                        f"what the error could be."
+                    )
                     print(
-                        '****************************************************************************************')
+                        '\n****************************************************************************************'
+                    )
+                    print(
+                        '****************************************************************************************'
+                    )
