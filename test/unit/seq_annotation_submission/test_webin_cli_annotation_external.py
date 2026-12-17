@@ -138,7 +138,8 @@ def run_copo_submission(tmp_path):
     '''
 
     def run(gca, gff3_path):
-        annotation_id = f'copo_test_annotation_{uuid.uuid4().hex[:12]}'  # ENA needs a new NAME each time
+        # ENA needs a new NAME each time
+        annotation_id = f'copo_test_annotation_{uuid.uuid4().hex[:12]}' 
         gff3 = write_gff3(gff3_path, tmp_path)
         seq_annotation = {
             '_id': annotation_id,
