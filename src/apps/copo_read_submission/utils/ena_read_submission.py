@@ -359,7 +359,7 @@ class EnaReads:
             return context
 
         # delete bundle as submission complete
-        ghlper.delete_submisison_bundle(submission_id=self.submission_id)
+        ghlper.delete_submission_bundle(submission_id=self.submission_id)
 
         # todo branch here for manifest submissions, as we will be handling datafiles differently
 
