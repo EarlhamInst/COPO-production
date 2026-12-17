@@ -1,4 +1,5 @@
 MESSAGES = {
+    'aspera_auth_failed': 'failed to authenticate',
     "biosampleAccession_validation_exception": (
         'Biosample Accession <strong>{biosampleAccession}</strong> in column <strong>{column_name}</strong> at row <strong>{row}</strong> '
         'could not be validated due to an unexpected error. Please try again later or contact support if the issue persists.'
