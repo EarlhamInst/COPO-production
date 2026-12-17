@@ -105997,7 +105997,7 @@ function (_BasePlugin) {
      * ```js
      *  hot.getPlugin('ganttChart').setRangeBarColors({
      *    0: ['blue', 'lightblue'] // paints the bar in the first row blue, with partial sections colored light blue
-      *   2: ['#2A74D0', '#588DD0'] // paints the bar in the thrid row with #2A74D0, with partial sections colored with #588DD0
+      *   2: ['#2A74D0', '#588DD0'] // paints the bar in the third row with #2A74D0, with partial sections colored with #588DD0
      *  });
      * ```
      */

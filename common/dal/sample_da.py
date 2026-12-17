@@ -514,7 +514,7 @@ class Sample(DAComponent):
 
         # add system fields to 'fields' and set default values - insert mode only
         for f in schema:
-            # Filter schema based on manfest type and manifest version
+            # Filter schema based on manifest type and manifest version
             f_specifications = f.get('specifications', '')
             f_manifest_version = f.get('manifest_version', '')
             f_type = f.get('type', '')

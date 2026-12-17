@@ -728,7 +728,7 @@ def process_pending_dtol_samples():
                     tolidflag = False
                     '''
                     if any(public_names[x].get("attributes", {}).get("status","") for x in range(len(public_names))):
-                        # hadle failure to get public names and halt submission
+                        # handle failure to get public names and halt submission
                         if all(public_names[x].get("attributes", {}).get("status","") == "Rejected" for x in range(len(public_names))):
                             Submission().dtol_sample_rejected(submission['_id'], sam_ids=[submission["dtol_samples"]],
                                                             submission_id=[])
@@ -865,7 +865,7 @@ def query_awaiting_tolids():
         rejected_sample = {}
         public_name_list = list()
         samplelist = submission["dtol_samples"]
-        l.log("samplelist to go trough is " + str(samplelist))
+        l.log("samplelist to go through is " + str(samplelist))
         for samid in samplelist:
             try:
                 sam = Sample().get_record(samid)
@@ -1439,7 +1439,7 @@ def submit_biosample_v2(
     webin.appendChild(samplefile_dom.firstChild)
 
     xml_str = root.toprettyxml(indent="\t")
-    save_path_file = "filesubmisison_" + str(subfix) + ".xml"
+    save_path_file = "filesubmission_" + str(subfix) + ".xml"
 
     with open(save_path_file, "w") as f:
         f.write(xml_str)

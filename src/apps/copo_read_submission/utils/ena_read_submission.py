@@ -159,7 +159,7 @@ class EnaReads:
                 )
                 ghlper.logging_info(message, self.submission_id)
                 # reset sample status to pending & remove bundle / bundle samples
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
         except Exception as exc:
@@ -168,7 +168,7 @@ class EnaReads:
             ghlper.logging_info(message, self.submission_id)
             # reset sample status to pending & remove bundle / bundle samples
             if getattr(self, "profile_id", None):
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
             queued_record['processing_status'] = 'pending'
@@ -1573,7 +1573,7 @@ class EnaReads:
                     experiment_platform_type_node, 'INSTRUMENT_MODEL'
                 ).text = sequencing_instrument
 
-            # write experiement xml
+            # write experiment xml
             result = self.write_xml_file(
                 location=submission_location,
                 xml_object=experiment_root,

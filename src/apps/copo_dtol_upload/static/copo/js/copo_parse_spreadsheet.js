@@ -347,7 +347,7 @@ $(document).ready(function () {
               })
               .fail(function (data) {
                 $('.bootstrap-dialog-message').html(
-                  '<font color="red">Sytem error. Please try it again later. If the problem persists, please contact COPO with the screenshot</font>'
+                  '<font color="red">System error. Please try it again later. If the problem persists, please contact COPO with the screenshot</font>'
                 );
                 console.log(data);
               });
@@ -407,7 +407,7 @@ $(document).ready(function () {
     //handlers for channels messages sent from backend
     d = JSON.parse(e.data);
 
-    //actions here should be performed regardeless of profile
+    //actions here should be performed regardless of profile
     if (d.action === 'store_validation_record_id') {
       $(document).data('validation_record_id', d.message);
     }

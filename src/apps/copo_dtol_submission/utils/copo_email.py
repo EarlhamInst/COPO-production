@@ -70,7 +70,7 @@ class Email:
             )
             if not apt_objs:
                 logger.debug(
-                    f"No acceptance notificaion email required for the associated profile types {apts}. Skipping email notification."
+                    f"No acceptance notification email required for the associated profile types {apts}. Skipping email notification."
                 )
                 return
 

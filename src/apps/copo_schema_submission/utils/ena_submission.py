@@ -162,16 +162,16 @@ def process_pending_submission_ena():
                         schema_name=schema_name
                     )
                 )
-                submisison_repository_component_map = submission_repository_df.to_dict(
+                submission_repository_component_map = submission_repository_df.to_dict(
                     'index'
                 )
                 submission_components = {}
                 for (
                     component,
-                    respositories,
-                ) in submisison_repository_component_map.items():
-                    if repository in respositories and respositories[repository]:
-                        submission_components[respositories[repository]] = component
+                    repositories,
+                ) in submission_repository_component_map.items():
+                    if repository in repositories and repositories[repository]:
+                        submission_components[repositories[repository]] = component
 
                 study_component_schema = schemas.get("study", {})
                 rename_columns = {

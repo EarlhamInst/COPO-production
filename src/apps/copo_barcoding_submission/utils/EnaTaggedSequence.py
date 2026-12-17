@@ -891,7 +891,7 @@ class EnaTaggedSequence:
             )
             output = self._submit_tagged_seq(profile_id)
             if "ERROR" in output:
-                # handle possibility submission is not successfull
+                # handle possibility submission is not successful
                 # this may happen for instance if the same assembly has already been submitted, which would not get caught
                 # by the validation step
                 return {"error": output}
@@ -952,7 +952,7 @@ class EnaTaggedSequence:
         )
         l.debug(msg=webin_cmd)
         # print(webin_cmd)
-        # try/except as it turns out this can fail even if validate is successfull
+        # try/except as it turns out this can fail even if validate is successful
         try:
             l.log(msg="submitting assembly")
             notify_tagged_seq_status(
@@ -975,8 +975,8 @@ class EnaTaggedSequence:
             )
         l.debug(msg=output)
 
-        # todo delete files after successfull submission
-        # todo decide if keeping manifest.txt and store accession in assembly objec too
+        # todo delete files after successful submission
+        # todo decide if keeping manifest.txt and store accession in assembly object too
         return output
 
     def generate_taggedseq_record(self, profile_id=str(), checklist_id=str()):

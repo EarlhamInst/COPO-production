@@ -29,7 +29,7 @@ class Command(BaseCommand):
     # A command must define handle()
     def handle(self, *args, **options):
         update_dict = {}
-        # build dictionary of cheksums
+        # build dictionary of checksums
         checksum_dict = {}
         with open("/home/minottoa/adammd5toupdate.chk", 'r') as checksums_file:
             for line in checksums_file.readlines():

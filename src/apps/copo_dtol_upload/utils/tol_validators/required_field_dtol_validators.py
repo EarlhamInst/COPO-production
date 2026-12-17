@@ -244,7 +244,7 @@ class RackPlateUniquenessValidator(Validator):
                         )
                         self.flag = False
 
-            # duplicates are allowed for asg (and possibily dtol) but one element of duplicate set must have one
+            # duplicates are allowed for asg (and possibility dtol) but one element of duplicate set must have one
             # and only one target in
             # sybiont fields
             for i in u:

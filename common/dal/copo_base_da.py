@@ -156,7 +156,7 @@ class DAComponent:
 
     def validate_record(self, auto_fields=dict(), validation_result=dict(), **kwargs):
         """
-        validates record, could be overriden by sub-classes to perform component
+        validates record, could be overridden by sub-classes to perform component
         specific validation of a record before saving
         :param auto_fields:
         :param validation_result:

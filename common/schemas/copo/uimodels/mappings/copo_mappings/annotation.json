@@ -15,7 +15,7 @@
       "versions": [
         "document_name"
       ],
-      "help_tip": "The current url of the page intialising this request.",
+      "help_tip": "The current url of the page initialising this request.",
       "label": "Document Name"
     },
     {

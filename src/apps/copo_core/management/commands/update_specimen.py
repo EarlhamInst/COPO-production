@@ -50,7 +50,7 @@ class Command(BaseCommand):
                 url, self.user_token, self.pass_word
             ).content
 
-            # modify XML (remember to change chcklist and project name)
+            # modify XML (remember to change checklist and project name)
             sour = Source().get_by_specimen(reference_sam["SPECIMEN_ID"])[0]
             print(type(sour))
             print(type(registered_source))
