@@ -172,15 +172,12 @@ class MiappeSchemasHandler:
         self,
         miappe_schema,
         checklist_id=None,
-        miappe=None,
+        #miappe=None,
+        obsUnitIds=None,
         file_path=None,
         format="xlsx",
         request=None,
     ):
-
-
-
-
 
         schema_name = miappe_schema["name"]
         schemas = miappe_schema["schemas"]
@@ -220,7 +217,6 @@ class MiappeSchemasHandler:
                 )
 
             data_validation_column_index = 0
-
 
             if format == "xlsx":
                 with pd.ExcelWriter(path=file_path, engine='xlsxwriter') as writer:
@@ -273,7 +269,7 @@ class MiappeSchemasHandler:
 
                         component_data_df = pd.DataFrame()
 
-                        if miappe is not None:
+                        """ if miappe is not None:
                             component_data_df = pd.DataFrame.from_records(
                                 miappe["components"].get(component_name, [])
                             )
@@ -304,7 +300,7 @@ class MiappeSchemasHandler:
                                     axis=0,
                                 )
                                 component_schema_df_transposed = component_schema_df_transposed.astype(object).fillna("")
-
+                        """
                         # sheet_name = component_names.get(component_name, {}).get("name", component_name)
                         # sheet_name = sheet_name[:31]
                         sheet_name = component_name
@@ -480,6 +476,34 @@ class MiappeSchemasHandler:
                                         {'validate': 'list', 'source': source},
                                     )
 
+                            if index == "dataFileKey" and sheet_name == "data_file":
+                                starting_number = 5
+                                if not component_data_df.empty:  #let's assume it's empty
+                                    studies = component_data_df[field["term_label"]]
+                                    studies = [x for x in studies if x]
+                                    starting_number = 5 + len(studies)
+                                cell_format = writer.book.add_format(
+                                    {
+                                        "bg_color": "#D3D3D3",
+                                        'num_format': '0;–0;;@',
+                                        "valign": "top",
+                                    }
+                                )
+
+                                """ writer.sheets[sheet_name].write_array_formula(
+                                    f'{column_letter}{starting_number}:{column_letter}100',
+                                    f'{{=IF(ISBLANK(C{starting_number}:C100)*ISBLANK(D{starting_number}:D100)*ISBLANK(E{starting_number}:E100)*ISBLANK(F{starting_number}:F100), "", "{obsUnitId}")}}',
+                                    cell_format,
+                                ) """
+
+                                writer.sheets[sheet_name].data_validation(
+                                    f'{column_letter}{starting_number}:{column_letter}100',
+                                    {
+                                        'validate': 'list',
+                                        'source': obsUnitIds,
+                                    }
+                                )
+
                         cell_format = writer.book.add_format(separator_format)
                         writer.sheets[sheet_name].write(
                             "A4", "FILL OUT INFORMATION BELOW THIS LINE", cell_format
@@ -538,7 +562,7 @@ class MiappeSchemasHandler:
                     if not schema:
                         continue
 
-                    if miappe is not None:
+                    """ if miappe is not None:
                         component_data_df = pd.DataFrame.from_records(
                             miappe["components"].get(component_name, [])
                         )
@@ -589,7 +613,7 @@ class MiappeSchemasHandler:
                                     "copo_miappe_submission:display_term",
                                     args=[miappe_schema["name"], component_name],
                                 )
-                            ] = component_data_df.to_dict("records")
+                            ] = component_data_df.to_dict("records") """
 
                 try:
                     unified_context_path = f"media/assets/manifests/{schema_name}_{checklist}_context{version}.jsonld"

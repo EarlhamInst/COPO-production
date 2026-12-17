@@ -187,7 +187,7 @@ def generate_miappe_record(profile_id, checklist_id=str(), study_id=str(), schem
         
         
         # Collect all filenames referenced in any component of this single-cell record, this method 1st argument should be more generic
-        files = MiappeSchemas().get_all_files(singlecell=miappe[0], schemas=schemas)
+        files = MiappeSchemas().get_all_files(miappe=miappe[0], schemas=schemas)
 
         if files: 
 
@@ -707,7 +707,7 @@ def submit_miappe(profile_id, study_id, schema_name="", repository="ena", creden
 
     # Prepare file transfer records for all files referenced in the singlecell record
     schemas = MiappeSchemas().get_schema(schema_name=miappe.get("schema_name", miappe["schema_name"]), schemas=dict(), target_id=miappe["checklist_id"])
-    files = MiappeSchemas().get_all_files(singlecell=miappe, schemas=schemas) #update this later on to miappe
+    files = MiappeSchemas().get_all_files(miappe=miappe, schemas=schemas) #update this later on to miappe
     if files:
         # Pre-flight: verify every file referenced in the manifest is actually
         # present in S3 *before* creating transfer records or flipping the

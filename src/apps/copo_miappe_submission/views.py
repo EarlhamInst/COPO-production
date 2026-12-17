@@ -790,14 +790,22 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
 @login_required
 @web_page_access_checker
 def download_init_blank_manifest(request, schema_name, profile_id, checklist_id):
-
     schemas = (
         MiappeSchemas().get_collection_handle().find_one({"name": schema_name})
     )
-    schema = MiappeSchemas().get_schema(
+    """ schema = MiappeSchemas().get_schema(
         schema_name=schema_name, schemas=schemas["schemas"], target_id=checklist_id
     )
     sample_schema = schema.get("sample", [])
+    
+    samples = Sample().execute_query(
+        {
+            "profile_id": profile_id,
+            "deleted": get_not_deleted_flag(),
+            "biosampleAccession": {"$exists": "true"},
+        }
+    )
+    """
 
     samples = Sample().execute_query(
         {
@@ -807,25 +815,34 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
         }
     )
 
-    identifier_map = MiappeSchemas().get_identifier_map(schemas=schema)
-    identifier = identifier_map.get("sample", "")
+    obsUnitIds = list({
+        (sample.get("obsUnitId") or sample.get("name"))
+        for sample in samples
+        if sample.get("obsUnitId") or sample.get("name")
+    })
 
-    sample_component = []
+    """ identifier_map = MiappeSchemas().get_identifier_map(schemas=schema)
+    identifier = identifier_map.get("sample", "") """
+
+    """ sample_component = []
     for sample in samples:
         sample_dict = {}
         for field in sample_schema:
             sample_dict[field["term_name"]] = sample.get(field["term_name"], "")
         sample_dict[identifier] = sample.get("name", "")
-        sample_component.append(sample_dict)
+        sample_component.append(sample_dict) """
 
-    miappe = {"components": {"sample": sample_component}}
+    #miappe = {"components": {"sample": sample_component}}
+
+
     bytesstring = BytesIO()
     MiappeSchemasHandler().write_manifest(
         miappe_schema=schemas,
         checklist_id=checklist_id,
-        miappe=miappe,
+        #miappe=miappe,
+        obsUnitIds = obsUnitIds,
         file_path=bytesstring,
-    )
+    ) 
     response = HttpResponse(
         bytesstring.getvalue(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

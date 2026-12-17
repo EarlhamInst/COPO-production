@@ -151,9 +151,9 @@ class MiappeSchemas(DAComponent):
         return child_map
 
     #get all files from the manifest
-    def get_all_files(self, singlecell, schemas=[]):
+    def get_all_files(self, miappe, schemas=[]):
         filelist = []
-        for component, component_data in singlecell["components"].items():
+        for component, component_data in miappe["components"].items():
             schema = schemas.get(component, [])  
             if not schema:
                 continue      

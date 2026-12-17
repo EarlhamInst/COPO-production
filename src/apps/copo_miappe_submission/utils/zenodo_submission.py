@@ -63,7 +63,7 @@ def process_pending_submission_zendo():
             MiappeSchemasHandler().write_manifest(miappe_schema=schemas, checklist_id=miappe["checklist_id"], miappe=miappe, file_path=bytesstring)
 
             schemas = MiappeSchemas().get_schema(schema_name=miappe["schema_name"], schemas=dict(), target_id=miappe["checklist_id"])
-            files = MiappeSchemas().get_all_files(singlecell=miappe, schemas=schemas) #update to miappe
+            files = MiappeSchemas().get_all_files(miappe=miappe, schemas=schemas) #update to miappe
             local_path = [regex.Regex(f'{x}$') for x in files]
             projection = {'_id':0, 'local_path':1, 'status':1, 'is_archived':1, 'profile_id':1}
             filter = dict()
