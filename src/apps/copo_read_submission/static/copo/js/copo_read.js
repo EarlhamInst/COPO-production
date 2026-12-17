@@ -197,7 +197,7 @@ $(document).on('document_ready', function () {
       var args_dict = {};
       args_dict['sample_checklist_id'] = get_checklist_id();
       args_dict['profile_id'] = profile_id;
-        load_records(componentMeta, args_dict, columnDefs); // call to load component records
+      load_records(componentMeta, args_dict, columnDefs); // call to load component records
     } else if (d.action === 'file_processing_status') {
       // Background updates can arrive before the data table is rendered or after it is
       // destroyed during a checklist change. Initialising `DataTable()` at this point

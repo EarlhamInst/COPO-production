@@ -46,7 +46,9 @@ from common.utils.helpers import (
     notify_read_status,
 )
 from common.utils.logger import Logger
-from src.apps.copo_read_submission.utils.ena_validator.validation_messages import MESSAGES
+from src.apps.copo_read_submission.utils.ena_validator.validation_messages import (
+    MESSAGES,
+)
 
 # REPOSITORIES = settings.REPOSITORIES
 BASE_DIR = settings.BASE_DIR
@@ -56,7 +58,8 @@ class handles read data submissions to the ENA - see: https://ena-docs.readthedo
 """
 
 READ_ALREADY_EXISTS_ACCESSION_PATTERN = re.compile(
-    re.escape(MESSAGES['validation_msg_read_already_exists']) + r'.*?accession:\s*"([A-Z]{3}\d+)"'
+    re.escape(MESSAGES['validation_msg_read_already_exists'])
+    + r'.*?accession:\s*"([A-Z]{3}\d+)"'
 )
 
 # in hours, time to reset a potentially staled task to pending

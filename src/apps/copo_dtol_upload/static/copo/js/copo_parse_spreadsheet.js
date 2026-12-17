@@ -424,7 +424,8 @@ $(document).ready(function () {
         if (d.action == 'hide_sub_spinner') {
           $('#sub_spinner').fadeOut(fadeSpeed);
           $('#spinner').fadeOut(fadeSpeed);
-          if (typeof submissionInProgress !== 'undefined') submissionInProgress = false;
+          if (typeof submissionInProgress !== 'undefined')
+            submissionInProgress = false;
         }
         hideModalInstructionText(d.message, d.action); // Dismiss helper content if applicable
         if (d.action === 'close') {
@@ -755,7 +756,7 @@ $(document).ready(function () {
             scrollY: 'auto',
             scrollX: true,
           });
-          
+
           $('#table_div').fadeIn(1000);
           $('#sample_parse_table').DataTable().draw();
           $('#files_label, #barcode_label').removeAttr('disabled');
