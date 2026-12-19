@@ -1,10 +1,10 @@
 {% load web_tags %}
 {% load static %}
-<nav id="authNavbar" class="navbar navbar-default {% if banner %}has-margin-top-neg-12{% endif %}" role="navigation">
-    <div class="container-fluid {% if banner %}display-flex{% else %}display-block{% endif %}">
+<nav id="authNavbar" class="navbar navbar-default {% if banner %}navbar-with-banner{% endif %}" role="navigation">
+    <div class="container-fluid">
         <div class="navbar-header">
             <a class="navbar-brand" href="{% if user.is_authenticated %} {% url 'copo_profile_index:index' %} {% else %}/{% endif %}">
-                <img class="{% if banner %}margin-top-neg-12{% else %}margin-top-neg-8{% endif %}"
+                <img class="margin-top-neg-8"
                      src="{% static 'assets/img/COPO-logo-full-CMYK-black.png' %}"
                      alt="COPO logo">
             </a>
@@ -17,11 +17,7 @@
         </div>
 
         <!-- Banner -->
-        {% if banner %}
-            <div class="global-warning-banner" title="{{banner.body}}">
-                <h1>{{ banner.header }}</h1>
-            </div>
-        {% endif %}
+        {% include 'global_banner.html' %}
 
         <ul class="nav navbar-nav navbar-right">
             <li class="dropdown" title="Toggle dark mode" data-tour-id="theme_toggle_icon">
