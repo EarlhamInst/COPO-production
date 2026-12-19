@@ -7,7 +7,7 @@
 # sure a suitable user exists in the target deployment.
 #
 # Refuses to run against production. Intended for the test/demo stacks only:
-#   python manage.py create_test_user --password "$COPO_TEST_USER_PASSWORD"
+#   python manage.py create_test_user --password "$TEST_USER_PASSWORD"
 
 from django.conf import settings
 from django.contrib.auth.models import Group, User
@@ -44,7 +44,7 @@ class Command(BaseCommand):
         # check password in not empty
         if not password.strip():
             raise CommandError(
-                '--password was empty. If you passed "$COPO_TEST_USER_PASSWORD", '
+                '--password was empty. If you passed "$TEST_USER_PASSWORD", '
                 'that environment variable is not set in this shell or container.'
             )
         # check password length

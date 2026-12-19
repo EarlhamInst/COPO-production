@@ -10,6 +10,6 @@ DEBUG = True
 
 # Matches src/apps/copo_core/management/commands/create_test_user.py's
 # defaults. The password is never hardcoded here — it must be created with
-# the same value the stack was seeded with, via $COPO_TEST_USER_PASSWORD.
+# the same value the stack was seeded with, via $TEST_USER_PASSWORD.
 TEST_USER_USERNAME = "copo_browser_test_user"
-TEST_USER_PASSWORD = os.environ.get("COPO_TEST_USER_PASSWORD", "")
+TEST_USER_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "")
