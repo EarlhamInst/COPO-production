@@ -373,6 +373,13 @@ def map_to_dict(x, y):
     return out
 
 
+def safe_execute(func, *args, exception_message=None, **kwargs):
+    try:
+        return func(*args, **kwargs)
+    except Exception as e:
+        return exception_message if exception_message else str(e)
+
+
 def get_tol_profile_types(is_uppercase=False, include_dtolenv=True):
     # Tree of Life profile types - ASG, DTOL, DTOLENV and ERGA.
     # Set `include_dtolenv` to `False` to leave out `DTOLENV`

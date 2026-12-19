@@ -1,5 +1,5 @@
-# Settings for the project's environment, services (like Postgres, 
-# MongoDB, Redis, object stores), repositories 
+# Settings for the project's environment, services (like Postgres,
+# MongoDB, Redis, object stores), repositories
 # (like ENA, Zenodo), manifests and schemas
 
 # from django.conf import settings
@@ -11,15 +11,15 @@ import os
 
 # -- Environment --
 
-# This value determines whether the project is 
+# This value determines whether the project is
 # in development or production environment
 DEV_ENVIRONMENT_TYPES = ('test', 'local', 'demo', 'dev')
 ENVIRONMENT_TYPE = get_env('ENVIRONMENT_TYPE')
 if ENVIRONMENT_TYPE == '':
     sys.exit(
         (
-        'ENVIRONMENT_TYPE environment variable not set. '
-        "Value should be either 'prod' or one of {}'.format(DEV_ENVIRONMENT_TYPES)"
+            'ENVIRONMENT_TYPE environment variable not set. '
+            "Value should be either 'prod' or one of {}'.format(DEV_ENVIRONMENT_TYPES)"
         )
     )
 
@@ -30,6 +30,21 @@ if ENVIRONMENT_TYPE == '':
 # same allowlist create_test_user.py uses for its own guard.
 if ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES:
     base.ALLOWED_HOSTS.append('copo-web')
+
+# Local, demo and dev instances of COPO are regarded as test environments
+IS_TEST_ENVIRONMENT = ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES
+
+# Number of hours to retain records of test submissions in MongoDB database.
+# The RECORD_RETENTION_HOURS environment variable is set as 24 if it is 
+# not set and can be set to 'never' to keep the records.
+# It is never used on the production environment where it is `None` so 
+# that nothing is deleted
+RECORD_RETENTION_HOURS = None
+if IS_TEST_ENVIRONMENT:
+    _record_retention = get_env('RECORD_RETENTION_HOURS') or '24'
+    RECORD_RETENTION_HOURS = (
+        None if _record_retention.lower() == 'never' else int(_record_retention)
+    )
 
 
 # -- Services --
@@ -113,7 +128,8 @@ SAMPLE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'samples.h5'
 DATAFILE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'datafiles.h5')
 SAMPLE_OBJECT_PREFIX = 'samples_'
 DATAFILE_OBJECT_PREFIX = 'datafiles_'
-DESCRIPTION_GRACE_PERIOD = 10  # Number of days after which pending descriptions are deleted
+# Number of days after which pending descriptions are deleted
+DESCRIPTION_GRACE_PERIOD = 10
 
 # ECS i.e. MinIO
 ECS_ACCESS_KEY_ID = get_env('ECS_ACCESS_KEY_ID')
@@ -123,7 +139,7 @@ ECS_ENDPOINT = get_env('ECS_ENDPOINT')
 
 # -- Repositories --
 
-# ENA 
+# ENA
 
 ENA_URL_HOSTNAME = get_env('ENA_URL_HOSTNAME') or 'www.ebi.ac.uk'
 
@@ -246,12 +262,12 @@ COPO_SCHEMA_URL = {
     ),
 }
 
-# URL prefix for the pages and endpoints shared by each 
+# URL prefix for the pages and endpoints shared by each
 # spreadsheet schema in `COPO_SCHEMA_URL`
 # e.g. '/copo/schemas/<component>/<profile_id>/'
 SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
 
-# Older URL prefix is still routed so that existing links 
+# Older URL prefix is still routed so that existing links
 # and JSON-LD term URIs work
 SCHEMA_SUBMISSION_LEGACY_URL_PREFIX = 'copo/copo_single_cell/'
 
@@ -262,3 +278,7 @@ IMAGE_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.tiff', '.bmp']
 
 # Number of days to retain local data file uploads before deleting them
 LOCAL_UPLOAD_HOUSEKEEPING_DAYS = 3
+
+# Number of hours to retain data files uploaded to repositories 
+# on local, demo, and dev instances of COPO
+REPOSITORY_UPLOAD_RETENTION_HOURS = 24

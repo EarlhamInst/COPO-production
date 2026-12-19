@@ -10,6 +10,8 @@ from common.ena_utils.EnaChecklistHandler import ChecklistHandler, ReadChecklist
 from common.ena_utils.EnaReadPlatformHandler import EnaReadPlatformHandler
 from common.ena_utils.FileTransferUtils import housekeeping_local_uploads
 from common.schemas.schema_handlers.update import update_all_schemas
+from common.utils.helpers import safe_execute
+from common.utils.housekeeping_test_submissions import housekeep_test_submissions
 from common.utils.logger import Logger
 from src.celery import app
 
@@ -78,19 +80,28 @@ def process_housekeeping(self):
     housekeep log file
     """
     Logger().debug("Running process_housekeeping")
-    Logger().housekeeping_logfile()
+    safe_execute(Logger().housekeeping_logfile)
 
     """
     housekeep local_uploads
     """
     Logger().debug("Running housekeeping local_uploads")
-    housekeeping_local_uploads()
+    safe_execute(housekeeping_local_uploads)
 
     """
     housekeep sync reports
     """
     Logger().debug("Running housekeeping remove_old_synced_reports")
-    EnaRecordSynchroniser().remove_old_synced_reports()
+    safe_execute(EnaRecordSynchroniser().remove_old_synced_reports)
+
+    """
+    housekeep test submissions
+    
+    Remove submissions made on the local, demo and development 
+    instances of COPO after a certain period
+    """
+    Logger().debug("Running process_test_submission_housekeeping")
+    safe_execute(housekeep_test_submissions)
 
     return True
 
