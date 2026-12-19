@@ -47,14 +47,16 @@ COMPONENT_COLLECTIONS = {
     'reads_schema': 'ReadCollection', # Records made from reads manifests (i.e. COPO_READ schema's records)
     'repository': 'RepositoryCollection',
     'sample': 'SampleCollection',
-    'schemas': 'SchemasCollection', # Schemas of every schema-based submission
-    'seqannotation': 'SeqAnnotationCollection',
+    'schemas': 'SchemasCollection',  # Schemas of every schema-based submission
+    # Contains both decoupled and sequence annotations
+    'seqannotation': 'AnnotationCollection',
     'singlecell': 'SingleCellCollection',
     'source': 'SourceCollection',
     'stats': 'StatsCollection',
     'submission': 'SubmissionCollection',
     'submissionQueue': 'SubmissionQueueCollection',
-    'taggedseq': 'TagSequenceCollection',
+    # Barcodes are known as tagged sequences in ENA
+    'taggedseq': 'BarcodeCollection',
     'test': 'TestCollection',
     'textannotation': 'TextAnnotationCollection',
     'validationQueue': 'ValidationQueueCollection',
