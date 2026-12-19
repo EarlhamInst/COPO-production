@@ -1,11 +1,11 @@
 '''MongoDB database collections
 
-`COMPONENT_COLLECTIONS` maps each component name, which is
-the `component` that a `DAComponent` subclass passes to 
-`super().__init__`, to the name of the MongoDB collection 
-that stores its records. 
+- `COMPONENT_COLLECTIONS` maps each component name, which is
+  the `component` that a `DAComponent` subclass passes to
+  `super().__init__`, to the name of the MongoDB collection
+  that stores its records.
 
-`handle_dict` holds a handle for each component.
+- `handle_dict` holds a handle for each component.
 
 - To add a collection, add one entry to `COMPONENT_COLLECTIONS`.
 
@@ -44,7 +44,7 @@ COMPONENT_COLLECTIONS = {
     'profile': 'Profiles',
     'publication': 'PublicationCollection',
     'read': 'SampleCollection',  # Read objects are stored on sample records
-    'reads_schema': 'ReadCollection', # Records made from reads manifests (i.e. COPO_READ schema's records)
+    'reads_schema': 'ReadCollection',  # Records made from reads manifests (i.e. COPO_READ schema's records)
     'repository': 'RepositoryCollection',
     'sample': 'SampleCollection',
     'schemas': 'SchemasCollection',  # Schemas of every schema-based submission
