@@ -1015,14 +1015,14 @@ class CopoGroup(DAComponent):
         )
 
         if any(str(x['_id']) == group_id and x['name'] != name for x in group_names):
-            # If edited group name is not equal to the exisiting group name
+            # If edited group name is not equal to the existing group name
             # but the group ID is the matchES the current group ID, update the document
             self.Group.find_one_and_update(
                 {"_id": ObjectId(group_id)}, {"$set": update_info}
             )
             return True
         elif any(str(x['_id']) != group_id and x['name'] == name for x in group_names):
-            # If edited group name is equal to an exisiting group name
+            # If edited group name is equal to an existing group name
             # and the group ID does not match the current group ID, return an error
             return False  # Group name already exists
         else:

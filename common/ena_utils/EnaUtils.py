@@ -59,7 +59,7 @@ def is_fastq_file(file_name):
                     second_line_length = len(li)
             elif k == 2:
                 if not li.startswith('+'):
-                    # check thrid line starts with +
+                    # check third line starts with +
                     return False
             else:
                 if len(li) != second_line_length:

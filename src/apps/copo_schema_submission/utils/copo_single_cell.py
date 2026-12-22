@@ -234,7 +234,7 @@ def generate_singlecell_record(
         submission_repository_df = Schemas().get_submission_repository(
             schema_name=schema_name
         )
-        submisison_repository_component_map = submission_repository_df.to_dict('index')
+        submission_repository_component_map = submission_repository_df.to_dict('index')
         # Prefixes like "accession", "status", "error" that get suffixed with repository name
         additional_columns_prefix_default_value = (
             ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE
@@ -245,15 +245,15 @@ def generate_singlecell_record(
         file_df_map = (
             {}
         )  # {component: [file_term_names]} — tracks which schema fields are file uploads
-        for component, respositories in submisison_repository_component_map.items():
+        for component, component_repositories in submission_repository_component_map.items():
             # Build list of active repositories for this component
             submission_repository[component] = [
-                repository for repository, value in respositories.items() if value
+                repository for repository, value in component_repositories.items() if value
             ]
             # Build the additional column names by combining each prefix with each active repository
             additional_fields_map[component] = [
                 f"{prefix}_{repository}"
-                for repository, value in respositories.items()
+                for repository, value in component_repositories.items()
                 if value
                 for prefix in list(additional_columns_prefix_default_value.keys())
             ]

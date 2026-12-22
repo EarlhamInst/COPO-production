@@ -22,6 +22,7 @@ from src.apps.copo_core.models import AssociatedProfileType, ProfileType, ViewLo
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils.copo_email import Email
+from .utils.Dtol_Bioimage_Submission import BIOIMAGE_ERROR_STATUS
 
 # Create your views here.
 lg = settings.LOGGER
@@ -208,7 +209,7 @@ def add_sample_to_dtol_submission(request):
                 dict(), **{"type": type_sub.lower(), "repository": "ena"}
             )
             sub["dtol_status"] = "pending"
-        elif sub["dtol_status"] == "complete":
+        elif sub["dtol_status"] in ("complete", BIOIMAGE_ERROR_STATUS):
             sub["dtol_status"] = "pending"
 
         sub["target_id"] = sub.pop("_id")

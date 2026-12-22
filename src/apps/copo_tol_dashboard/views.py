@@ -33,7 +33,7 @@ def convert_string_to_titlecase(txt):
     txt = txt.upper()  # Convert string word to uppercase
 
     # Convert titlecase prepositions to lowercase
-    # Prepositions/conjuctions should be lowercase
+    # Prepositions/conjunctions should be lowercase
     word_exceptions = ["OF", "AND", "FOR", "THE"]
     temp1 = ' '.join(
         (
@@ -56,7 +56,7 @@ def convert_string_to_titlecase(txt):
         temp2 if any(x in temp1 for x in words_to_be_uppercase_lst) else temp1
     )
 
-    # Get (one occurence of) string within regular brackets if it exists
+    # Get (one occurrence of) string within regular brackets if it exists
     # (given that there should be no nested parenthesis)
     is_parenthesis_in_word = re.search(r'\((.*?)\)', titlecase_word)
     word_within_parenthesis = (

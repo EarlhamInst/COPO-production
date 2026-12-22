@@ -148,7 +148,7 @@ function populate_pie_chart(el) {
             }
           }
 
-          // Count occurences of taxonomy field value in an array of taxonomy field values
+          // Count occurrences of taxonomy field value in an array of taxonomy field values
           pie_chart_labels_distinct = [...new Set(pie_chart_labels)]; // unique pie chart labels
 
           const field_name_occurences = pie_chart_labels.reduce(

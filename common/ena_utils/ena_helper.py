@@ -1253,7 +1253,7 @@ class EnaSubmissionHelper:
             )
             os.makedirs(submission_location, exist_ok=True)
 
-            # write experiement xml
+            # write experiment xml
             result = self.write_xml_file(
                 output_location=submission_location,
                 xml_object=experiment_root,
@@ -1972,7 +1972,7 @@ class EnaSubmissionHelper:
         result = dict(status=True, value="")
         ena_fields = []
         for x in Assembly().get_schema().get("schema_dict"):
-            if x.get("ena_assembly_submisison", False):
+            if x.get("ena_assembly_submission", False):
                 ena_fields.append(x["id"].split(".")[-1])
 
         enafiles = EnaFileTransfer().get_all_records_columns(
@@ -2138,7 +2138,7 @@ class EnaSubmissionHelper:
                     output_dir=submission_folder,
                 )
                 if return_code != 0:
-                    # handle possibility submission is not successfull
+                    # handle possibility submission is not successful
                     # this may happen for instance if the same assembly has already been submitted, which would not get caught
                     # by the validation step
                     self.logging_error("assembly submission failed: " + output)
@@ -2223,8 +2223,8 @@ class EnaSubmissionHelper:
         )
 
     def submit_assembly(self, file_path, submission_type, output_dir=None):
-        # TODO: Delete files after successfull submission
-        # TODO: Decide if keeping manifest.txt and store accession in assembly objec too
+        # TODO: Delete files after successful submission
+        # TODO: Decide if keeping manifest.txt and store accession in assembly object too
         return self.run_webin_cli(
             file_path, submission_type, 'submit', output_dir=output_dir
         )

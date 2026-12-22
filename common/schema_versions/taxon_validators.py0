@@ -144,7 +144,7 @@ class DtolEnumerationValidator(Validator):
                 elif scientific_name.upper() != self.taxonomy_dict[taxon_id]['ScientificName'].upper():
                     handle = Entrez.esearch(db="Taxonomy", term=scientific_name)
                     records = Entrez.read(handle)
-                    # check if the scientific name provided is a synonim
+                    # check if the scientific name provided is a synonym
                     if taxon_id in records['IdList']:
                         self.warnings.append(msg["validation_warning_synonym"] % (scientific_name, str(index + 2),
                                                                                   self.taxonomy_dict[taxon_id][

@@ -397,7 +397,7 @@ def process_pending_file_transfers():
                 _notify_transfer(tx.get("profile_id"), msg)
                 to_ena(user_details=ud, tx=tx, user=user)
                 """
-                log.log("transfering to ENA: " + tx["local_path"])
+                log.log("transferring to ENA: " + tx["local_path"])
 
                 thread = ToENA(tx=tx, user_details=ud, pid=pid)
                 thread.start()
@@ -741,7 +741,7 @@ def transfer_to_ena_deleted(tx):
     user_token = get_env('WEBIN_USER').split("@")[0]
     webin_user = get_env('WEBIN_USER')
     webin_domain = get_env('WEBIN_USER').split("@")[1]
-    # Logger().log("transfering file: " + tx["file_id"])
+    # Logger().log("transferring file: " + tx["file_id"])
     kwargs = dict()
     try:
         Logger().log("doing transfer")
@@ -752,7 +752,7 @@ def transfer_to_ena_deleted(tx):
             os.remove(tx["local_path"])
     except Exception as e:
         Logger().exception(e)
-        record_error("error transfering to ENA: " + str(e))
+        record_error("error transferring to ENA: " + str(e))
         reset_status_counter(tx)
 """
 

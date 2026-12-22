@@ -46,7 +46,9 @@ from common.utils.helpers import (
     notify_read_status,
 )
 from common.utils.logger import Logger
-from src.apps.copo_read_submission.utils.ena_validator.validation_messages import MESSAGES
+from src.apps.copo_read_submission.utils.ena_validator.validation_messages import (
+    MESSAGES,
+)
 
 # REPOSITORIES = settings.REPOSITORIES
 BASE_DIR = settings.BASE_DIR
@@ -56,7 +58,8 @@ class handles read data submissions to the ENA - see: https://ena-docs.readthedo
 """
 
 READ_ALREADY_EXISTS_ACCESSION_PATTERN = re.compile(
-    re.escape(MESSAGES['validation_msg_read_already_exists']) + r'.*?accession:\s*"([A-Z]{3}\d+)"'
+    re.escape(MESSAGES['validation_msg_read_already_exists'])
+    + r'.*?accession:\s*"([A-Z]{3}\d+)"'
 )
 
 # in hours, time to reset a potentially staled task to pending
@@ -159,7 +162,7 @@ class EnaReads:
                 )
                 ghlper.logging_info(message, self.submission_id)
                 # reset sample status to pending & remove bundle / bundle samples
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
         except Exception as exc:
@@ -168,7 +171,7 @@ class EnaReads:
             ghlper.logging_info(message, self.submission_id)
             # reset sample status to pending & remove bundle / bundle samples
             if getattr(self, "profile_id", None):
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
             queued_record['processing_status'] = 'pending'
@@ -359,7 +362,7 @@ class EnaReads:
             return context
 
         # delete bundle as submission complete
-        ghlper.delete_submisison_bundle(submission_id=self.submission_id)
+        ghlper.delete_submission_bundle(submission_id=self.submission_id)
 
         # todo branch here for manifest submissions, as we will be handling datafiles differently
 
@@ -1573,7 +1576,7 @@ class EnaReads:
                     experiment_platform_type_node, 'INSTRUMENT_MODEL'
                 ).text = sequencing_instrument
 
-            # write experiement xml
+            # write experiment xml
             result = self.write_xml_file(
                 location=submission_location,
                 xml_object=experiment_root,

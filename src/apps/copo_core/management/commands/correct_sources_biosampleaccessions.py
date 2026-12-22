@@ -52,7 +52,7 @@ class Command(BaseCommand):
         print(updates_to_make)
         # query ENA to identify correct specimen id to be associated with biosample accession
         for accession in updates_to_make:
-            # todo it's possible isntead of this use the receipt command to get the alias, which is the COPO _id
+            # todo it's possible instead of this use the receipt command to get the alias, which is the COPO _id
             url = self.ena_sample_retrieval + accession
             registered_source = ena_requests.get(
                 url, self.user_token, self.pass_word

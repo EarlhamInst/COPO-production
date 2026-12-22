@@ -28,7 +28,7 @@ class DataFormats:
         Every item under 'properties' in a UI schema must have the required attributes: "id" and "ref" defined:
         "id" - to uniquely identify the item; "ref" - to map to some configuration (e.g., the ISA configuration).
         The "ref" attribute may be left unassigned (i.e., ref: ""), only if no configuration is to be mapped, as is the
-        case with most of the schemas defiend under mappings.
+        case with most of the schemas defined under mappings.
         Other attributes (e.g., "label") may be defined to override those defined, say, in some
         configuration elsewhere.
 

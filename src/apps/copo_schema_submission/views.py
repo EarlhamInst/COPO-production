@@ -298,7 +298,7 @@ def save_singlecell_records(request, profile_id, schema_name):
     submission_repository_df = Schemas().get_submission_repository(
         schema_name
     )
-    submisison_repository_component_map = submission_repository_df.to_dict('index')
+    submission_repository_component_map = submission_repository_df.to_dict('index')
 
     additional_columns_prefix_default_value = ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE
     additional_fields_default_value_map = {}
@@ -309,13 +309,13 @@ def save_singlecell_records(request, profile_id, schema_name):
             )
 
     additional_fields_map = {}
-    for component, respositories in submisison_repository_component_map.items():
+    for component, repositories in submission_repository_component_map.items():
         submission_repository[component] = [
-            repository for repository, value in respositories.items() if value
+            repository for repository, value in repositories.items() if value
         ]
         additional_fields_map[component] = [
             f"{prefix}_{repository}"
-            for repository, value in respositories.items()
+            for repository, value in repositories.items()
             if value
             for prefix in list(additional_columns_prefix_default_value.keys())
         ]
@@ -395,7 +395,7 @@ def save_singlecell_records(request, profile_id, schema_name):
                 identifier = identifier_map.get(component_name, "")
                 if identifier:
                     repositories = submission_repository.get(component_name, [])
-                    # if not respositories:
+                    # if not repositories:
                     #    continue
                     for repository in repositories:
                         for prefix in list(

@@ -1,6 +1,4 @@
 <product>
-  <name>IBM Aspera CLI</name>
-  <version>3.9.1.1401.be67d47</version>
-  <components>
-  </components>
+  <name>IBM Aspera Connect</name>
+  <version>4.2.20 (976)</version>
 </product>

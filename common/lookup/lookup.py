@@ -374,7 +374,7 @@ DROP_DOWNS = {
         {
             'value': 'dcterms',
             'label': 'Dublin Core',
-            'description': 'Dublin Core is a generic community stardard metadata set for describing digital objects (such as images, video, pdfs, '
+            'description': 'Dublin Core is a generic community standard metadata set for describing digital objects (such as images, video, pdfs, '
             'webpages) and physical objects (such as books or CDs). Items described with this schema can be submitted to Dataverse '
             'or dSpace instances',
         },

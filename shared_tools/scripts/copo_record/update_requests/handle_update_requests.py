@@ -359,7 +359,7 @@ Structure of update requests:
     - Optionally provide additional taxonomy fields like GENUS, ORDER_OR_GROUP, and FAMILY 
       like in the example below.
       
-      Please note that in order to know what the corrrect optional taxonomy fields are, 
+      Please note that in order to know what the correct optional taxonomy fields are, 
       1) Retrieve the existing metadata for any of the sample records in the update request 
          via the API URL: https://copo-project.org/api/sample/biosampleAccession/<biosample_accession>
          Replace `<biosample_accession>` with the actual biosample accession of the sample

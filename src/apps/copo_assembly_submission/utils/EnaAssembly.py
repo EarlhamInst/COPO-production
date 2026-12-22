@@ -339,7 +339,7 @@ def _submit_assembly(file_path, profile_id, submission_type):
     webin_cmd = f"java -Xmx6144m -jar {ENA_CLI} -username {user_token} {WEBIN_CLI_PASSWORD_OPTION} {test} -context {submission_type} -manifest {str(file_path)} -submit -ascp"
     Logger().debug(msg=webin_cmd)
     # print(webin_cmd)
-    # try/except as it turns out this can fail even if validate is successfull
+    # try/except as it turns out this can fail even if validate is successful
     try:
         Logger().log(msg="submitting assembly")
         ghlper.notify_assembly_status(
@@ -362,8 +362,8 @@ def _submit_assembly(file_path, profile_id, submission_type):
         output = output.decode("ascii") + " ERROR return code " + str(cpe.returncode)
     Logger().debug(msg=output)
 
-    # todo delete files after successfull submission
-    # todo decide if keeping manifest.txt and store accession in assembly objec too
+    # todo delete files after successful submission
+    # todo decide if keeping manifest.txt and store accession in assembly object too
     return return_code, output
 
 
@@ -455,7 +455,7 @@ def process_assembly_pending_submission():
         return
     ena_fields = []
     for x in Assembly().get_schema().get("schema_dict"):
-        if x.get("ena_assembly_submisison", False):
+        if x.get("ena_assembly_submission", False):
             ena_fields.append(x["id"].split(".")[-1])
 
     for sub in submissions:
@@ -560,7 +560,7 @@ def process_assembly_pending_submission():
                     file_path=str(manifest_path), submission_type=submission_type
                 )
                 if return_code != 0:
-                    # handle possibility submission is not successfull
+                    # handle possibility submission is not successful
                     # this may happen for instance if the same assembly has already been submitted, which would not get caught
                     # by the validation step
                     return {"error": output}

@@ -229,12 +229,12 @@ class Submission(DAComponent):
                 )
         return out
 
-    def get_pending_samples(self, repositiory="ena"):
+    def get_pending_samples(self, repository="ena"):
         current_time = helpers.get_datetime()
         sub = (
             self.get_collection_handle()
             .find(
-                {"repository": repositiory, "sample_status": {"$in": ["pending"]}},
+                {"repository": repository, "sample_status": {"$in": ["pending"]}},
                 {"samples": 1, "sample_status": 1, "profile_id": 1, "date_modified": 1},
             )
             .limit(1)
@@ -1068,7 +1068,7 @@ class Submission(DAComponent):
             {"_id": {"$in": sub_ids}}, {"$set": {"seq_annotation_status": "pending"}}
         )
 
-    def reset_read_submisison_bundle(self, submission_id):
+    def reset_read_submission_bundle(self, submission_id):
         submission = self.get_record(submission_id)
 
         samples = Sample(profile_id=self.profile_id).get_all_records_columns(

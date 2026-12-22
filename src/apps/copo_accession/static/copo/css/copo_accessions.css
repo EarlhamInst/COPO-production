@@ -42,7 +42,7 @@ th {
     align-items: center;
 }
 
-/*Filter project types usign checkboxes*/
+/*Filter project types using checkboxes*/
 .alert {
     --bs-alert-bg: transparent;
     --bs-alert-padding-x: 1rem;

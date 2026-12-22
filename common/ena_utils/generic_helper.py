@@ -7,21 +7,20 @@ import subprocess
 import tempfile
 import time
 
-import pexpect
 import requests
 from bson import ObjectId
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.utils.html import strip_tags
 
-import common.dal.mongo_util as mutil
+from common.dal.mongo_util import get_collection_ref
 from common.lookup.copo_enums import Loglvl, Logtype
-from common.utils import helpers
 from common.utils.channels import send_to_group
+from common.utils.helpers import get_datetime, get_env
 from common.utils.logger import Logger
 
 lg = Logger()
-from common.utils.helpers import get_env
+
 
 BASE_DIR = settings.BASE_DIR
 # REPOSITORIES = settings.REPOSITORIES
@@ -29,486 +28,24 @@ ASPERA_PATH = get_env("ASPERA_PATH")  # "/root/.aspera/cli"
 WEBIN_USER_PASSWORD = get_env('WEBIN_USER_PASSWORD')
 WEBIN_USER = get_env('WEBIN_USER')
 
+# curl -# prints e.g. "23.7%"; skip the decimal part in order to capture 23, not the tenths digit 7
+_PCT_RE = re.compile(r'(\d{1,3})(?:\.\d+)?%')
+
+# `ascp` connects on port 33001 by default but ENA
+# uploads require port 22 to prevent `Failed to open TCP connection for SSH` error
+ENA_ASPERA_PORT = 22
+
+# Upper bound on a single file upload to ENA (using Aspera or FTP)
+ENA_UPLOAD_TIMEOUT_SECONDS = 48 * 60 * 60
+
+
+# -- Private helpers --
+
 
 def _to_plain_text(message):
     # Convert HTML formatting into plain text
     message = re.sub(r'<br\s*/?>|</li>', '; ', str(message))
     return strip_tags(message).strip('; ')
-
-
-def get_submission_handle():
-    return mutil.get_collection_ref('SubmissionCollection')
-
-
-def get_submission_queue_handle():
-    # Use the shared MONGO_CLIENT (already connected, topology known) rather
-    # than spawning a new MongoClient on every call. Creating a fresh client
-    # each time leaves topology in Unknown state, causing a 30s
-    # serverSelectionTimeout block on every Celery beat tick under gevent.
-    return mutil.get_collection_ref('SubmissionQueueCollection')
-
-
-'''  deprecated
-def get_filetransfer_queue_handle():  # this can be safely called by forked process
-    mongo_client = mutil.get_mongo_client()
-    collection_handle = mongo_client['FileTransferQueueCollection']
-
-    return collection_handle
-'''
-
-
-def get_description_handle():
-    return mutil.get_collection_ref('DescriptionCollection')
-
-
-def get_person_handle():
-    return mutil.get_collection_ref('PersonCollection')
-
-
-def get_datafiles_handle():
-    return mutil.get_collection_ref('DataFileCollection')
-
-
-def get_samples_handle():
-    return mutil.get_collection_ref('SampleCollection')
-
-
-def get_sources_handle():
-    return mutil.get_collection_ref('SourceCollection')
-
-
-def logging_info(message=str(), submission_id=str()):
-    """
-    function provides a consistent way of logging submission status/information
-    :param message:
-    :param submission_id:
-    :return:
-    """
-
-    lg.log('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
-
-    return True
-
-
-def logging_debug(message=str(), submission_id=str()):
-    """
-    function provides a consistent way of logging submission status/information
-    :param message:
-    :param submission_id:
-    :return:
-    """
-
-    lg.debug('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
-
-    return True
-
-
-def logging_error(message=str(), submission_id=str()):
-    """
-    function provides a consistent way of logging error during submission
-    :param message:
-    :param submission_id:
-    :return:
-    """
-    lg.error('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
-
-    return True
-
-
-def logging_exception(exception):
-    lg.exception(exception)
-
-
-def log_general_info(message):
-    """
-    logs info not tied to a specific submission record
-    :param message:
-    :return:
-    """
-
-    lg.log(
-        '[Submission:] ' + _to_plain_text(message), level=Loglvl.INFO, type=Logtype.FILE
-    )
-
-    return True
-
-
-def log_general_error(message):
-    """
-    logs error not tied to a specific submission record
-    :param message:
-    :return:
-    """
-    try:
-        lg.log(
-            '[Submission: ] ' + _to_plain_text(message),
-            level=Loglvl.ERROR,
-            type=Logtype.FILE,
-        )
-    except Exception as e:
-        return False
-
-    return True
-
-
-def update_submission_status(
-    status=str(), message=str(), submission_id=str(), notify=True
-):
-    """
-    function updates status of submission
-    :param status:
-    :param message:
-    :param submission_id:
-    :param notify:
-    :return:
-    """
-
-    if not submission_id:
-        return False
-
-    collection_handle = get_submission_handle()
-    doc = collection_handle.find_one(
-        {"_id": ObjectId(submission_id)}, {"transcript": 1, "profile_id": 1}
-    )
-
-    if not doc:
-        return False
-
-    submission_record = doc
-    transcript = submission_record.get("transcript", dict())
-    status = dict(type=status, message=message)
-    transcript['status'] = status
-
-    if not message:
-        transcript.pop('status', '')
-
-    submission_record['transcript'] = transcript
-    submission_record['date_modified'] = helpers.get_datetime()
-
-    collection_handle.update_one(
-        {"_id": ObjectId(str(submission_record.pop('_id')))},
-        {'$set': submission_record},
-    )
-
-    # notify client agent on status change
-    if notify:
-        notify_status_change(
-            profile_id=submission_record.get("profile_id", str()),
-            submission_id=submission_id,
-        )
-
-    return True
-
-
-def notify_status_change(profile_id=str(), submission_id=str()):
-    """
-    this function notifies the client agent of potential change to submission status for the target record
-    :param profile_id:
-    :param submission_id:
-    :return:
-    """
-
-    if submission_id and profile_id:
-        event = dict(type='submission_status')
-        event["submission_id"] = submission_id
-
-        group_name = 'submission_status_%s' % profile_id
-
-        channel_layer = get_channel_layer()
-        send_to_group(channel_layer, group_name, event)
-
-    return True
-
-
-def notify_sample_status(
-    profile_id=str(), action="message", msg=str(), data={}, html_id=""
-):
-    """
-    function notifies client changes in Sample creation status
-    :param profile_id:
-    :param action:
-    :param msg:
-    :return:
-    """
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    group_name = 'sample_status_%s' % profile_id
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_frontend(
-    action="message",
-    msg=str(),
-    data={},
-    html_id="",
-    profile_id="",
-    group_name='dtol_status',
-):
-    """
-    function notifies client changes in Sample creation status
-    :param profile_id:
-    :param action:
-    :param msg:
-    :return:
-    """
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_assembly_status(
-    action="message", msg=str(), data={}, html_id="", profile_id=""
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'assembly_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_read_status(action="message", msg=str(), data={}, html_id="", profile_id=""):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'read_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_tagged_seq_status(
-    action="message", msg=str(), data={}, html_id="", profile_id=""
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'tagged_seq_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_ena_object_status(
-    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    if checklist_id.startswith("ERC"):
-        group_name = 'read_status_%s' % data["profile_id"]
-    else:
-        group_name = 'tagged_seq_status_%s' % data["profile_id"]
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_singlecell_status(
-    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'singlecell_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_transfer_status(profile_id=str(), submission_id=str(), status_message=str()):
-    """
-    function notifies client of ENA file transfer status
-    :param profile_id:
-    :param submission_id:
-    :param status_message:
-    :return:
-    """
-
-    if submission_id and profile_id:
-        event = dict(type='file_transfer_status')
-        event["submission_id"] = submission_id
-        event["status_message"] = status_message
-
-        group_name = 'submission_status_%s' % profile_id
-
-        channel_layer = get_channel_layer()
-        send_to_group(channel_layer, group_name, event)
-
-    return True
-
-
-'''  deprecated
-def schedule_file_transfer(submission_id=str(), remote_location=str()):
-    """
-    function schedules transfer of files associated with a submission to ENA Dropbox's /remote_location
-    :param submission_id:
-    :param remote_location:
-    :return:
-    """
-
-    if not submission_id:
-        message = 'Error scheduling file transfer. Submission identifier not found!.'
-        log_general_error(message)
-        return False
-
-    transfer_handle = get_filetransfer_queue_handle()
-    doc = transfer_handle.find_one({"submission_id": submission_id})
-
-    submission_record = get_submission_handle().find_one(
-        {'_id': ObjectId(submission_id)}, {"profile_id": 1})
-
-    if not doc:  # submission not in queue, add to queue
-        fields = dict(
-            submission_id=submission_id,
-            remote_location=remote_location,
-            date_modified=d_utils.get_datetime(),
-            processing_status='pending'  # pending or running
-        )
-
-        transfer_handle.insert(fields)
-        message = 'Submission data files scheduled for upload.'
-
-        status_message = 'Submission data files scheduled for upload. Progress will be reported.'
-        notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=submission_id,
-                               status_message=status_message)
-
-    else:
-        message = 'File transfer already scheduled for this submission.'
-
-    logging_info(message, submission_id)
-
-    return True
-'''
-
-'''
-def get_ena_remote_files(user_token=str(), pass_word=str()):
-    """
-    function returns unsubmitted files in ENA's Dropbox
-    :param user_token:
-    :param pass_word:
-    :return:
-    """
-
-    headers = {
-        'accept': '*/*',
-    }
-
-    params = (
-        ('format', 'json'),
-        ('max-results', '50000'),
-    )
-
-    try:
-        response = requests.get(f'https://{settings.ENA_URL_HOSTNAME}/ena/submit/report/unsubmitted-files', headers=headers,
-                                params=params, auth=(user_token, pass_word))
-    except Exception as e:
-        log_general_error('API call error ' + str(e))
-        return list()
-
-    if not response.status_code == 200:
-        return list()
-
-    return response.json()
-'''
-
-
-def get_study_status(user_token=str(), pass_word=str(), project_accession=str()):
-    """
-    function returns the status of a study from ENA
-    :param user_token:
-    :param pass_word:
-    :param project_accession:
-    :return:
-    """
-
-    headers = {
-        'accept': '*/*',
-    }
-
-    params = (
-        ('format', 'json'),
-        ('max-results', '1'),
-    )
-
-    try:
-        response = requests.get(
-            f"{get_env('ENA_ENDPOINT_REPORT')}projects/{project_accession}",
-            headers=headers,
-            params=params,
-            auth=(user_token, pass_word),
-        )
-    except Exception as e:
-        log_general_error('API call error ' + str(e))
-        return list()
-
-    if not response.status_code == 200:
-        log_general_error(
-            f"Error fetching study status for {project_accession}: {response.status_code} {response.text}"
-        )
-        return list()
-
-    return response.json()
-
-
-def touch_files(file_paths=list()):
-    """
-    function creates empty files as specified in file_paths
-    :param file_paths:
-    :return:
-    """
-
-    for path in file_paths:
-        try:
-            if not os.path.exists(path):
-                with open(path, "w") as f:
-                    f.write("TGAC")
-        except Exception as e:
-            log_general_error('Error touching file ' + path + ' ' + str(e))
-
-    return True
 
 
 def _notify_transfer_method(method, message, profile_id=""):
@@ -523,10 +60,6 @@ def _notify_transfer_method(method, message, profile_id=""):
             html_id="submission_info",
             group_name=f'submission_status_{profile_id}',
         )
-
-
-# curl -# prints e.g. "23.7%"; skip the decimal part so we capture 23, not the tenths digit 7
-_PCT_RE = re.compile(r'(\d{1,3})(?:\.\d+)?%')
 
 
 def _progress_id_for(file_path, profile_id):
@@ -557,12 +90,6 @@ def _notify_transfer_progress(method, file_path, pct, profile_id, extra=None):
     )
 
 
-# Upper bound on a single file upload to ENA (Aspera or FTP). Large raw read files
-# (500GB+) at ~13MB/s need well over 12 hours; a shorter cap kills the upload and
-# restarts it from zero forever. check_for_stuck_transfers uses this too.
-ENA_UPLOAD_TIMEOUT_SECONDS = 48 * 60 * 60
-
-
 def _transfer_via_aspera(
     remote_path,
     file_paths,
@@ -580,55 +107,28 @@ def _transfer_via_aspera(
     """
     webin_user = webin_user or WEBIN_USER
     webin_password = webin_password or WEBIN_USER_PASSWORD
-    ascp_bin = f"{ASPERA_PATH}/bin/ascp"
-    ascp_key = f"{ASPERA_PATH}/etc/asperaweb_id_dsa.openssh"
-    # -P 33001 = ENA's documented Aspera SSH/FASP control port.
-    cmd = (
-        [
-            ascp_bin,
-            "-P",
-            "33001",
-            "-l",
-            "300M",
-            "-i",
-            ascp_key,
-            "-d",
-        ]
-        + list(file_paths)
-        + [f"{webin_user}:{remote_path}"]
-    )
-    ascp_env = {**os.environ, "ASPERA_SCP_PASS": webin_password}
 
     _notify_transfer_method(
         "Aspera", f'Commencing transfer of {" ".join(file_paths)} to ENA', profile_id
     )
 
-    try:
-        output = subprocess.check_output(
-            cmd,
-            env=ascp_env,
-            stderr=subprocess.STDOUT,
-            timeout=ENA_UPLOAD_TIMEOUT_SECONDS,
-        )
-        lg.log(output)
-        _notify_transfer_method(
-            "Aspera",
-            f'Transfer to {remote_path} for {" ".join(file_paths)} completed',
-            profile_id,
-        )
-        return True
-    except subprocess.TimeoutExpired:
-        lg.error(f'Aspera transfer timed out for {" ".join(file_paths)}')
-        return False
-    except subprocess.CalledProcessError as e:
+    return_code, output = run_aspera_command(
+        file_paths, f"{webin_user}:{remote_path}", webin_password
+    )
+    if return_code != 0:
         lg.error(
-            f'Aspera transfer failed (rc={e.returncode}) for '
-            f'{" ".join(file_paths)}: {e.output!r}'
+            f'Aspera transfer failed (rc={return_code}) for '
+            f'{" ".join(file_paths)}: {output}'
         )
         return False
-    except Exception as e:
-        lg.error(f'Aspera transfer error for {" ".join(file_paths)}: {e}')
-        return False
+
+    lg.log(output)
+    _notify_transfer_method(
+        "Aspera",
+        f'Transfer to {remote_path} for {" ".join(file_paths)} completed',
+        profile_id,
+    )
+    return True
 
 
 def _write_netrc_file(host, login, password):
@@ -871,6 +371,351 @@ def _do_ftp_transfers(
     return True
 
 
+# --- Database collection handles ---
+
+
+def get_submission_handle():
+    return get_collection_ref('SubmissionCollection')
+
+
+def get_submission_queue_handle():
+    # Use the shared MONGO_CLIENT (already connected, topology known) rather
+    # than spawning a new MongoClient on every call. Creating a fresh client
+    # each time leaves topology in Unknown state, causing a 30s
+    # serverSelectionTimeout block on every Celery beat tick under gevent.
+    return get_collection_ref('SubmissionQueueCollection')
+
+
+def get_description_handle():
+    return get_collection_ref('DescriptionCollection')
+
+
+def get_person_handle():
+    return get_collection_ref('PersonCollection')
+
+
+def get_datafiles_handle():
+    return get_collection_ref('DataFileCollection')
+
+
+def get_samples_handle():
+    return get_collection_ref('SampleCollection')
+
+
+def get_sources_handle():
+    return get_collection_ref('SourceCollection')
+
+
+# --- Logging ---
+
+
+def logging_info(message=str(), submission_id=str()):
+    """
+    function provides a consistent way of logging submission status/information
+    :param message:
+    :param submission_id:
+    :return:
+    """
+
+    lg.log('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
+
+    return True
+
+
+def logging_debug(message=str(), submission_id=str()):
+    """
+    function provides a consistent way of logging submission status/information
+    :param message:
+    :param submission_id:
+    :return:
+    """
+
+    lg.debug('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
+
+    return True
+
+
+def logging_error(message=str(), submission_id=str()):
+    """
+    function provides a consistent way of logging error during submission
+    :param message:
+    :param submission_id:
+    :return:
+    """
+    lg.error('[Submission: ' + submission_id + '] ' + _to_plain_text(message))
+
+    return True
+
+
+def logging_exception(exception):
+    lg.exception(exception)
+
+
+def log_general_info(message):
+    """
+    logs info not tied to a specific submission record
+    :param message:
+    :return:
+    """
+
+    lg.log(
+        '[Submission:] ' + _to_plain_text(message), level=Loglvl.INFO, type=Logtype.FILE
+    )
+
+    return True
+
+
+def log_general_error(message):
+    """
+    logs error not tied to a specific submission record
+    :param message:
+    :return:
+    """
+    try:
+        lg.log(
+            '[Submission: ] ' + _to_plain_text(message),
+            level=Loglvl.ERROR,
+            type=Logtype.FILE,
+        )
+    except Exception as e:
+        return False
+
+    return True
+
+
+# --- Front-end notifications ---
+
+
+def notify_status_change(profile_id=str(), submission_id=str()):
+    """
+    this function notifies the client agent of potential change to submission status for the target record
+    :param profile_id:
+    :param submission_id:
+    :return:
+    """
+
+    if submission_id and profile_id:
+        event = dict(type='submission_status')
+        event["submission_id"] = submission_id
+
+        group_name = 'submission_status_%s' % profile_id
+
+        channel_layer = get_channel_layer()
+        send_to_group(channel_layer, group_name, event)
+
+    return True
+
+
+def notify_sample_status(
+    profile_id=str(), action="message", msg=str(), data={}, html_id=""
+):
+    """
+    function notifies client changes in Sample creation status
+    :param profile_id:
+    :param action:
+    :param msg:
+    :return:
+    """
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    group_name = 'sample_status_%s' % profile_id
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_frontend(
+    action="message",
+    msg=str(),
+    data={},
+    html_id="",
+    profile_id="",
+    group_name='dtol_status',
+):
+    """
+    function notifies client changes in Sample creation status
+    :param profile_id:
+    :param action:
+    :param msg:
+    :return:
+    """
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_assembly_status(
+    action="message", msg=str(), data={}, html_id="", profile_id=""
+):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    group_name = 'assembly_status_%s' % data["profile_id"]
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_read_status(action="message", msg=str(), data={}, html_id="", profile_id=""):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    group_name = 'read_status_%s' % data["profile_id"]
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_tagged_seq_status(
+    action="message", msg=str(), data={}, html_id="", profile_id=""
+):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    group_name = 'tagged_seq_status_%s' % data["profile_id"]
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_ena_object_status(
+    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
+):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    if checklist_id.startswith("ERC"):
+        group_name = 'read_status_%s' % data["profile_id"]
+    else:
+        group_name = 'tagged_seq_status_%s' % data["profile_id"]
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_singlecell_status(
+    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
+):
+    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
+    event = {
+        "type": "msg",
+        "action": action,
+        "message": msg,
+        "data": data,
+        "html_id": html_id,
+    }
+    channel_layer = get_channel_layer()
+    group_name = 'singlecell_status_%s' % data["profile_id"]
+    send_to_group(channel_layer, group_name, event)
+    return True
+
+
+def notify_transfer_status(profile_id=str(), submission_id=str(), status_message=str()):
+    """
+    function notifies client of ENA file transfer status
+    :param profile_id:
+    :param submission_id:
+    :param status_message:
+    :return:
+    """
+
+    if submission_id and profile_id:
+        event = dict(type='file_transfer_status')
+        event["submission_id"] = submission_id
+        event["status_message"] = status_message
+
+        group_name = 'submission_status_%s' % profile_id
+
+        channel_layer = get_channel_layer()
+        send_to_group(channel_layer, group_name, event)
+
+    return True
+
+
+# --- File transfers to ENA ---
+
+
+def run_aspera_command(
+    sources,
+    destination,
+    password,
+    port=ENA_ASPERA_PORT,
+    rate_limit='300M',
+    options=(),
+    timeout=ENA_UPLOAD_TIMEOUT_SECONDS,
+):
+    '''Use `ascp` to upload sources (i.e. files or folders) to a
+    destination which is 'user@host:path'
+
+    The password is passed via the environment variable
+    `ASPERA_SCP_PASS` and not on the command line to prevent it
+    from showing in the logs or in the process list.
+    '''
+
+    cmd = [
+        f'{ASPERA_PATH}/bin/ascp',
+        '-P',
+        str(port),
+        '-l',
+        rate_limit,
+        '-L-',  # Displays ascp's error log
+        *options,
+        '-d',
+        *sources,
+        destination,
+    ]
+    env = dict(os.environ)
+    if password:
+        env['ASPERA_SCP_PASS'] = password
+    lg.log(shlex.join(cmd), level=Loglvl.DEBUG, type=Logtype.FILE)
+
+    try:
+        output = subprocess.check_output(
+            cmd, env=env, stderr=subprocess.STDOUT, timeout=timeout
+        )
+        return 0, output.decode(errors='replace')
+    except subprocess.CalledProcessError as e:
+        return e.returncode, (e.output or b'').decode(errors='replace')
+    except subprocess.TimeoutExpired:
+        return -1, f'`ascp` timed out after {timeout} seconds'
+    except OSError as e:
+        return -1, f'`ascp` could not be run: {e}'
+
+
 def transfer_to_ena(remote_path, file_paths=list(), **kwargs):
     if not file_paths:
         return True
@@ -949,108 +794,236 @@ def transfer_to_ena_old(
     # resource_path = os.path.join(BASE_DIR, REPOSITORIES.get('ASPERA', dict()).get('resource_path', str()))
     # os.chdir(resource_path)
 
-    local_paths = ' '.join(file_paths)
-    aspera_cmd = f'ascp -d -Q -l50M -L- {local_paths} {webin_user}:{remote_path}'
-    lg.log(aspera_cmd, level=Loglvl.DEBUG, type=Logtype.FILE)
-
-    try:
-        thread = pexpect.spawn(aspera_cmd, timeout=None)
-        thread.expect(["assword:", pexpect.EOF])
-        thread.sendline(pass_word)
-
-        cpl = thread.compile_pattern_list([pexpect.EOF, '(.+)'])
-
-        while True:
-            i = thread.expect_list(cpl, timeout=None)
-            if i == 0:  # signals end of transfer
-                message = (
-                    '[Submission: '
-                    + submission_id
-                    + '] '
-                    + "Updated remote path "
-                    + remote_path
-                )
-                lg.log(message, level=Loglvl.INFO, type=Logtype.FILE)
-                break
-            elif i == 1:
-                pexp_match = thread.match.group(1)
-                tokens_to_match = [
-                    "LOG ======= end File Transfer statistics =======",
-                    "status=success",
-                ]
-
-                if any(tm in pexp_match.decode("utf-8") for tm in tokens_to_match):
-                    tokens = pexp_match.decode("utf-8")
-
-                    '''  deprecated
-                    # update transfer queue timestamp - useful for rescheduling of stalled transfers
-                    if transfer_queue_id:
-                        try:
-                            transfer_record = transfer_collection_handle.find_one(
-                                {'_id': ObjectId(transfer_queue_id)})
-                        except Exception as e:
-                            pass
-                        else:
-                            transfer_record['date_modified'] = d_utils.get_datetime()
-                            transfer_collection_handle.update(
-                                {"_id": ObjectId(str(transfer_record.pop('_id')))},
-                                {'$set': transfer_record})
-                    
-                    if 'status=success' in tokens and submission_id:  # per file success tracking
-                        # update submission record
-                        submission_record = submission_collection_handle.find_one(
-                            {'_id': ObjectId(submission_id)}, {"bundle_meta": 1, "profile_id": 1})
-
-                        profile_id = submission_record.get("profile_id", str())
-
-                        target_files = [tk.split("=")[1].strip('"') for tk in tokens.split(" ") if
-                                        tk[:5] == "file=" or tk[:7] == "source="]
-                        target_files_meta = [x for x in submission_record['bundle_meta'] if
-                                             x.get('file_path', str()) in target_files]
-
-                        for file_meta in target_files_meta:
-                            file_meta["upload_status"] = True
-
-                        # push updates to client via to channels layer
-                        if report_status:
-                            total_files_in_bundle = len(submission_record['bundle_meta'])
-                            total_transferred = [x for x in submission_record['bundle_meta'] if
-                                                 x.get('upload_status', False) is True]
-
-                            status_message = f"{len(total_transferred)}/{total_files_in_bundle}" \
-                                             f" data files transferred..."
-                            notify_transfer_status(profile_id=profile_id, submission_id=submission_id,
-                                                   status_message=status_message)
-
-                        submission_record = dict(bundle_meta=submission_record['bundle_meta'])
-                        submission_collection_handle.update(
-                            {"_id": ObjectId(submission_id)},
-                            {'$set': submission_record})
-                    '''
-
-                    if 'LOG ======= end File Transfer statistics =======' in tokens:
-                        message = (
-                            '[Submission: '
-                            + submission_id
-                            + '] '
-                            + "Transfer to remote location "
-                            + remote_path
-                            + " completed."
-                        )
-                        lg.log(message, level=Loglvl.INFO, type=Logtype.FILE)
-
-        thread.close()
-        return True
-    except Exception as e:
+    return_code, output = run_aspera_command(
+        file_paths,
+        f'{webin_user}:{remote_path}',
+        pass_word,
+        rate_limit='50M',
+        options=['--policy=fair'],
+        timeout=None,
+    )
+    if return_code != 0:
         message = (
-            '[Submission: ' + submission_id + '] ' + 'File transfer error ' + str(e)
+            '[Submission: '
+            + submission_id
+            + '] '
+            + f'File transfer error (rc={return_code}): {output}'
         )
         lg.log(message, level=Loglvl.ERROR, type=Logtype.FILE)
-        raise e
+        raise RuntimeError(message)
+
+    message = (
+        '[Submission: '
+        + submission_id
+        + '] '
+        + "Transfer to remote location "
+        + remote_path
+        + " completed."
+    )
+    lg.log(message, level=Loglvl.INFO, type=Logtype.FILE)
+    return True
 
 
-def delete_submisison_bundle(submission_id):
+# -- Submission status --
+
+
+def get_study_status(user_token=str(), pass_word=str(), project_accession=str()):
+    """
+    function returns the status of a study from ENA
+    :param user_token:
+    :param pass_word:
+    :param project_accession:
+    :return:
+    """
+
+    headers = {
+        'accept': '*/*',
+    }
+
+    params = (
+        ('format', 'json'),
+        ('max-results', '1'),
+    )
+
+    try:
+        response = requests.get(
+            f"{get_env('ENA_ENDPOINT_REPORT')}projects/{project_accession}",
+            headers=headers,
+            params=params,
+            auth=(user_token, pass_word),
+        )
+    except Exception as e:
+        log_general_error('API call error ' + str(e))
+        return list()
+
+    if not response.status_code == 200:
+        log_general_error(
+            f"Error fetching study status for {project_accession}: {response.status_code} {response.text}"
+        )
+        return list()
+
+    return response.json()
+
+
+def update_submission_status(
+    status=str(), message=str(), submission_id=str(), notify=True
+):
+    """
+    function updates status of submission
+    :param status:
+    :param message:
+    :param submission_id:
+    :param notify:
+    :return:
+    """
+
+    if not submission_id:
+        return False
+
+    collection_handle = get_submission_handle()
+    doc = collection_handle.find_one(
+        {"_id": ObjectId(submission_id)}, {"transcript": 1, "profile_id": 1}
+    )
+
+    if not doc:
+        return False
+
+    submission_record = doc
+    transcript = submission_record.get("transcript", dict())
+    status = dict(type=status, message=message)
+    transcript['status'] = status
+
+    if not message:
+        transcript.pop('status', '')
+
+    submission_record['transcript'] = transcript
+    submission_record['date_modified'] = get_datetime()
+
+    collection_handle.update_one(
+        {"_id": ObjectId(str(submission_record.pop('_id')))},
+        {'$set': submission_record},
+    )
+
+    # notify client agent on status change
+    if notify:
+        notify_status_change(
+            profile_id=submission_record.get("profile_id", str()),
+            submission_id=submission_id,
+        )
+
+    return True
+
+
+def delete_submission_bundle(submission_id):
     # submission = get_submission_handle().find_one({"_id": ObjectId(submission_id)})
     get_submission_handle().update_one(
         {"_id": ObjectId(submission_id)}, {"$set": {"bundle": []}}
     )
+
+
+# -- General helpers --
+
+
+def touch_files(file_paths=list()):
+    """
+    function creates empty files as specified in file_paths
+    :param file_paths:
+    :return:
+    """
+
+    for path in file_paths:
+        try:
+            if not os.path.exists(path):
+                with open(path, "w") as f:
+                    f.write("TGAC")
+        except Exception as e:
+            log_general_error('Error touching file ' + path + ' ' + str(e))
+
+    return True
+
+
+# -- Deprecated: kept for reference, not used --
+
+'''  deprecated
+def get_filetransfer_queue_handle():  # this can be safely called by forked process
+    mongo_client = get_mongo_client()
+    collection_handle = mongo_client['FileTransferQueueCollection']
+
+    return collection_handle
+'''
+
+
+'''  deprecated
+def schedule_file_transfer(submission_id=str(), remote_location=str()):
+    """
+    function schedules transfer of files associated with a submission to ENA Dropbox's /remote_location
+    :param submission_id:
+    :param remote_location:
+    :return:
+    """
+
+    if not submission_id:
+        message = 'Error scheduling file transfer. Submission identifier not found!.'
+        log_general_error(message)
+        return False
+
+    transfer_handle = get_filetransfer_queue_handle()
+    doc = transfer_handle.find_one({"submission_id": submission_id})
+
+    submission_record = get_submission_handle().find_one(
+        {'_id': ObjectId(submission_id)}, {"profile_id": 1})
+
+    if not doc:  # submission not in queue, add to queue
+        fields = dict(
+            submission_id=submission_id,
+            remote_location=remote_location,
+            date_modified=d_utils.get_datetime(),
+            processing_status='pending'  # pending or running
+        )
+
+        transfer_handle.insert(fields)
+        message = 'Submission data files scheduled for upload.'
+
+        status_message = 'Submission data files scheduled for upload. Progress will be reported.'
+        notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=submission_id,
+                               status_message=status_message)
+
+    else:
+        message = 'File transfer already scheduled for this submission.'
+
+    logging_info(message, submission_id)
+
+    return True
+'''
+
+
+'''
+def get_ena_remote_files(user_token=str(), pass_word=str()):
+    """
+    function returns unsubmitted files in ENA's Dropbox
+    :param user_token:
+    :param pass_word:
+    :return:
+    """
+
+    headers = {
+        'accept': '*/*',
+    }
+
+    params = (
+        ('format', 'json'),
+        ('max-results', '50000'),
+    )
+
+    try:
+        response = requests.get(f'https://{settings.ENA_URL_HOSTNAME}/ena/submit/report/unsubmitted-files', headers=headers,
+                                params=params, auth=(user_token, pass_word))
+    except Exception as e:
+        log_general_error('API call error ' + str(e))
+        return list()
+
+    if not response.status_code == 200:
+        return list()
+
+    return response.json()
+'''

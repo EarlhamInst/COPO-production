@@ -227,7 +227,7 @@ $(document).on('document_ready', function () {
         scrollY: 'auto',
         scrollX: true,
       });
-      
+
       $('#table_div').fadeIn(1000);
       $('#sample_parse_table').DataTable().draw();
       $('#tabs').fadeIn();
@@ -245,7 +245,7 @@ $(document).on('document_ready', function () {
       table.rows.add(d.data['table_data']).draw();
       table.columns.adjust().draw();
       table.search('').columns().search('').draw();
-      
+
       $('.alert:visible .alert-message')
         .filter((_, el) => {
           // Prevent duplicate '... Done' suffix
@@ -318,7 +318,7 @@ $(document).on('document_ready', function () {
   });
 
   // Close the alert message once the close button is clicked
-  // since the boostrap event is strangely not registered to do so
+  // since the bootstrap event is strangely not registered to do so
   $(document).on('click', '#page_alert_panel .alert .close', function () {
     $(this).closest('.alert').remove();
   });
@@ -461,7 +461,13 @@ $(document).on('document_ready', function () {
       return;
     } else if (task == 'submit_sample') {
       // Gate ENA sample submission on the user's own credentials (popup).
-      ensureRepositoryCredentialsThenSubmit('sample', 'ena', task, records, args_dict);
+      ensureRepositoryCredentialsThenSubmit(
+        'sample',
+        'ena',
+        task,
+        records,
+        args_dict
+      );
     } else {
       form_generic_task('sample', task, records, args_dict);
     }

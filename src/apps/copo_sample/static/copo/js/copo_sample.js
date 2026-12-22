@@ -1013,7 +1013,7 @@ $(document).on('document_ready', function () {
 
                 dialogRef.close();
               } else {
-                var $feeback = $('<div/>', {
+                var $feedback = $('<div/>', {
                   class: 'webpop-content-div',
                   style: 'padding-bottom: 15px;',
                 }).html(
@@ -1029,7 +1029,7 @@ $(document).on('document_ready', function () {
                 });
 
                 dialog.setType(BootstrapDialog.TYPE_DANGER);
-                dialog.getModalBody().html('').append($feeback).append($button);
+                dialog.getModalBody().html('').append($feedback).append($button);
               }
             },
             error: function () {
@@ -2250,7 +2250,7 @@ $(document).on('document_ready', function () {
                         if (data.finalise_result.status == 'success') {
                             window.location.reload();
                         } else {
-                            var $feeback = $('<div/>', {
+                            var $feedback = $('<div/>', {
                                 "class": "webpop-content-div",
                                 style: "padding-bottom: 15px;"
                             }).html("The following error was encountered while finalising description! Please click the review button to effect changes.");
@@ -2260,7 +2260,7 @@ $(document).on('document_ready', function () {
                             });
 
                             dialog.setType(BootstrapDialog.TYPE_DANGER);
-                            dialog.getModalBody().html('').append($feeback).append($button);
+                            dialog.getModalBody().html('').append($feedback).append($button);
                         }
 
                     },
