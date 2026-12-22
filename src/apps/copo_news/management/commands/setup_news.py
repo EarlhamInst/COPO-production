@@ -4,10 +4,8 @@ import shutil
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_news.models import News, NewsCategory
-
-lg = Logger()
 
 
 # The class must be named Command, and subclass BaseCommand
@@ -31,18 +29,18 @@ class Command(BaseCommand):
 
         if not os.path.exists(default_news_image_destination_path):
             self.stdout.write('Copying default news image to media directory...\n')
-            lg.debug('Copying default news image to media directory...')
+            logger.debug('Copying default news image to media directory...')
 
             shutil.copy2(
                 default_news_image_source_path, default_news_image_destination_path
             )
         else:
             self.stdout.write('Default news image already exists in media directory\n')
-            lg.debug('Default news image already exists in media directory')
+            logger.debug('Default news image already exists in media directory')
 
     def handle(self, *args, **options):
         try:
-            lg.debug('Starting the handle method')
+            logger.debug('Starting the handle method')
 
             # Clear existing data
             NewsCategory().remove_all_news_categories()
@@ -51,10 +49,10 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.SUCCESS('Removed existing news items and categories\n')
             )
-            lg.debug('Removed existing news items and categories')
+            logger.debug('Removed existing news items and categories')
 
             self.stdout.write('Adding news categories...')
-            lg.debug(f'Adding news categories...')
+            logger.debug(f'Adding news categories...')
 
             # Add news categories
             categories = [
@@ -72,7 +70,7 @@ class Command(BaseCommand):
                 NewsCategory.objects.create(**category)
 
             self.stdout.write('Adding news items...')
-            lg.debug(f'Adding news items...')
+            logger.debug(f'Adding news items...')
 
             # Add news items
             news_items = [
@@ -416,13 +414,13 @@ class Command(BaseCommand):
                 news_image_source_path = news_item.pop('news_image', '')
                 media_root = settings.MEDIA_ROOT
 
-                lg.debug(f'Creating news object')
+                logger.debug(f'Creating news object')
                 # self.stdout.write(f'Creating news object')
                 news_item = News.objects.create(**news_item)
 
                 # Define the destination directory based on the news item ID
                 # 'pk' is the primary key of the news item
-                lg.debug(
+                logger.debug(
                     f'Defining and creating the destination directory based on the news item ID'
                 )
                 # self.stdout.write(f'Defining and creating the destination directory based on the news item ID')
@@ -433,7 +431,7 @@ class Command(BaseCommand):
                 os.makedirs(destination_directory, exist_ok=True)
 
                 # Define the full destination path for the image
-                lg.debug(f' Defining the full destination path for the image')
+                logger.debug(f' Defining the full destination path for the image')
                 # self.stdout.write(f'Defining the full destination path for the image')
 
                 new_image_file_name = os.path.basename(news_image_source_path)
@@ -442,17 +440,17 @@ class Command(BaseCommand):
                 )
 
                 # self.stdout.write(f'Copying image to new location: {destination_path}')
-                lg.debug(f'Copying image to new location: {destination_path}')
+                logger.debug(f'Copying image to new location: {destination_path}')
 
                 # Copy image file to destination directory
                 shutil.copy2(news_image_source_path, destination_path)
 
                 # self.stdout.write(f'Updating news item with the relative path to the image')
-                lg.debug(f'Updating news item with the relative path to the image')
+                logger.debug(f'Updating news item with the relative path to the image')
                 news_item.news_image = os.path.relpath(destination_path, media_root)
 
                 # self.stdout.write(f'Saving news item')
-                lg.debug(f'Saving news item')
+                logger.debug(f'Saving news item')
                 news_item.save()
 
             # Remove unwanted images that were uploaded to
@@ -462,7 +460,7 @@ class Command(BaseCommand):
             News().remove_unwanted_news_images()
 
             self.stdout.write(self.style.SUCCESS('\nAdded news items and categories\n'))
-            lg.debug('Added news items and categories')
+            logger.debug('Added news items and categories')
 
             # Display added records
             category_records = NewsCategory.objects.all()
@@ -482,5 +480,5 @@ class Command(BaseCommand):
             self.stdout.write(f'\nTotal news items added: {news_records_count}')
         except Exception as e:
             self.stdout.write(self.style.ERROR(f'Error: {str(e)}'))
-            lg.error(f'Error occurred: {e}')
+            logger.error(f'Error occurred: {e}')
             return

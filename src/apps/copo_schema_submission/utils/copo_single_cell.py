@@ -1,15 +1,20 @@
 import os
 
 import pandas as pd
-import requests
 from bson import regex
 from django.conf import settings
 
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
+from common.dal.schema_da import (
+    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
+    SchemaRecords,
+    Schemas,
+)
 from common.dal.submission_da import Submission
+from common.repositories.ena.reports import get_run_files_status
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import (
@@ -19,65 +24,16 @@ from common.schemas.utils.data_utils import (
 from common.utils.helpers import (
     get_current_user,
     get_datetime,
-    get_env,
     get_not_deleted_flag,
     get_thumbnail_folder,
-    notify_submission_status,
 )
-from common.utils.logger import Logger
+from common.utils.logger import logger
+from common.utils.notifications import notify_submission_status
 from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
 
 from . import ena_submission, zenodo_submission
-from .da import ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE, SchemaRecords, Schemas
-
-l = Logger()
 
 # ENA Webin authentication credentials, used for querying file processing status
-pass_word = get_env('WEBIN_USER_PASSWORD')
-user_token = get_env('WEBIN_USER').split("@")[0]  # Extract username portion before '@'
-session = requests.Session()
-session.auth = (user_token, pass_word)
-
-
-def _query_ena_file_processing_status(accession_no):
-    """Query the ENA reporting API for the archive/release status of files
-    associated with a given run accession number.
-
-    Returns an HTML-formatted string of "fileName : archiveStatus : releaseStatus"
-    for each file, separated by <br/> tags. Returns empty string if no data found.
-    """
-    result = ""
-    url = f"{get_env('ENA_ENDPOINT_REPORT')}run-files/{accession_no}?format=json"
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        headers = {'Accept': '/'}
-
-        try:
-            response = session.get(url, headers=headers)
-            if response.status_code == requests.codes.ok:
-                response_body = response.json()
-                # Build a pipe-delimited string of file statuses, then convert pipes to <br/>
-                for r in response_body:
-                    report = r.get("report", {})
-                    if report:
-                        result += (
-                            "|"
-                            + report.get("fileName")
-                            + " : "
-                            + report.get("archiveStatus")
-                            + " : "
-                            + report.get("releaseStatus")
-                        )
-                if result:
-                    # Strip leading pipe and replace remaining pipes with line breaks for HTML display
-                    result = result[1:].replace("|", "<br/>")
-
-            else:
-                result = "Cannot get file processing result from ENA"
-                l.error(str(response.status_code) + ":" + response.text)
-        except Exception as e:
-            l.exception(e)
-        return result
 
 
 def _render_repo_accession_function(field_name):
@@ -245,10 +201,15 @@ def generate_singlecell_record(
         file_df_map = (
             {}
         )  # {component: [file_term_names]} — tracks which schema fields are file uploads
-        for component, component_repositories in submission_repository_component_map.items():
+        for (
+            component,
+            component_repositories,
+        ) in submission_repository_component_map.items():
             # Build list of active repositories for this component
             submission_repository[component] = [
-                repository for repository, value in component_repositories.items() if value
+                repository
+                for repository, value in component_repositories.items()
+                if value
             ]
             # Build the additional column names by combining each prefix with each active repository
             additional_fields_map[component] = [
@@ -365,9 +326,7 @@ def generate_singlecell_record(
                     )
 
         # Collect all filenames referenced in any component of this single-cell record
-        files = Schemas().get_all_files(
-            singlecell=singlecell[0], schemas=schemas
-        )
+        files = Schemas().get_all_files(singlecell=singlecell[0], schemas=schemas)
 
         # Query EnaFileTransfer collection for the transfer status of each file
         # Uses regex matching on local_path endings to find matching transfer records
@@ -1050,14 +1009,12 @@ def submit_singlecell(
     The Celery beat task will pick up the "downloading" submission and handle
     the actual file transfer and repository submission asynchronously.
     """
-    singlecell = (
-        SchemaRecords.find_record(
-            {
-                "profile_id": profile_id,
-                "deleted": get_not_deleted_flag(),
-                "study_id": study_id,
-            }
-        )
+    singlecell = SchemaRecords.find_record(
+        {
+            "profile_id": profile_id,
+            "deleted": get_not_deleted_flag(),
+            "study_id": study_id,
+        }
     )
     if not singlecell:
         return dict(status='error', message="Study not found.")
@@ -1347,14 +1304,12 @@ def get_accession(
 
     Returns a list of dicts suitable for DataTable display, or empty list if not found.
     """
-    singlecell = (
-        SchemaRecords.find_record(
-            {
-                "profile_id": profile_id,
-                "deleted": get_not_deleted_flag(),
-                "study_id": study_id,
-            }
-        )
+    singlecell = SchemaRecords.find_record(
+        {
+            "profile_id": profile_id,
+            "deleted": get_not_deleted_flag(),
+            "study_id": study_id,
+        }
     )
     if not singlecell:
         return []
@@ -1494,14 +1449,12 @@ def publish_singlecell(profile_id, study_id, schema_name, repository="ena"):
     privately, and publishing makes it publicly accessible. Only "accepted" submissions
     can be published. Delegates to repository-specific publish functions.
     """
-    singlecell = (
-        SchemaRecords.find_record(
-            {
-                "profile_id": profile_id,
-                "deleted": get_not_deleted_flag(),
-                "study_id": study_id,
-            }
-        )
+    singlecell = SchemaRecords.find_record(
+        {
+            "profile_id": profile_id,
+            "deleted": get_not_deleted_flag(),
+            "study_id": study_id,
+        }
     )
     if not singlecell:
         return dict(status='error', message="No record found.")
@@ -1563,15 +1516,13 @@ def update_submission_pending():
     for sub in subs:
         all_file_downloaded = True
         for study_id in sub[component]:
-            singlecell = (
-                SchemaRecords.find_record(
-                    {
-                        "profile_id": sub["profile_id"],
-                        "study_id": study_id,
-                        "deleted": get_not_deleted_flag(),
-                    },
-                    {"schema_name": 1, "checklist_id": 1, "components": 1},
-                )
+            singlecell = SchemaRecords.find_record(
+                {
+                    "profile_id": sub["profile_id"],
+                    "study_id": study_id,
+                    "deleted": get_not_deleted_flag(),
+                },
+                {"schema_name": 1, "checklist_id": 1, "components": 1},
             )
             if not singlecell:
                 # Study was deleted while submission was in progress — remove it from the submission
@@ -1611,7 +1562,7 @@ def update_submission_pending():
                 missing_files = set(files) - {
                     os.path.basename(enaFile["local_path"]) for enaFile in enaFiles
                 }
-                Logger().error(
+                logger.error(
                     f"Files not uploaded for submission {sub['_id']} : study {study_id} : {missing_files} "
                 )
                 break
@@ -1684,7 +1635,7 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
 
         for run_accession in self.run_accession_number_map.keys():
             i += 1
-            file_processing_status = _query_ena_file_processing_status(run_accession)
+            file_processing_status = get_run_files_status(run_accession)
             if file_processing_status:
                #data.append({"run_accession":run_accession, "msg":file_processing_status})
 

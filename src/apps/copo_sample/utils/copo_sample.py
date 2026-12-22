@@ -12,22 +12,20 @@ from common.dal.copo_da import EnaChecklist
 from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils.ena_helper import EnaSubmissionHelper
-from common.ena_utils.ena_record_synchroniser import EnaRecordSynchroniser
 from common.lookup.lookup import SRA_SAMPLE_TEMPLATE, SRA_SETTINGS
-from common.repositories import credentials as credential_resolver
+from common.repositories import base as credential_resolver
+from common.repositories.ena.submission import EnaSubmissionHelper
+from common.repositories.ena.synchroniser import EnaRecordSynchroniser
 from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import (
     get_datetime,
     get_env,
     get_not_deleted_flag,
-    json_to_pytype,
-    notify_submission_status,
+    update_submission_status,
 )
-from common.utils.logger import Logger
+from common.utils.logger import logger
+from common.utils.notifications import notify_submission_status
 
-l = Logger()
 ena_service = get_env('ENA_SERVICE')
 pass_word = get_env('WEBIN_USER_PASSWORD')
 user_token = get_env('WEBIN_USER').split("@")[0]
@@ -338,7 +336,7 @@ def process_pending_submission():
                     action="error",
                     html_id="submission_info",
                 )
-                ghlper.update_submission_status(
+                update_submission_status(
                     status='error',
                     message=context.get("message", str()),
                     submission_id=submission_id,
@@ -357,7 +355,7 @@ def process_pending_submission():
                     action="error",
                     html_id="submission_info",
                 )
-                ghlper.update_submission_status(
+                update_submission_status(
                     status='error',
                     message=context.get("message", str()),
                     submission_id=submission_id,
@@ -377,7 +375,7 @@ def process_pending_submission():
                     action="error",
                     html_id="submission_info",
                 )
-                ghlper.update_submission_status(
+                update_submission_status(
                     status='error',
                     message=context.get("message", str()),
                     submission_id=submission_id,
@@ -461,7 +459,7 @@ def fetch_system_records(
     # Apply changes (if any) in batches of size `max_accessions` then, process each batch
     # e.g. task 1: 10,000 accessions, task 2: 20,000 accessions etc.
     for batch in chunked(combined_records, ena_update_obj.max_accessions):
-        l.debug(
+        logger.debug(
             f'Processing batch of {len(batch)}/{len(combined_records)} records from {ena_update_obj.repository.upper()}...'
         )
         ena_update_obj.apply_ena_record_changes_to_system_records(records=batch)

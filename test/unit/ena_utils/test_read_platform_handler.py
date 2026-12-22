@@ -19,7 +19,7 @@ from unittest import mock
 import pytest
 import requests
 
-from common.ena_utils import EnaReadPlatformHandler as handler_module
+from common.repositories.ena import read_platforms as handler_module
 
 SCHEMA_URL = 'https://ftp.ebi.ac.uk/pub/databases/ena/doc/xsd/sra_1_5/SRA.common.xsd'
 SCHEMA = '''<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:com="SRA.common" targetNamespace="SRA.common">
@@ -56,7 +56,7 @@ def no_waiting_or_logging():
     # Retries must not really sleep, and Logger writes logs/<date>.log into the repo
     with mock.patch.object(
         handler_module.get_url_text.retry, 'sleep', lambda seconds: None
-    ), mock.patch.object(handler_module, 'l', mock.MagicMock()):
+    ), mock.patch.object(handler_module, 'logger', mock.MagicMock()):
         yield
 
 
@@ -146,8 +146,8 @@ def test_failed_download_keeps_the_saved_platforms_and_logs_one_error(
 
     parse_platform.assert_not_called()  # previously parsed None and logged a second TypeError
     platform_collection.find_one_and_update.assert_not_called()
-    handler_module.l.exception.assert_called_once()
+    handler_module.logger.exception.assert_called_once()
     assert (
         'Request failed after 3 attempts'
-        in handler_module.l.exception.call_args.args[0]
+        in handler_module.logger.exception.call_args.args[0]
     )

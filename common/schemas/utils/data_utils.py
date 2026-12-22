@@ -12,11 +12,8 @@ from bson.json_util import dumps
 import common.lookup.lookup as lookup
 from common.lookup.resolver import RESOLVER
 from common.utils import helpers
-from common.utils.logger import Logger
 
 from .copo_isa_ena import ISAHelpers
-
-l = Logger()
 
 
 class simple_utc(tzinfo):
@@ -912,7 +909,7 @@ class DecoupleFormSubmission:
                         auto_dict[f.id.split('.')[-1]] = value_list
             else:
                 # handle non-array types
-                # l.log('line808: ' + str(f))
+                # logger.log('line808: ' + str(f))
                 object_type_control = object_type_control_map().get(
                     f.control.lower(), str()
                 )

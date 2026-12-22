@@ -29,12 +29,26 @@ from unittest import mock
 import pytest
 from django.test import override_settings
 
-from common.ena_utils import ena_helper
 from common.lookup.lookup import ENA_CLI
+from common.repositories.ena import submission
+from common.repositories.ena.upload.webin_upload_area import (
+    webin_cli_test_upload_folder,
+)
 from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
 from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
     delete_uploads_afterwards,
-    webin_cli_test_upload_folder,
+)
+
+# Helpers that submission.py imports from common.utils.helpers (DB handles and
+# submission status updates); patched together so tests never touch MongoDB.
+SUBMISSION_HELPERS = (
+    'get_datafiles_handle',
+    'get_person_handle',
+    'get_samples_handle',
+    'get_sources_handle',
+    'get_study_status',
+    'get_submission_handle',
+    'update_submission_status',
 )
 
 # ── Fill these in ───────────────────────────────────────────────────────
@@ -100,11 +114,11 @@ def only_when_asked_for(request):
         pytest.skip('java is not installed')
     if not Path(ENA_CLI).is_file():
         pytest.skip(f'Webin-CLI jar not found at {ENA_CLI}')
-    if not (ena_helper.user_token and ena_helper.pass_word):
+    if not (submission.user_token and submission.pass_word):
         pytest.skip('WEBIN_USER and WEBIN_USER_PASSWORD are not set')
     if not STUDY_ACCESSION:
         pytest.skip('Set STUDY_ACCESSION at the top of this file')
-    if ALSO_SUBMIT and 'dev' not in ena_helper.ena_service:
+    if ALSO_SUBMIT and 'dev' not in submission.ena_service:
         pytest.fail(
             'ALSO_SUBMIT would create a real submission: ENA_SERVICE is not the dev server'
         )
@@ -160,9 +174,12 @@ def run_copo_submission(tmp_path, delete_uploads_afterwards):
             delete_uploads_afterwards.append(
                 webin_cli_test_upload_folder('annotation', name)
             )
-        sub = {'_id': 'sub1', 'profile_id': 'profile1'}
+        sub = {
+            '_id': '676b8f2a9c4d1e7f3a5b8c21',
+            'profile_id': '694a2f8c7d1e5b3a9f6c0d42',
+        }
         calls = []
-        real_run_webin_cli = ena_helper.EnaSubmissionHelper.run_webin_cli
+        real_run_webin_cli = submission.EnaSubmissionHelper.run_webin_cli
 
         def run_webin_cli(helper, manifest_path, context, action, output_dir=None):
             if action == 'submit' and not ALSO_SUBMIT:
@@ -175,11 +192,13 @@ def run_copo_submission(tmp_path, delete_uploads_afterwards):
             return return_code, output
 
         with override_settings(MEDIA_ROOT=str(tmp_path)), mock.patch.object(
-            ena_helper, 'Profile'
-        ), mock.patch.object(ena_helper, 'ghlper'), mock.patch.object(
-            ena_helper.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
+            submission, 'Profile'
+        ), mock.patch.multiple(
+            submission, **dict.fromkeys(SUBMISSION_HELPERS, mock.DEFAULT)
         ), mock.patch.object(
-            EnaAnnotation, 'l'
+            submission.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
+        ), mock.patch.object(
+            EnaAnnotation, 'logger'
         ), mock.patch.object(
             EnaAnnotation, 'notify_annotation_status'
         ), mock.patch.object(

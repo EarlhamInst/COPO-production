@@ -22,8 +22,8 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import FileTransferUtils
-from common.ena_utils.FileTransferUtils import TransferStatus
+from common.repositories.ena.upload import file_transfer
+from common.repositories.ena.upload.file_transfer import TransferStatus
 
 LOCAL_PATH = '/copo/media/ena_assembly_files/profile1/genome.fasta.gz'
 DATA_FILE = {
@@ -64,13 +64,9 @@ def transfer_record():
     Yields a function returning make_transfer_record's result and the fields
     written to MongoDB (None if nothing was written).
     '''
-    with mock.patch.object(
-        FileTransferUtils, 'DataFile'
-    ) as data_file, mock.patch.object(
-        FileTransferUtils, 'EnaFileTransfer'
-    ) as ena_file_transfer, mock.patch.object(
-        FileTransferUtils, 'Logger'
-    ):
+    with mock.patch.object(file_transfer, 'DataFile') as data_file, mock.patch.object(
+        file_transfer, 'EnaFileTransfer'
+    ) as ena_file_transfer, mock.patch.object(file_transfer, 'logger'):
         data_file.return_value.get_record.return_value = DATA_FILE
         collection = ena_file_transfer.return_value.get_collection_handle.return_value
 
@@ -78,7 +74,7 @@ def transfer_record():
             collection.find_one.return_value = dict(existing) if existing else None
             collection.update_one.reset_mock()
 
-            result = FileTransferUtils.make_transfer_record(
+            result = file_transfer.make_transfer_record(
                 file_id='file1', submission_id='sub1', **kwargs
             )
 
@@ -153,7 +149,7 @@ def test_file_being_downloaded_is_left_alone(transfer_record):
 
     assert result == (True, 'Transfer record created successfully')
     assert written is None
-    FileTransferUtils.Logger.return_value.log.assert_called_once_with(
+    file_transfer.logger.log.assert_called_once_with(
         f'The file is downloading, will not download it again: {LOCAL_PATH}'
     )
 
@@ -233,12 +229,12 @@ def test_archived_file_for_a_new_ena_location_is_downloaded_again(transfer_recor
     ],
 )
 def test_get_transfer_status(record, expected):
-    assert FileTransferUtils.get_transfer_status(record) == expected
+    assert file_transfer.get_transfer_status(record) == expected
 
 
 @pytest.mark.parametrize('transfer_status', [1, 2])
 def test_file_not_on_disk_yet_is_not_ready_to_submit(transfer_status):
-    status = FileTransferUtils.get_transfer_status(
+    status = file_transfer.get_transfer_status(
         {'status': 'pending', 'transfer_status': transfer_status}
     )
 

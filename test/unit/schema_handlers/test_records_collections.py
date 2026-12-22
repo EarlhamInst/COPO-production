@@ -11,19 +11,18 @@ from unittest import mock
 
 import pytest
 from bson import ObjectId
+from django.urls import resolve, reverse
 
+from common.dal import schema_da as da
 from common.dal.collections import COMPONENT_COLLECTIONS
+from common.dal.schema_da import SchemaRecords
 from common.schemas.schema_handlers import registry
 from common.schemas.schema_handlers.registry import (
     get_all_records_components,
     get_records_component,
     register_schema_classes,
 )
-from django.urls import resolve, reverse
-
 from src.apps.copo_core.management.commands import migrate_collections
-from src.apps.copo_schema_submission.utils import da
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 RECORD_ID = ObjectId()
 

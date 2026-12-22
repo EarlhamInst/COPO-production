@@ -10,7 +10,7 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import webin_upload_area
+from common.repositories.ena.upload import webin_upload_area
 from test.unit.ena_utils import webin_upload_area as test_upload_area
 
 FOLDER = 'webin-cli-test/annotation/COPO_external_test_copo_test_aspera_63fa4e674785'

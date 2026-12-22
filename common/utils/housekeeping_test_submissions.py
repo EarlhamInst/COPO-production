@@ -10,29 +10,27 @@ from django.conf import settings
 
 from common.dal.collections import TEST_ENVIRONMENT_CLEANUP_COLLECTIONS
 from common.dal.mongo_util import get_collection_ref
-from common.ena_utils import webin_upload_area
+from common.repositories.ena.upload import webin_upload_area
 from common.utils.helpers import get_env
-from common.utils.logger import Logger
-
-l = Logger()
+from common.utils.logger import logger
 
 
 def housekeep_test_submissions(now=None):
     '''
-    - Data files uploaded to test instance of 
+    - Data files uploaded to test instance of
       repositories are removed after `REPOSITORY_UPLOAD_RETENTION_HOURS`
-      
-    - Records in MongoDB database are also removed after 
+
+    - Records in MongoDB database are also removed after
       `RECORD_RETENTION_HOURS` or never if it is `None`
     '''
     if not settings.IS_TEST_ENVIRONMENT:
-        l.debug('Test submissions are not deleted on non-test instances')
+        logger.debug('Test submissions are not deleted on non-test instances')
         return {}
 
     now = now or datetime.now(timezone.utc)
     upload_cutoff = now - timedelta(hours=settings.REPOSITORY_UPLOAD_RETENTION_HOURS)
     record_cutoff = _record_cutoff(now)
-    
+
     # Uploads and drafts of submissions whose records are deleted in this run
     # are deleted since they no longer can be matched to the current instance
     expiring = _expiring_submission_ids(record_cutoff) if record_cutoff else set()
@@ -45,32 +43,32 @@ def housekeep_test_submissions(now=None):
         try:
             results[repository] = clean_up(upload_cutoff, expiring)
         except Exception as e:
-            l.error(f'Could not delete {repository} test submissions: {e}')
+            logger.error(f'Could not delete {repository} test submissions: {e}')
             results[repository] = {'error': str(e)}
 
     if record_cutoff:
         results['copo'] = delete_copo_test_records(record_cutoff)
     else:
         results['copo'] = {'skipped': 'records are kept on this instance'}
-    l.log(f'Deleted test submissions: {results}')
+    logger.log(f'Deleted test submissions: {results}')
     return results
 
 
 def _record_cutoff(now):
-    # Records created before this time are deleted. 
+    # Records created before this time are deleted.
     # Records regarded as `None` are retained.
     hours = settings.RECORD_RETENTION_HOURS
-    
+
     if hours is None:
         return None
-    
+
     if hours < 1:
-        l.error(
+        logger.error(
             f'`RECORD_RETENTION_HOURS` is {hours}: it must be at '
             'least 1 so no records are deleted'
         )
         return None
-    
+
     return now - timedelta(hours=hours)
 
 
@@ -80,7 +78,7 @@ def _record_cutoff(now):
 def _expiring_submission_ids(cutoff):
     # Returns IDs of the current test instance's submissions that will be deleted.
     # The uploads or drafts of the test submissions will be deleted.
-    
+
     names = [name for name, *_ in TEST_ENVIRONMENT_CLEANUP_COLLECTIONS]
     if 'SubmissionCollection' not in names:
         return set()
@@ -109,22 +107,22 @@ def _own_submission_ids(names):
 
 
 def delete_ena_test_uploads(cutoff, expiring=frozenset()):
-    '''Delete data files uploaded to ENA's upload area for test 
+    '''Delete data files uploaded to ENA's upload area for test
        submissions before the cutoff time.
 
-    - `webin-cli-test/<context>/<name>/` path relates to Webin-CLI's 
+    - `webin-cli-test/<context>/<name>/` path relates to Webin-CLI's
        upload area for `-test` submissions
-       
-    - `<submission_id>/` path contains files of the current instance's 
+
+    - `<submission_id>/` path contains files of the current instance's
       submissions
     '''
     if 'wwwdev' not in (get_env('ENA_SERVICE') or ''):
         return {'skipped': 'ENA_SERVICE is not ENA test service'}
 
-    from common.ena_utils.ena_helper import pass_word, user_token
+    from common.repositories.ena.submission import pass_word, user_token
 
     ftp = webin_upload_area.connect(user_token, pass_word)
-    
+
     try:
         folders = [
             folder
@@ -145,7 +143,7 @@ def delete_ena_test_uploads(cutoff, expiring=frozenset()):
                 files += webin_upload_area.delete_tree(ftp, folder)
                 deleted.append(folder)
             except ftplib.error_perm as e:
-                l.error(f'Could not delete {folder} from ENA upload area: {e}')
+                logger.error(f'Could not delete {folder} from ENA upload area: {e}')
         return {'deleted': deleted, 'files': files, 'kept': kept}
     finally:
         webin_upload_area.close(ftp)
@@ -155,8 +153,8 @@ def delete_ena_test_uploads(cutoff, expiring=frozenset()):
 
 
 def _own_zenodo_deposition_ids():
-    # Obtain the deposition IDs from Zenodo that are saved on 
-    # the current instance's submissions mapped to the ID 
+    # Obtain the deposition IDs from Zenodo that are saved on
+    # the current instance's submissions mapped to the ID
     # of its submission
     from common.dal.submission_da import Submission
 
@@ -174,22 +172,22 @@ def _own_zenodo_deposition_ids():
 
 
 def delete_zenodo_test_drafts(cutoff, expiring=frozenset()):
-    '''Delete the current instance's unpublished Zenodo sandbox 
+    '''Delete the current instance's unpublished Zenodo sandbox
     drafts that were created before the cutoff time
 
-    NB: Zenodo does not allow published records to be deleted through 
-    the API (even on the sandbox instance) so those are counted 
+    NB: Zenodo does not allow published records to be deleted through
+    the API (even on the sandbox instance) so those are counted
     but are not deleted.
     '''
     if 'sandbox.zenodo.org' not in (get_env('ZENODOURL') or ''):
         return {'skipped': 'ZENODOURL is not the Zenodo sandbox'}
 
-    from src.apps.copo_schema_submission.utils.zenodo.zenodoclient import (
+    from common.repositories.zenodo.client import (
         ZenodoClient,
     )
 
     client = ZenodoClient()
-    
+
     # List each page first
     depositions, page = [], 1
     while batch := client.do_get(
@@ -200,7 +198,7 @@ def delete_zenodo_test_drafts(cutoff, expiring=frozenset()):
 
     own_ids = _own_zenodo_deposition_ids()
     deleted, kept, published = [], [], 0
-    
+
     for deposition in depositions:
         if str(deposition['id']) not in own_ids:
             continue  # made by another COPO instance
@@ -230,24 +228,24 @@ REPOSITORY_CLEAN_UPS = {
 
 
 def delete_copo_test_records(cutoff):
-    '''Delete records created before the cutoff time 
+    '''Delete records created before the cutoff time
     from `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS`.
 
-    Each entry is in the format, (collection name, date field) or 
+    Each entry is in the format, (collection name, date field) or
     (collection name, date field, profile field).
-    
+
     Records without the date field are not matched by the date
     query; they are matched by the profile field instead.
-    
+
     With a profile field, records whose profile no longer exists are
-    deleted as well so that they are not left behind when 
+    deleted as well so that they are not left behind when
     their profile is deleted.
     '''
     if not TEST_ENVIRONMENT_CLEANUP_COLLECTIONS:
         return {'skipped': 'no collections configured yet'}
 
     deleted = {}
-    
+
     for name, date_field, *profile_field in TEST_ENVIRONMENT_CLEANUP_COLLECTIONS:
         queries = [{date_field: {'$lt': cutoff}}]
         if profile_field:
@@ -270,12 +268,12 @@ def delete_copo_test_records(cutoff):
 def _delete_local_files(transfers):
     '''Delete local copies of data files whose transfer records are being deleted.
 
-    The `housekeeping_local_uploads` Celery task already finds copies of 
-    local data files through these records so, this function facilitates the deletion 
+    The `housekeeping_local_uploads` Celery task already finds copies of
+    local data files through these records so, this function facilitates the deletion
     of them inside the `LOCAL_UPLOAD_PATH` directory only.
     '''
     upload_folder = os.path.realpath(settings.LOCAL_UPLOAD_PATH)
-    
+
     for transfer in transfers:
         path = os.path.realpath(transfer.get('local_path') or '')
         if not path.startswith(upload_folder + os.sep) or not os.path.isfile(path):
@@ -283,4 +281,4 @@ def _delete_local_files(transfers):
         try:
             os.remove(path)
         except OSError as e:
-            l.error(f'Could not delete local file upload {path}: {e}')
+            logger.error(f'Could not delete local file upload {path}: {e}')

@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 
 
 @pytest.fixture
@@ -68,6 +68,36 @@ def test_get_sends_the_credentials_as_basic_auth():
 
     get.assert_called_once_with(
         'https://ena/samples/SAMEA1', auth=('Webin-1', 'secret'), timeout=(30, 300)
+    )
+
+
+def test_webin_xml_is_posted_as_the_file_field():
+    with mock.patch.object(ena_requests.requests, 'post') as post:
+        ena_requests.post_webin_xml(
+            'https://ena/submit/v2', 'Webin-1', 'secret', b'<WEBIN/>'
+        )
+
+    post.assert_called_once_with(
+        'https://ena/submit/v2',
+        auth=('Webin-1', 'secret'),
+        data={},
+        files={'file': b'<WEBIN/>'},
+        timeout=ena_requests.ENA_REQUEST_TIMEOUT,
+    )
+
+
+def test_submission_xml_is_posted_as_the_submission_field():
+    with mock.patch.object(ena_requests.requests, 'post') as post:
+        ena_requests.post_submission_xml(
+            'https://ena/submit', 'Webin-1', 'secret', b'<SUBMISSION/>'
+        )
+
+    post.assert_called_once_with(
+        'https://ena/submit',
+        auth=('Webin-1', 'secret'),
+        data={},
+        files={'SUBMISSION': b'<SUBMISSION/>'},
+        timeout=ena_requests.ENA_REQUEST_TIMEOUT,
     )
 
 

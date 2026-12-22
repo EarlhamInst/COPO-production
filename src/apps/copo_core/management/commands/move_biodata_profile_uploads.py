@@ -33,7 +33,7 @@ from django.conf import settings
 from django.core.management import BaseCommand
 
 from common.dal.copo_da import DataFile, EnaFileTransfer
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
+from common.dal.schema_da import SchemaRecords
 from src.apps.copo_schema_submission.utils.upload_paths import get_upload_folders
 
 MOVE = 'move'

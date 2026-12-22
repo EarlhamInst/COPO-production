@@ -72,7 +72,7 @@ def logged_warnings(log):
 
 
 def test_schema_with_every_worksheet_is_parsed_without_warnings():
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = PlainHandler()._parse_schemas('TEST', schema_workbook())
 
     log.assert_not_called()
@@ -93,7 +93,7 @@ def test_schema_with_every_worksheet_is_parsed_without_warnings():
     ],
 )
 def test_missing_optional_worksheet_is_logged_and_read_as_empty(sheet, key):
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = PlainHandler()._parse_schemas('TEST', schema_workbook(drop=[sheet]))
 
     assert schema[key] == {}
@@ -107,7 +107,7 @@ def test_missing_optional_worksheet_is_logged_and_read_as_empty(sheet, key):
 
 @pytest.mark.parametrize('sheet', ['checklists', 'data'])
 def test_missing_required_worksheet_is_logged_as_an_error_and_stops_the_load(sheet):
-    with mock.patch.object(base.l, 'error') as error, pytest.raises(
+    with mock.patch.object(base.logger, 'error') as error, pytest.raises(
         Exception, match=f"Schema TEST: required worksheet '{sheet}' is missing"
     ):
         PlainHandler()._parse_schemas('TEST', schema_workbook(drop=[sheet]))
@@ -126,7 +126,7 @@ def test_subclass_can_use_other_worksheet_names():
         }
 
     workbook = schema_workbook(rename={'allowed_values': 'enums', 'data': 'terms'})
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = RenamedHandler()._parse_schemas('TEST', workbook)
 
     log.assert_not_called()
@@ -138,7 +138,7 @@ def test_worksheet_set_to_none_is_read_as_empty_without_a_warning():
     class NoStandardsHandler(PlainHandler):
         schema_sheets = {**SchemaHandler.schema_sheets, 'standards': None}
 
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = NoStandardsHandler()._parse_schemas(
             'TEST', schema_workbook(drop=['standards'])
         )

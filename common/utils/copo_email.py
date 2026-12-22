@@ -8,9 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from common.utils.logger import Logger
-
-l = Logger()
+from common.utils.logger import logger
 
 # These email domains are reserved for testing and documentation only.
 # Emails sent to them can never be delivered. Some mail servers like Office 365
@@ -50,7 +48,7 @@ class CopoEmail:
         # is sent and `True` otherwise. A failure that occurs while sending
         # an email is raised.
         if not is_email_configured():
-            l.log(
+            logger.log(
                 'Email is not set up on this server (because `MAIL_SERVER` is empty) so no email was sent.'
             )
             return False
@@ -81,7 +79,7 @@ class CopoEmail:
         # Emails are never sent to reserved test domains
         skipped = [address for address in to if is_reserved_email_address(address)]
         if skipped:
-            l.log(
+            logger.log(
                 f"Not sending email to reserved test address(es): {', '.join(skipped)}"
             )
             to = [address for address in to if not is_reserved_email_address(address)]

@@ -56,5 +56,5 @@ def silent_validator_logger():
     BASE_DIR. Harmless in the app, but a test suite should not litter the
     working tree.
     """
-    with mock.patch.object(validator_helpers, 'l', mock.MagicMock()):
+    with mock.patch.object(validator_helpers, 'logger', mock.MagicMock()):
         yield

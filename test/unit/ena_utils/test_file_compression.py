@@ -22,15 +22,15 @@ To execute these tests, run: $ pytest test/unit/ena_utils/test_ena_file_compress
 import pandas as pd
 import pytest
 
+from common.repositories.ena import assembly_files as assembly_utils
+from common.repositories.ena.annotation_files import (
+    SEQUENCE_ANNOTATION_TYPES_MAP,
+)
 from src.apps.copo_assembly_submission.forms import AssemblyForm
-from src.apps.copo_assembly_submission.utils import assembly_utils
 from src.apps.copo_read_submission.utils.ena_validator.ena_seq_validators import (
     FileSuffixValidator,
 )
 from src.apps.copo_seq_annotation_submission.forms import AnnotationFilesForm
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
-    SEQUENCE_ANNOTATION_TYPES_MAP,
-)
 
 ASSEMBLY_FILE_NAMES = {
     'FASTA': 'genome.fasta',

@@ -10,8 +10,8 @@ from unittest import mock
 
 import pandas as pd
 
-from common.validators import helpers
-from common.validators.ena_validators.ena_checklist_validators import OntologyValidator
+from common.repositories.ena.validators import OntologyValidator
+from common.services import ols
 from src.apps.copo_schema_submission.utils.validator import (
     SingleCellSchemaValidators,
 )
@@ -19,7 +19,7 @@ from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators 
     IncorrectValueValidator,
 )
 
-UNAVAILABLE = helpers.OntologyLookupUnavailable('OLS returned HTTP 503')
+UNAVAILABLE = ols.OntologyLookupUnavailable('OLS returned HTTP 503')
 
 
 def test_sample_manifest_reports_ols_outage_once():
@@ -54,7 +54,7 @@ def test_sample_manifest_reports_ols_outage_once():
     )
 
     with mock.patch(
-        'common.validators.ena_validators.ena_checklist_validators.check_ontology_term',
+        'common.repositories.ena.validators.check_ontology_term',
         side_effect=UNAVAILABLE,
     ) as check:
         errors, _, flag, _ = validator.validate()

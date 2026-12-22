@@ -23,10 +23,8 @@ from common.schema_versions.lookup.dtol_lookups import (
 from common.schemas.utils import data_utils
 from common.utils import helpers
 from common.utils.helpers import get_group_membership_as_string
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import SequencingCentre
-
-lg = Logger()
 
 
 def convert_string_to_titlecase(txt):
@@ -217,7 +215,7 @@ def get_location_details(latitude, longitude):
             'country': address.get('country', ''),
         }
     except (GeocoderTimedOut, GeocoderServiceError, ConnectionError) as e:
-        lg.exception(f'Nominatim lookup failed for {latitude},{longitude}: {e}')
+        logger.exception(f'Nominatim lookup failed for {latitude},{longitude}: {e}')
         # Return an empty location
         return {'city': 'Unknown', 'state': 'Unknown', 'country': 'Unknown'}
 

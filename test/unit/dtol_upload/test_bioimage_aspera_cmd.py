@@ -10,7 +10,8 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import generic_helper
+from common.repositories.bioimage import upload as bioimage_repo
+from common.repositories.shared import aspera
 from src.apps.copo_dtol_submission.utils import Dtol_Bioimage_Submission as bioimage
 
 BIOIMAGE_SERVER = 'fake-upload@bioimage.example.org'
@@ -21,13 +22,13 @@ PASSWORD = 'bioimage-s3cret'
 def ascp_call():
     '''Run upload_bioimages_with_aspera with ascp mocked; return (cmd, kwargs).'''
     with mock.patch.object(
-        generic_helper.subprocess, 'check_output', return_value=b'Completed'
-    ) as check_output, mock.patch.object(generic_helper, 'lg'), mock.patch.object(
-        bioimage, 'BIOIMAGE_UPLOAD_PASSWORD', PASSWORD
+        aspera.subprocess, 'check_output', return_value=b'Completed'
+    ) as check_output, mock.patch.object(aspera, 'logger'), mock.patch.object(
+        bioimage_repo, 'BIOIMAGE_UPLOAD_PASSWORD', PASSWORD
     ), mock.patch.object(
-        bioimage, 'BIOIMAGE_SERVER', BIOIMAGE_SERVER
+        bioimage_repo, 'BIOIMAGE_SERVER', BIOIMAGE_SERVER
     ), mock.patch.object(
-        bioimage, 'BIOIMAGE_UPLOAD_PATH', 'upload/path'
+        bioimage_repo, 'BIOIMAGE_UPLOAD_PATH', 'upload/path'
     ):
         assert bioimage.upload_bioimages_with_aspera() == (0, 'Completed')
         call = check_output.call_args
@@ -101,7 +102,7 @@ def bioimage_upload(tmp_path):
         ), mock.patch.object(
             bioimage, 'notify_frontend'
         ) as notify, mock.patch.object(
-            bioimage, 'Logger'
+            bioimage, 'logger'
         ), mock.patch.object(
             bioimage, 'upload_bioimages_with_aspera', return_value=(return_code, output)
         ):

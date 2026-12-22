@@ -2,9 +2,9 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
 from common.dal.profile_da import Profile
+from common.dal.schema_da import SchemaRecords
 from common.utils.helpers import get_not_deleted_flag
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 
 @login_required

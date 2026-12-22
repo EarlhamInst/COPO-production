@@ -17,13 +17,13 @@ from unittest import mock
 import pandas as pd
 import pytest
 
+from common.repositories.ena import validators
+from common.repositories.ena.validators import OntologyValidator
 from common.utils.manifest_layout import (
     SEPARATOR_TEXT,
     remove_blank_rows,
     remove_guide_rows,
 )
-from common.validators.ena_validators import ena_checklist_validators
-from common.validators.ena_validators.ena_checklist_validators import OntologyValidator
 
 CHECKLIST = {
     'fields': {
@@ -63,7 +63,7 @@ def validate(data):
         checklist=CHECKLIST,
     )
     with mock.patch.object(
-        ena_checklist_validators,
+        validators,
         'check_ontology_term',
         side_effect=lambda ontology_id, ancestor, term: term == VALID,
     ):

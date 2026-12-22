@@ -1,7 +1,6 @@
 import glob
 import os
 import re
-import subprocess
 from html import escape
 from os.path import join
 from pathlib import Path
@@ -13,15 +12,19 @@ from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
 from pymongo import ReturnDocument
 
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
+from common.dal.assembly_da import Assembly
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
 from common.dal.submission_da import Submission
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils.ena_helper import EnaSubmissionHelper
-from common.ena_utils.ena_requests import WEBIN_CLI_PASSWORD_OPTION, webin_cli_env
-from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
-from common.lookup.lookup import ENA_CLI
+from common.repositories.ena.assembly_files import (
+    ASSEMBLY_FIELD_EXT_MAP,
+    ASSEMBLY_FILE_FIELDS,
+)
+from common.repositories.ena.reports import get_analysis_files_status_by_project
+from common.repositories.ena.submission import EnaSubmissionHelper
+from common.repositories.ena.validation_messages import MESSAGES
+from common.repositories.ena.webin_cli import run_webin_cli_command
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import html_tags_utils as htags
@@ -33,16 +36,9 @@ from common.utils.helpers import (
     get_file_header,
     get_not_deleted_flag,
 )
-from common.utils.logger import Logger
-from common.validators.ena_validators.validation_messages import MESSAGES
+from common.utils.logger import logger
+from common.utils.notifications import notify_assembly_status
 
-from .assembly_utils import (
-    ASSEMBLY_FIELD_EXT_MAP,
-    ASSEMBLY_FILE_FIELDS,
-)
-from .da import Assembly
-
-l = Logger()
 # other types of assemblies (not individualss or cultured isolates):
 # Metagenome Assembly - Primary Metagenome Assemblies: the diff is the types of samples, an additional virtual sample
 # needs to be registered, the rest of the submission is the same. Assembly type is  ‘primary metagenome’
@@ -333,34 +329,21 @@ def validate_assembly(form, profile_id, assembly_id):
 
 
 def _submit_assembly(file_path, profile_id, submission_type):
-    test = ""
-    if "dev" in ena_service:
-        test = " -test "
-    webin_cmd = f"java -Xmx6144m -jar {ENA_CLI} -username {user_token} {WEBIN_CLI_PASSWORD_OPTION} {test} -context {submission_type} -manifest {str(file_path)} -submit -ascp"
-    Logger().debug(msg=webin_cmd)
-    # print(webin_cmd)
-    # try/except as it turns out this can fail even if validate is successful
-    try:
-        Logger().log(msg="submitting assembly")
-        ghlper.notify_assembly_status(
-            data={"profile_id": profile_id},
-            msg="Submitting Assembly",
-            action="info",
-            html_id="assembly_info",
-        )
-        output = subprocess.check_output(
-            webin_cmd,
-            stderr=subprocess.STDOUT,
-            shell=True,
-            env=webin_cli_env(pass_word),
-        )
-        output = output.decode("ascii")
-        return_code = 0
-    except subprocess.CalledProcessError as cpe:
-        return_code = cpe.returncode
-        output = cpe.stdout
-        output = output.decode("ascii") + " ERROR return code " + str(cpe.returncode)
-    Logger().debug(msg=output)
+    logger.log(msg="submitting assembly")
+    notify_assembly_status(
+        data={"profile_id": profile_id},
+        msg="Submitting Assembly",
+        action="info",
+        html_id="assembly_info",
+    )
+    return_code, output = run_webin_cli_command(
+        user_token,
+        pass_word,
+        file_path,
+        submission_type,
+        'submit',
+        test='dev' in ena_service,
+    )
 
     # todo delete files after successful submission
     # todo decide if keeping manifest.txt and store accession in assembly object too
@@ -412,7 +395,7 @@ def update_assembly_submission_pending():
                     'Please upload them to COPO again and resubmit the assembly.'
                 )
 
-                Logger().error(
+                logger.error(
                     f'Assembly {assembly_id} not submitted, file transfer failed: '
                     + ', '.join(
                         f"{f['local_path']} ({f.get('failure_reason', '')})"
@@ -420,7 +403,7 @@ def update_assembly_submission_pending():
                     )
                 )
                 Assembly().update_assembly_error(assembly_ids=[assembly_id], msg=error)
-                ghlper.notify_assembly_status(
+                notify_assembly_status(
                     data={'profile_id': sub['profile_id']},
                     msg=error,
                     action='error',
@@ -459,7 +442,7 @@ def process_assembly_pending_submission():
             ena_fields.append(x["id"].split(".")[-1])
 
     for sub in submissions:
-        ghlper.notify_assembly_status(
+        notify_assembly_status(
             data={"profile_id": sub["profile_id"]},
             msg="Assembly submitting...",
             action="info",
@@ -479,9 +462,9 @@ def process_assembly_pending_submission():
         for assembly_id in sub["assemblies"]:
             assembly = Assembly().get_record(assembly_id)
             if not assembly:
-                l.log("Assembly not found " + assembly_id)
+                logger.log("Assembly not found " + assembly_id)
                 message = " Assembly not found " + assembly_id
-                ghlper.notify_assembly_status(
+                notify_assembly_status(
                     data={"profile_id": sub["profile_id"]},
                     msg=message,
                     action="error",
@@ -509,8 +492,8 @@ def process_assembly_pending_submission():
                 destination.write(manifest_content)
 
             # verify submission
-            Logger().log(msg='validating assembly submission')
-            ghlper.notify_assembly_status(
+            logger.log(msg='validating assembly submission')
+            notify_assembly_status(
                 data={"profile_id": sub["profile_id"]},
                 msg="Validating Assembly Submission",
                 action="info",
@@ -544,13 +527,13 @@ def process_assembly_pending_submission():
             Submission().update_assembly_submission(
                 sub_id=str(sub["_id"]), assembly_id=assembly_id
             )
-            Logger().debug(msg=output)
+            logger.debug(msg=output)
             # print(output)
             # todo decide if keeping or deleting these files
             # report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
             if return_code == 0:
-                Logger().log(msg="submitting assembly")
-                ghlper.notify_assembly_status(
+                logger.log(msg="submitting assembly")
+                notify_assembly_status(
                     data={"profile_id": sub["profile_id"]},
                     msg="Submitting Assembly",
                     action="info",
@@ -578,7 +561,7 @@ def process_assembly_pending_submission():
                     da_object=Assembly(profile_id=sub["profile_id"]),
                     additional_columns=generate_additional_columns(sub["profile_id"]),
                 )
-                ghlper.notify_assembly_status(
+                notify_assembly_status(
                     data={
                         "profile_id": sub["profile_id"],
                         "table_data": table_data,
@@ -614,7 +597,7 @@ def process_assembly_pending_submission():
                                     + f'<br/><a href="{these_assemblies_url_path}/{submission_type}/{os.path.basename(directories[-1])}/validate/{file.name}">{file.name}</a>'
                                 )
                 Assembly().update_assembly_error(assembly_ids=[assembly_id], msg=error)
-                ghlper.notify_assembly_status(
+                notify_assembly_status(
                     data={"profile_id": sub["profile_id"]},
                     msg=error,
                     action="error",
@@ -720,7 +703,7 @@ def generate_additional_columns(profile_id):
                 submissions[0].get("accessions", []).get("assembly", [])
             )
             if assembly_accessions:
-                assession_map = query_ena_file_processing_status_by_project(
+                assession_map = get_analysis_files_status_by_project(
                     project_accessions[0].get("accession"), "SEQUENCE_ASSEMBLY"
                 )
                 result = [

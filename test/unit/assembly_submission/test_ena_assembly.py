@@ -37,13 +37,26 @@ import pytest
 from botocore.exceptions import ClientError
 from django.test import override_settings
 
-from common.ena_utils import ena_helper
+from common.repositories.ena import assembly_files as assembly_utils
+from common.repositories.ena import submission
+from common.repositories.ena.validation_messages import MESSAGES
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.helpers import get_file_header
-from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_assembly_submission import forms
-from src.apps.copo_assembly_submission.utils import EnaAssembly, assembly_utils
+from src.apps.copo_assembly_submission.utils import EnaAssembly
+
+# Helpers that submission.py imports from common.utils.helpers (DB handles and
+# submission status updates); patched together so tests never touch MongoDB.
+SUBMISSION_HELPERS = (
+    'get_datafiles_handle',
+    'get_person_handle',
+    'get_samples_handle',
+    'get_sources_handle',
+    'get_study_status',
+    'get_submission_handle',
+    'update_submission_status',
+)
 
 # The assembly fields COPO knows about. In the app these are loaded into
 # MongoDB from this file, so the unit tests read the file directly.
@@ -64,9 +77,9 @@ BZIP2_SIGNATURE = b'BZh'
 @pytest.fixture(autouse=True)
 def silent_assembly_logger():
     # EnaAssembly and get_file_header log through Logger, which writes logs/<date>.log into the repo
-    with mock.patch.object(EnaAssembly, 'l', mock.MagicMock()), mock.patch.object(
-        EnaAssembly, 'Logger', mock.MagicMock()
-    ), mock.patch.object(helpers, 'l', mock.MagicMock()):
+    with mock.patch.object(EnaAssembly, 'logger', mock.MagicMock()), mock.patch.object(
+        EnaAssembly, 'logger', mock.MagicMock()
+    ), mock.patch.object(helpers, 'logger', mock.MagicMock()):
         yield
 
 
@@ -289,8 +302,8 @@ def pending_submission(tmp_path):
     ) as submission, mock.patch.object(
         EnaAssembly, 'EnaSubmissionHelper'
     ) as helper, mock.patch.object(
-        EnaAssembly, 'ghlper'
-    ) as ghlper:
+        EnaAssembly, 'notify_assembly_status'
+    ) as notify_assembly_status:
         assembly.return_value.get_schema.return_value = ASSEMBLY_SCHEMA
         submission.return_value.get_assembly_pending_submission.return_value = [
             {'_id': 'sub1', 'profile_id': PROFILE_ID, 'assemblies': ['assembly1']}
@@ -309,7 +322,7 @@ def pending_submission(tmp_path):
                 manifest=(assembly_dir / 'manifest.txt').read_text(),
                 assembly=assembly.return_value,
                 helper=helper.return_value,
-                ghlper=ghlper,
+                notify_assembly_status=notify_assembly_status,
             )
 
         yield run
@@ -353,7 +366,7 @@ def test_ena_validation_error_is_shown_to_the_user(pending_submission, ena_error
     result.assembly.update_assembly_error.assert_called_once_with(
         assembly_ids=['assembly1'], msg=expected_error
     )
-    result.ghlper.notify_assembly_status.assert_any_call(
+    result.notify_assembly_status.assert_any_call(
         data={'profile_id': PROFILE_ID},
         msg=expected_error,
         action='error',
@@ -525,20 +538,20 @@ def register_assembly(tmp_path):
     download_dir = tmp_path / 'downloads'
     download_dir.mkdir()
 
-    with mock.patch.object(ena_helper, 'Assembly') as assembly, mock.patch.object(
-        ena_helper, 'EnaFileTransfer'
+    with mock.patch.object(submission, 'Assembly') as assembly, mock.patch.object(
+        submission, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'SchemaRecords'
-    ) as singlecell, mock.patch.object(
-        ena_helper, 'ghlper'
+        submission, 'SchemaRecords'
+    ) as singlecell, mock.patch.multiple(
+        submission, **dict.fromkeys(SUBMISSION_HELPERS, mock.DEFAULT)
     ), mock.patch.object(
-        ena_helper, 'notify_submission_status'
+        submission, 'notify_submission_status'
     ), mock.patch.object(
-        ena_helper.tempfile, 'gettempdir', return_value=str(tmp_path)
+        submission.tempfile, 'gettempdir', return_value=str(tmp_path)
     ):
         assembly.return_value.get_schema.return_value = ASSEMBLY_SCHEMA
 
-        helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+        helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID
         helper.submission_id = 'sub1'
         # Fail ENA Webin-CLI validation so the test stops after the manifest is written
@@ -736,8 +749,8 @@ def uploading_submission():
     ) as assembly, mock.patch.object(
         EnaAssembly, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        EnaAssembly, 'ghlper'
-    ) as ghlper:
+        EnaAssembly, 'notify_assembly_status'
+    ) as notify_assembly_status:
         submission.return_value.get_assembly_file_uploading.return_value = [
             {
                 '_id': 'sub1',
@@ -769,7 +782,7 @@ def uploading_submission():
             return mock.Mock(
                 submission=submission.return_value,
                 assembly=assembly.return_value,
-                ghlper=ghlper,
+                notify_assembly_status=notify_assembly_status,
             )
 
         yield run
@@ -812,7 +825,7 @@ def test_assembly_with_a_failed_download_is_removed_and_the_other_submitted(
     error = run.assembly.update_assembly_error.call_args.kwargs['msg']
     assert '<strong>a1.fasta.gz</strong>' in error
     assert 'Please upload them to COPO again' in error
-    run.ghlper.notify_assembly_status.assert_called_once_with(
+    run.notify_assembly_status.assert_called_once_with(
         data={'profile_id': PROFILE_ID},
         msg=error,
         action='error',

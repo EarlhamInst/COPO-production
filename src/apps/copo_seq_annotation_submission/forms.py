@@ -4,7 +4,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Column, Layout, Row
 from django import forms
 
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+from common.repositories.ena.annotation_files import (
     PRIMARY_ID_FIELD_REGEX,
     SEQUENCE_ANNOTATION_FILE_TYPE_EXTS,
     SEQUENCE_ANNOTATION_TYPES,

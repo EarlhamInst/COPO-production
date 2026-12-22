@@ -16,7 +16,7 @@ from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
 )
 from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    l as handler_logger,
+    logger as handler_logger,
 )
 
 

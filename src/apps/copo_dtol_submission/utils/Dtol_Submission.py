@@ -26,6 +26,8 @@ from common.lookup.lookup import (
     SRA_SETTINGS,
     SRA_SUBMISSION_TEMPLATE,
 )
+from common.repositories.ena import receipts as ena_receipts
+from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import (
     DTOL_ENA_MAPPINGS,
     DTOL_UNITS,
@@ -33,11 +35,12 @@ from common.schema_versions.lookup.dtol_lookups import (
     PERMIT_FILENAME_COLUMN_NAMES,
     get_default_data_function,
 )
-from common.utils.helpers import get_datetime, get_env, notify_frontend
-from common.utils.logger import Logger
+from common.services.tol_name_service import query_public_name_service
+from common.utils.helpers import get_datetime, get_env
+from common.utils.logger import logger
+from common.utils.notifications import notify_frontend
 
 from .copo_email import Email
-from .helpers import query_public_name_service
 
 _REFRESH_THRESHOLD = 3600
 
@@ -45,7 +48,7 @@ with open(SRA_SETTINGS, "r") as settings_stream:
     sra_settings = json.loads(settings_stream.read())["properties"]
 
 # logger = get_task_logger(__name__)
-l = Logger()
+
 # todo list of keys that shouldn't end up in the sample.xml file
 exclude_from_sample_xml = []
 ena_service = get_env('ENA_SERVICE')
@@ -114,7 +117,7 @@ def process_pending_dtol_samples():
                     )
                     # notify_frontend(data={"profile_id": profile_id}, msg="No sample found for id " + str(s_id), action="error",
                     #                html_id="dtol_sample_info")
-                    # l.error("Dtol submission : 74 - no sample found for id " + str(s_id))
+                    # logger.error("Dtol submission : 74 - no sample found for id " + str(s_id))
                     continue
             except:
                 log_message(
@@ -128,7 +131,7 @@ def process_pending_dtol_samples():
 
                 # notify_frontend(data={"profile_id": profile_id}, msg="No sample found for id " + str(s_id), action="error",
                 #            html_id="dtol_sample_info")
-                # l.error("Dtol submission : 77 - no sample found for id " + str(s_id))
+                # logger.error("Dtol submission : 77 - no sample found for id " + str(s_id))
                 continue
 
             if sam["status"] == "sending":
@@ -159,7 +162,7 @@ def process_pending_dtol_samples():
                     )
                     # notify_frontend(data={"profile_id": profile_id}, msg="No target found " + sam["SPECIMEN_ID"], action="error",
                     #        html_id="dtol_sample_info")
-                    # l.error("Dtol Submission : 78 - Assertion error, no target found")
+                    # logger.error("Dtol Submission : 78 - Assertion error, no target found")
                     break
                 # ASSERT ALL TAXON ID ARE THE SAME, they can only be associated to one specimen
                 try:
@@ -174,7 +177,7 @@ def process_pending_dtol_samples():
                         Loglvl.ERROR,
                         profile_id=profile_id,
                     )
-                    # l.error("Dtol submission : 83 - Assertion error")
+                    # logger.error("Dtol submission : 83 - Assertion error")
                     break
                 targetsam = targetsam[0]
             else:
@@ -183,7 +186,7 @@ def process_pending_dtol_samples():
             print(type(sam['public_name']), sam['public_name'])
 
             if not sam["public_name"]:  # todo
-                l.log("Dtol submission : 91 - sample has no public name")
+                logger.log("Dtol submission : 91 - sample has no public name")
                 try:
                     if issymbiont == "TARGET":
                         public_name_list.append(
@@ -209,7 +212,7 @@ def process_pending_dtol_samples():
                     )
                     # notify_frontend(data={"profile_id": profile_id}, msg="Invalid Taxon ID found", action="info",
                     #                html_id="dtol_sample_info")
-                    # l.error("Dtol_submission : 105 - invalid taxon ID")
+                    # logger.error("Dtol_submission : 105 - invalid taxon ID")
                     break
 
             s_ids.append(s_id)
@@ -225,7 +228,7 @@ def process_pending_dtol_samples():
                         Loglvl.ERROR,
                         profile_id=profile_id,
                     )
-                    # l.error("Multiple sources for SPECIMEN_ID " + sam["SPECIMEN_ID"])
+                    # logger.error("Multiple sources for SPECIMEN_ID " + sam["SPECIMEN_ID"])
                     break
                 specimen_accession = ""
                 target_id = ""
@@ -234,7 +237,7 @@ def process_pending_dtol_samples():
                     specimen_accession = specimen_sample[0].get(
                         "biosampleAccession", ""
                     )
-                #    l.log("Specimen accession at 119 is " + specimen_accession)
+                #    logger.log("Specimen accession at 119 is " + specimen_accession)
                 # else:
                 # create specimen object and submit
                 log_message(
@@ -245,7 +248,7 @@ def process_pending_dtol_samples():
                     Loglvl.INFO,
                     profile_id=profile_id,
                 )
-                # l.log("creating specimen level sample for " + sam["SPECIMEN_ID"])
+                # logger.log("creating specimen level sample for " + sam["SPECIMEN_ID"])
                 # notify_frontend(data={"profile_id": profile_id},
                 #                msg="Creating Sample for SPECIMEN_ID " + sam.get("RACK_OR_PLATE_ID", "") + "/" + sam[
                 #                    "SPECIMEN_ID"],
@@ -367,7 +370,7 @@ def process_pending_dtol_samples():
                     Loglvl.INFO,
                     profile_id=profile_id,
                 )
-                # l.log("created specimen level sample for " + sam["SPECIMEN_ID"])
+                # logger.log("created specimen level sample for " + sam["SPECIMEN_ID"])
 
                 # source exists but doesn't have accession/source didn't exist
                 # if not specimen_accession:
@@ -377,7 +380,7 @@ def process_pending_dtol_samples():
                     Loglvl.INFO,
                     profile_id=profile_id,
                 )
-                # l.log("retrieving specimen level sample biosampleAccession for " + sam["SPECIMEN_ID"])
+                # logger.log("retrieving specimen level sample biosampleAccession for " + sam["SPECIMEN_ID"])
                 sour = Source().get_by_specimen(sam["SPECIMEN_ID"])
                 try:
                     assert len(sour) == 1, (
@@ -390,7 +393,7 @@ def process_pending_dtol_samples():
                         Loglvl.ERROR,
                         profile_id=profile_id,
                     )
-                    # l.error("AssertionError: more than one source for SPECIMEN_ID " + sam["SPECIMEN_ID"])
+                    # logger.error("AssertionError: more than one source for SPECIMEN_ID " + sam["SPECIMEN_ID"])
                     Sample().mark_processing(sample_ids=s_ids)
                     break
                 sour = sour[0]
@@ -412,7 +415,7 @@ def process_pending_dtol_samples():
                             Loglvl.ERROR,
                             profile_id=profile_id,
                         )
-                        # l.error("AssertionError: line 170 dtol submission")
+                        # logger.error("AssertionError: line 170 dtol submission")
                         Sample().mark_processing(sample_ids=s_ids)
                         break
                     status = spec_tolid[0].get("attributes", {}).get("status", "")
@@ -485,7 +488,7 @@ def process_pending_dtol_samples():
                     async_send=False,
                     profile_id=profile_id,
                 )
-                # l.log("submission status is " + str(accessions.get("status", "")), type=Logtype.FILE)
+                # logger.log("submission status is " + str(accessions.get("status", "")), type=Logtype.FILE)
                 is_false_alarm = False
                 msg_content = ""
                 if not accessions or accessions.get("status", "") == "error":
@@ -533,7 +536,7 @@ def process_pending_dtol_samples():
                 )
 
                 if not specimen_accession:
-                    l.log("No accessions found, set submission to pending")
+                    logger.log("No accessions found, set submission to pending")
                     Submission().make_dtol_status_pending(submission['_id'])
                     msg = "Connection issue - please try resubmit later"
                     log_message(msg, Loglvl.INFO, profile_id=profile_id)
@@ -586,7 +589,7 @@ def process_pending_dtol_samples():
 
                             shutil.copy2(permit_file_path, b2drop_file_path)
 
-                            l.log(f"{b2drop_filename} file copied to b2drop")
+                            logger.log(f"{b2drop_filename} file copied to b2drop")
 
                             # Create "readme.txt" file (if it doesn't exist) to store the permit file name,
                             # permit type and specimen ID
@@ -634,14 +637,14 @@ def process_pending_dtol_samples():
 
                         except Exception as error:
                             print("Error:", error)
-                            l.exception(error)
+                            logger.exception(error)
 
                 # Add specimen ID to list
                 specimenID_map[sam["SPECIMEN_ID"]] = specimen_accession
 
             specimen_accession = specimenID_map.get(sam["SPECIMEN_ID"], "")
             if not specimen_accession:
-                l.log("no accession found, set submission to pending")
+                logger.log("no accession found, set submission to pending")
                 Submission().make_dtol_status_pending(submission['_id'])
                 msg = "Connection issue - please try resubmit later"
                 log_message(msg, Loglvl.INFO, profile_id=profile_id)
@@ -652,7 +655,7 @@ def process_pending_dtol_samples():
                 break  # break the current submission and do next submission
 
             # set appropriate relationship to specimen level sample
-            l.log(
+            logger.log(
                 "setting relationship to specimen level sample for "
                 + sam["SPECIMEN_ID"]
             )
@@ -708,7 +711,7 @@ def process_pending_dtol_samples():
                 )
                 # notify_frontend(data={"profile_id": profile_id}, msg="Querying public naming service", action="info",
                 #                html_id="dtol_sample_info")
-                # l.log("Querying public name service at line 489")
+                # logger.log("Querying public name service at line 489")
                 public_names = query_public_name_service(public_name_list)
                 tolidflag = True
 
@@ -738,7 +741,7 @@ def process_pending_dtol_samples():
                         else:
 
                             # change dtol_status to "awaiting_tolids"
-                            # l.log("one or more public names missing, setting to awaiting_tolids")
+                            # logger.log("one or more public names missing, setting to awaiting_tolids")
                             msg = "We couldn't retrieve one or more public names, a request for a new public name (tolId) has been sent, " \
                                 "COPO will try again in 24 hours"
                             log_message(msg, Loglvl.INFO, profile_id=profile_id)
@@ -755,7 +758,7 @@ def process_pending_dtol_samples():
                 else:
                     waiting_tolid = False
                     for name in public_names:
-                        l.log("adding public names to samples")
+                        logger.log("adding public names to samples")
                         specimen_id = name.get("attributes", {}).get("specimen_id", "")
                         taxon_id = name.get("attributes", {}).get("species_id", "")
                         status = name.get("attributes", {}).get("status", "")
@@ -806,11 +809,11 @@ def process_pending_dtol_samples():
                     log_message(msg, Loglvl.INFO, profile_id=profile_id)
 
                 if not tolidflag:
-                    l.log("missing tolid, removing draft xml")
+                    logger.log("missing tolid, removing draft xml")
                     os.remove("bundle_" + file_subfix + ".xml")
                     continue
 
-            l.log("updating bundle xml")
+            logger.log("updating bundle xml")
             if len(s_ids) == 0:
                 log_message("No samples to submit", Loglvl.INFO, profile_id=profile_id)
                 # notify_frontend(data={"profile_id": profile_id}, msg="Nothing more to submit", action="info",
@@ -829,7 +832,7 @@ def process_pending_dtol_samples():
             ):
                 build_submission_xml(file_subfix + "-01", modify=True)
                 # store accessions, remove sample id from bundle and on last removal, set status of submission
-                l.log("submitting modify bundle xml to ENA")
+                logger.log("submitting modify bundle xml to ENA")
                 accessions = submit_biosample_v2(
                     file_subfix + "-01",
                     Sample(),
@@ -846,7 +849,7 @@ def process_pending_dtol_samples():
             ):
                 build_submission_xml(file_subfix + "-02", release=True)
                 # store accessions, remove sample id from bundle and on last removal, set status of submission
-                l.log("submitting bundle xml to ENA")
+                logger.log("submitting bundle xml to ENA")
                 accessions = submit_biosample_v2(
                     file_subfix + "-02",
                     Sample(),
@@ -859,19 +862,19 @@ def process_pending_dtol_samples():
 
 def query_awaiting_tolids():
     # get all submission awaiting for tolids
-    l.log("Running awaiting tolid task ")
+    logger.log("Running awaiting tolid task ")
     sub_id_list = Submission().get_awaiting_tolids()
     for submission in sub_id_list:
         rejected_sample = {}
         public_name_list = list()
         samplelist = submission["dtol_samples"]
-        l.log("samplelist to go through is " + str(samplelist))
+        logger.log("samplelist to go through is " + str(samplelist))
         for samid in samplelist:
             try:
                 sam = Sample().get_record(samid)
             except Exception as e:
-                l.error("error at line 270 " + str(e))
-            # l.log("sample is " + str(sam))
+                logger.error("error at line 270 " + str(e))
+            # logger.log("sample is " + str(sam))
             if not sam["public_name"]:
                 try:
                     public_name_list.append(
@@ -883,17 +886,17 @@ def query_awaiting_tolids():
                         }
                     )
                 except ValueError:
-                    l.error("Value Error" + str(sam))
+                    logger.error("Value Error" + str(sam))
                     return False
         try:
             assert len(public_name_list) > 0
         except AssertionError:
-            l.error("Assertion Error in query awaiting tolids")
+            logger.error("Assertion Error in query awaiting tolids")
         public_names = query_public_name_service(public_name_list)
         # still no response, do nothing
         # NOTE the query fails even if only one TAXON_ID can't be found
         if not public_names:
-            l.error("No public names returned")
+            logger.error("No public names returned")
             return
         # update samples and set dtol_sattus to pending
         else:
@@ -919,7 +922,7 @@ def query_awaiting_tolids():
                         )
                         rejected_sample[specimen_id] = toliderror
                 elif status == "Pending":
-                    l.log("Still no tolId identified for " + str(name))
+                    logger.log("Still no tolId identified for " + str(name))
                     waiting_tolid = True
                 else:
                     tolid = name.get("id", "")
@@ -928,7 +931,7 @@ def query_awaiting_tolids():
                             specimen_id=specimen_id, taxon_id=taxon_id, tolid=tolid
                         )
         if not waiting_tolid:
-            l.log("Changing submission status from awaiting tolids to pending")
+            logger.log("Changing submission status from awaiting tolids to pending")
             Submission().make_dtol_status_pending(submission["_id"])
         if rejected_sample:
             profile = Profile().get_record(profile_id)
@@ -1454,13 +1457,11 @@ def submit_biosample_v2(
     #           + '" "' + cmd \
     #           + '"'
 
-    session = requests.Session()
-    session.auth = (user_token, pass_word)
-
     try:
-        response = session.post(cmd, data={}, files={'file': open(save_path_file)})
+        with open(save_path_file) as xml_file:
+            response = ena_requests.post_webin_xml(cmd, user_token, pass_word, xml_file)
         receipt = response.text
-        l.log("ENA RECEIPT " + receipt)
+        logger.log("ENA RECEIPT " + receipt)
         print(receipt)
         if response.status_code == requests.codes.ok:
             # receipt = subprocess.check_output(curl_cmd, shell=True)
@@ -1470,7 +1471,7 @@ def submit_biosample_v2(
                 tree = ET.fromstring(receipt)
                 return handle_submit_receipt(sampleobj, collection_id, tree, type)
         else:
-            l.log("General Error " + str(response.status_code))
+            logger.log("General Error " + str(response.status_code))
             message = (
                 'API call error '
                 + "Submitting project xml to ENA via cURL. cURL command is: "
@@ -1484,7 +1485,7 @@ def submit_biosample_v2(
             )
             Submission().reset_dtol_submission_status(collection_id, sample_ids)
     except ET.ParseError as e:
-        l.exception(e)
+        logger.exception(e)
         message = (
             " Unrecognised response from ENA - "
             + str(receipt)
@@ -1499,7 +1500,7 @@ def submit_biosample_v2(
         Submission().reset_dtol_submission_status(collection_id, sample_ids)
         return False
     except Exception as e:
-        l.exception(e)
+        logger.exception(e)
         message = (
             'API call error '
             + "Submitting project xml to ENA via cURL. href is: "
@@ -1520,148 +1521,110 @@ def submit_biosample_v2(
 
 
 def handle_async_receipt(receipt, sample_ids, sub_id):
-    result = json.loads(receipt)
-    submission_id = result["submissionId"]
-    href = result["_links"]["poll"]["href"]
-    return Submission().update_submission_async(sub_id, href, sample_ids, submission_id)
+    async_receipt = ena_receipts.parse_async_receipt(receipt)
+    return Submission().update_submission_async(
+        sub_id, async_receipt.poll_href, sample_ids, async_receipt.submission_id
+    )
 
 
 def poll_asyn_ena_submission():
     submissions = Submission().get_async_submission()
 
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        headers = {'Accept': 'application/xml'}
-        for submission in submissions:
-            for sub in submission["submission"]:
-                accessions = ""
-                response = session.get(sub["href"], headers=headers)
-                if response.status_code == requests.codes.accepted:
-                    continue
-                elif response.status_code == requests.codes.ok:
-                    l.log("ENA RECEIPT " + response.text)
-                    try:
-                        tree = ET.fromstring(response.text)
-                        accessions = handle_submit_receipt(
-                            Sample(), submission["_id"], tree
-                        )
-                    except ET.ParseError as e:
-                        l.log("Unrecognised response from ENA " + str(e))
-                        message = (
-                            " Unrecognised response from ENA - "
-                            + str(response.content)
-                            + " Please try again later, if it persists, contact admin"
-                        )
-                        notify_frontend(
-                            data={"profile_id": submission["profile_id"]},
-                            msg=message,
-                            action="error",
-                            html_id="dtol_sample_info",
-                        )
-                        continue
-                    except Exception as e:
-                        l.exception(e)
-                        message = (
-                            'API call error '
-                            + "Submitting project xml to ENA via cURL. href is: "
-                            + sub["href"]
-                        )
-                        notify_frontend(
-                            data={"profile_id": submission["profile_id"]},
-                            msg=message,
-                            action="error",
-                            html_id="dtol_sample_info",
-                        )
-                        continue
-                else:
-                    # ENA returned something other than 200/202 — log the actual
-                    # status so the user isn't left with the misleading
-                    # "No accessions were found" message that comes from the
-                    # fallthrough below.
-                    l.error(
-                        f"ENA poll for {sub['href']} returned HTTP "
-                        f"{response.status_code}: {response.text[:500]!r}"
-                    )
-                    notify_frontend(
-                        data={"profile_id": submission["profile_id"]},
-                        msg=f"ENA returned HTTP {response.status_code} for submission poll. Will retry; if it persists, contact admin.",
-                        action="error",
-                        html_id="dtol_sample_info",
-                    )
-                    continue
+    for submission in submissions:
 
-                if not accessions:
-                    l.error(
-                        f"ENA returned no accessions for submission {submission['_id']}; "
-                        f"href={sub['href']}; receipt head={response.text[:500]!r}"
-                    )
-                    notify_frontend(
-                        data={"profile_id": submission["profile_id"]},
-                        msg="Error creating sample: No accessions were found",
-                        action="info",
-                        html_id="dtol_sample_info",
-                    )
-                    continue
-                elif accessions["status"] == "ok":
-                    msg = (
-                        "<br>Last sample submitted:  - ENA Submission ID: "
-                        + accessions["submission_accession"]
-                    )  # + " - Biosample ID: " + accessions["biosample_accession"]
-                    notify_frontend(
-                        data={"profile_id": submission["profile_id"]},
-                        msg=msg,
-                        action="info",
-                        html_id="dtol_sample_info",
-                    )
-                    sample_ids_bson = list(
-                        map(lambda id: ObjectId(id), sub["sample_ids"])
-                    )
-                    specimen_ids = (
-                        Sample()
-                        .get_collection_handle()
-                        .distinct('SPECIMEN_ID', {"_id": {"$in": sample_ids_bson}})
-                    )
-                    specimens = [
-                        id
-                        for id in specimen_ids
-                        if not submission.get("dtol_specimen", "")
-                        or id not in submission.get("dtol_specimen", "")
-                    ]
-                    Submission().update_dtol_specimen_for_bioimage_tosend(
-                        submission['_id'], specimens
-                    )
-                    Submission().dtol_sample_processed(
-                        sub_id=submission["_id"], submission_id=sub["id"]
-                    )
+        def notify_error(message, profile_id=submission["profile_id"]):
+            notify_frontend(
+                data={"profile_id": profile_id},
+                msg=message,
+                action="error",
+                html_id="dtol_sample_info",
+            )
 
-                    # Send an email to user and contact person for the sequencing centre
-                    # conveying that the manifest/samples have been accepted
-                    # after the accessions have been added to the sample
-                    profile = Profile().get_record(submission["profile_id"])
+        for sub in submission["submission"]:
+            finished, accessions = ena_receipts.poll_receipt(
+                sub["href"],
+                user_token,
+                pass_word,
+                on_receipt=lambda tree: handle_submit_receipt(
+                    Sample(), submission["_id"], tree
+                ),
+                on_error=notify_error,
+                on_http_error=notify_error,
+                accept='application/xml',
+            )
+            if not finished:
+                continue
 
-                    if profile and isinstance(profile, dict):
-                        Email().notify_sample_accepted_after_approval(profile=profile)
-                    else:
-                        l.log("No profiles found to send email for accepted samples")
-
-                else:
-                    msg = "Submission rejected: <br>" + accessions["msg"]
-                    notify_frontend(
-                        data={"profile_id": submission["profile_id"]},
-                        msg=msg,
-                        action="error",
-                        html_id="dtol_sample_info",
-                    )
-                    Submission().dtol_sample_rejected(
-                        sub_id=submission["_id"], sam_ids=[], submission_id=sub["id"]
-                    )
-
+            if not accessions:
+                logger.error(
+                    f"ENA returned no accessions for submission {submission['_id']}; "
+                    f"href={sub['href']}"
+                )
                 notify_frontend(
                     data={"profile_id": submission["profile_id"]},
-                    msg="",
-                    action="hide_sub_spinner",
+                    msg="Error creating sample: No accessions were found",
+                    action="info",
                     html_id="dtol_sample_info",
                 )
+                continue
+            elif accessions["status"] == "ok":
+                msg = (
+                    "<br>Last sample submitted:  - ENA Submission ID: "
+                    + accessions["submission_accession"]
+                )  # + " - Biosample ID: " + accessions["biosample_accession"]
+                notify_frontend(
+                    data={"profile_id": submission["profile_id"]},
+                    msg=msg,
+                    action="info",
+                    html_id="dtol_sample_info",
+                )
+                sample_ids_bson = list(map(lambda id: ObjectId(id), sub["sample_ids"]))
+                specimen_ids = (
+                    Sample()
+                    .get_collection_handle()
+                    .distinct('SPECIMEN_ID', {"_id": {"$in": sample_ids_bson}})
+                )
+                specimens = [
+                    id
+                    for id in specimen_ids
+                    if not submission.get("dtol_specimen", "")
+                    or id not in submission.get("dtol_specimen", "")
+                ]
+                Submission().update_dtol_specimen_for_bioimage_tosend(
+                    submission['_id'], specimens
+                )
+                Submission().dtol_sample_processed(
+                    sub_id=submission["_id"], submission_id=sub["id"]
+                )
+
+                # Send an email to user and contact person for the sequencing centre
+                # conveying that the manifest/samples have been accepted
+                # after the accessions have been added to the sample
+                profile = Profile().get_record(submission["profile_id"])
+
+                if profile and isinstance(profile, dict):
+                    Email().notify_sample_accepted_after_approval(profile=profile)
+                else:
+                    logger.log("No profiles found to send email for accepted samples")
+
+            else:
+                msg = "Submission rejected: <br>" + accessions["msg"]
+                notify_frontend(
+                    data={"profile_id": submission["profile_id"]},
+                    msg=msg,
+                    action="error",
+                    html_id="dtol_sample_info",
+                )
+                Submission().dtol_sample_rejected(
+                    sub_id=submission["_id"], sam_ids=[], submission_id=sub["id"]
+                )
+
+            notify_frontend(
+                data={"profile_id": submission["profile_id"]},
+                msg="",
+                action="hide_sub_spinner",
+                html_id="dtol_sample_info",
+            )
 
 
 def handle_submit_receipt(sampleobj, collection_id, tree, type="sample"):
@@ -1693,7 +1656,7 @@ def handle_submit_receipt(sampleobj, collection_id, tree, type="sample"):
                     profile=profile, rejected_sample=rejected_sample
                 )
                 # print('error')
-        l.log("Success False " + str(msg))
+        logger.log("Success False " + str(msg))
         return status
     else:
         # retrieve id and update record
@@ -1707,17 +1670,16 @@ def submit_biosample(subfix, sampleobj, collection_id, type="sample"):
     submissionfile = "submission_" + str(subfix) + ".xml"
     samplefile = "bundle_" + str(subfix) + ".xml"
     try:
-        with open(submissionfile, 'rb') as sf, open(samplefile, 'rb') as xf:
-            resp = requests.post(
-                ena_service,
-                auth=(user_token, pass_word),
-                files={'SUBMISSION': sf, 'SAMPLE': xf},
-                timeout=300,
-            )
+        resp = ena_requests.post_xml_files(
+            ena_service,
+            user_token,
+            pass_word,
+            {'SUBMISSION': submissionfile, 'SAMPLE': samplefile},
+        )
         receipt = resp.content
-        l.log("ENA RECEIPT " + str(receipt))
+        logger.log("ENA RECEIPT " + str(receipt))
     except Exception as e:
-        l.log("General Error " + str(e))
+        logger.log("General Error " + str(e))
         message = 'API call error submitting sample XML to ENA: ' + str(e)
         notify_frontend(
             data={"profile_id": profile_id},
@@ -1734,7 +1696,7 @@ def submit_biosample(subfix, sampleobj, collection_id, type="sample"):
     try:
         tree = ET.fromstring(receipt)
     except ET.ParseError as e:
-        l.log("Unrecognised response from ENA " + str(e))
+        logger.log("Unrecognised response from ENA " + str(e))
         message = (
             " Unrecognised response from ENA - "
             + str(receipt)
@@ -1770,7 +1732,7 @@ def submit_biosample(subfix, sampleobj, collection_id, type="sample"):
                 sampleobj.add_rejected_status(status, sample_id)
 
         # print('error')
-        l.log("Success False" + str(msg))
+        logger.log("Success False" + str(msg))
         return status
     else:
         # retrieve id and update record
@@ -1855,13 +1817,12 @@ def create_study(profile_id, collection_id):
     build_submission_xml(profile_id, hold=date.today().strftime("%Y-%m-%d"))
 
     try:
-        with open(submissionfile, 'rb') as sf, open(studyfile, 'rb') as pf:
-            resp = requests.post(
-                ena_service,
-                auth=(user_token, pass_word),
-                files={'SUBMISSION': sf, 'PROJECT': pf},
-                timeout=300,
-            )
+        resp = ena_requests.post_xml_files(
+            ena_service,
+            user_token,
+            pass_word,
+            {'SUBMISSION': submissionfile, 'PROJECT': studyfile},
+        )
         receipt = resp.content
     except Exception as e:
         message = 'API call error submitting project XML to ENA: ' + str(e)
@@ -1873,7 +1834,7 @@ def create_study(profile_id, collection_id):
         )
         os.remove(submissionfile)
         os.remove(studyfile)
-        l.exception(e)
+        logger.exception(e)
         return False
     # print(receipt)
     try:
@@ -1941,23 +1902,19 @@ def handle_common_ena_error(error_to_parse, source_id):
         return False
 
     try:
-        resp = requests.get(
-            ena_report + "/" + accession,
-            auth=(user_token, pass_word),
-            timeout=300,
-        )
+        resp = ena_requests.get(ena_report + "/" + accession, user_token, pass_word)
         receipt = resp.content
-        l.log(
+        logger.log(
             "ENA RECEIPT REGISTERED SAMPLE for sample " + accession + " " + str(receipt)
         )
     except Exception as e:
-        l.log("General Error " + str(e).replace(pass_word, "xxxxxxx"))
+        logger.log("General Error " + str(e).replace(pass_word, "xxxxxxx"))
         return False
 
     try:
         report = json.loads(receipt.decode('utf8').replace("'", '"'))
     except Exception as e:
-        l.log("Unrecognised response from ENA - " + str(e))
+        logger.log("Unrecognised response from ENA - " + str(e))
         return False
 
     sra_accession = report[0]["report"].get("id", "")
@@ -2016,4 +1973,4 @@ def log_message(msg, loglvl=Loglvl.INFO, to_frontend=True, profile_id=profile_id
             action=action,
             html_id="dtol_sample_info",
         )
-    l.log("Submission for profile " + profile_id + " : " + msg, level=loglvl)
+    logger.log("Submission for profile " + profile_id + " : " + msg, level=loglvl)

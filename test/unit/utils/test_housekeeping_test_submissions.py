@@ -21,7 +21,9 @@ RECENT = NOW - timedelta(hours=2)
 
 OWN_SUB = '6b0990beffbf6ab39805ca8a'  # A submission in this instance's database
 OWN_RECENT_SUB = '6b09856effbf6ab39805ca86'  # This instance's, uploaded recently
-OTHER_SUB = '6a8716dbbf7291e831d05357'  # Another COPO instance like the production instance
+OTHER_SUB = (
+    '6a8716dbbf7291e831d05357'  # Another COPO instance like the production instance
+)
 
 
 def env(**values):
@@ -51,7 +53,7 @@ def test_every_repository_is_cleaned_even_if_one_fails():
     zenodo = mock.Mock(return_value={'deleted': [1]})
     with mock.patch.dict(
         housekeeping.REPOSITORY_CLEAN_UPS, {'ena': ena, 'zenodo': zenodo}, clear=True
-    ), mock.patch.object(housekeeping, 'l'), mock.patch.object(
+    ), mock.patch.object(housekeeping, 'logger'), mock.patch.object(
         housekeeping, 'delete_copo_test_records', return_value={'total': 0}
     ) as delete_copo_test_records, mock.patch.object(
         housekeeping, '_expiring_submission_ids', return_value={OWN_SUB}
@@ -81,7 +83,7 @@ def test_records_are_kept_if_retention_is_never_or_below_one_hour(hours):
     ), mock.patch.dict(
         housekeeping.REPOSITORY_CLEAN_UPS, {'ena': ena}, clear=True
     ), mock.patch.object(
-        housekeeping, 'l'
+        housekeeping, 'logger'
     ), mock.patch.object(
         housekeeping, 'delete_copo_test_records'
     ) as delete_copo_test_records, mock.patch.object(
@@ -187,7 +189,7 @@ def zenodo():
         [],
     ]
     with env(ZENODOURL='https://sandbox.zenodo.org/api'), mock.patch(
-        'src.apps.copo_schema_submission.utils.zenodo.zenodoclient.ZenodoClient'
+        'common.repositories.zenodo.client.ZenodoClient'
     ) as client_class, mock.patch.object(
         housekeeping,
         '_own_zenodo_deposition_ids',
@@ -251,7 +253,7 @@ def test_all_zenodo_pages_are_read_before_anything_is_deleted(zenodo):
 
 def test_zenodo_is_not_touched_unless_it_is_the_sandbox():
     with env(ZENODOURL='https://zenodo.org/api'), mock.patch(
-        'src.apps.copo_schema_submission.utils.zenodo.zenodoclient.ZenodoClient'
+        'common.repositories.zenodo.client.ZenodoClient'
     ) as client_class:
         result = housekeeping.delete_zenodo_test_drafts(CUTOFF)
 
@@ -308,7 +310,7 @@ def test_banner_when_records_are_kept(no_admin_banner):
         == 'This is a COPO test instance: submissions go to test services only'
     )
     assert len(banner.header) <= 78
-    assert 'Files uploaded to them are deleted after 24 hours.' in banner.body
+    assert 'Data files uploaded to them are deleted after 24 hours.' in banner.body
 
 
 @override_settings(IS_TEST_ENVIRONMENT=True)

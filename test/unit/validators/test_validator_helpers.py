@@ -15,11 +15,13 @@ from unittest import mock
 import pytest
 import requests
 
-from common.validators.helpers import (
+from common.repositories.ena.biocollection import check_biocollection
+from common.services.ols import (
     OntologyLookupUnavailable,
-    check_biocollection,
     check_ncbi_taxon_term,
     check_ontology_term,
+)
+from common.validators.helpers import (
     clean_str,
     validate_date,
 )
@@ -93,7 +95,7 @@ def test_check_biocollection_rejects_unregistered_voucher():
     )
 
     with mock.patch(
-        'common.validators.helpers.requests.get', return_value=fake_response
+        'common.repositories.ena.biocollection.requests.get', return_value=fake_response
     ):
         assert check_biocollection('V12345', 'type1') is False
 
@@ -105,7 +107,7 @@ def test_check_biocollection_accepts_registered_voucher():
     )
 
     with mock.patch(
-        'common.validators.helpers.requests.get', return_value=fake_response
+        'common.repositories.ena.biocollection.requests.get', return_value=fake_response
     ):
         assert check_biocollection('V12345', 'type1') is True
 
@@ -132,7 +134,7 @@ def test_check_ontology_term_matches_synonym_in_either_format(synonyms):
     }
 
     with mock.patch(
-        'common.validators.helpers.requests.get', return_value=_ols_response([element])
+        'common.services.ols.requests.get', return_value=_ols_response([element])
     ):
         assert check_ontology_term('uberon', '0000061', 'brain') is True
 
@@ -145,7 +147,7 @@ def test_check_ontology_term_rejects_when_no_string_synonym_matches():
     }
 
     with mock.patch(
-        'common.validators.helpers.requests.get', return_value=_ols_response([element])
+        'common.services.ols.requests.get', return_value=_ols_response([element])
     ):
         assert check_ontology_term('uberon', '0000061', 'brain') is False
 
@@ -170,7 +172,7 @@ def test_check_ontology_term_rejects_when_no_string_synonym_matches():
 )
 def test_ols_lookup_raises_when_ols_cannot_be_reached(check, ols_response):
     with mock.patch(
-        'common.validators.helpers.requests.get', side_effect=[ols_response]
+        'common.services.ols.requests.get', side_effect=[ols_response]
     ) as get:
         with pytest.raises(OntologyLookupUnavailable):
             check()
@@ -179,7 +181,7 @@ def test_ols_lookup_raises_when_ols_cannot_be_reached(check, ols_response):
 
 def test_ncbi_taxon_that_ols_does_not_have_is_invalid():
     with mock.patch(
-        'common.validators.helpers.requests.get',
+        'common.services.ols.requests.get',
         return_value=mock.Mock(status_code=404),
     ):
         assert check_ncbi_taxon_term('0') is False

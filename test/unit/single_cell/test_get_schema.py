@@ -8,7 +8,7 @@ when a field is split into one row per checklist, each with its own regex.
 
 import copy
 
-from src.apps.copo_schema_submission.utils.da import Schemas
+from common.dal.schema_da import Schemas
 
 # Checklist names for PacBio Pre-made and Illumina Pre-made manifests
 PACBIO = 'version_pacbio_premade'
@@ -42,9 +42,7 @@ def term_regexes(schema, component='index'):
 
 
 def test_includes_only_the_fields_in_the_checklist():
-    schema = Schemas().get_schema(
-        schemas=copy.deepcopy(SCHEMAS), target_id=ILLUMINA
-    )
+    schema = Schemas().get_schema(schemas=copy.deepcopy(SCHEMAS), target_id=ILLUMINA)
 
     assert term_regexes(schema) == [
         ('sample_id', ''),
