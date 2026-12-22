@@ -32,6 +32,10 @@ from django.test import override_settings
 from common.ena_utils import ena_helper
 from common.lookup.lookup import ENA_CLI
 from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
+from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
+    delete_uploads_afterwards,
+    webin_cli_test_upload_folder,
+)
 
 # ── Fill these in ───────────────────────────────────────────────────────
 
@@ -130,7 +134,7 @@ def write_gff3(gff3_path, work_dir):
 
 
 @pytest.fixture
-def run_copo_submission(tmp_path):
+def run_copo_submission(tmp_path, delete_uploads_afterwards):
     '''Run EnaAnnotation.submit_decoupled_annotation with real Webin-CLI.
 
     Returns a function taking (gca, gff3_path) and returning what happened:
@@ -139,7 +143,7 @@ def run_copo_submission(tmp_path):
 
     def run(gca, gff3_path):
         # ENA needs a new NAME each time
-        annotation_id = f'copo_test_annotation_{uuid.uuid4().hex[:12]}' 
+        annotation_id = f'copo_test_annotation_{uuid.uuid4().hex[:12]}'
         gff3 = write_gff3(gff3_path, tmp_path)
         seq_annotation = {
             '_id': annotation_id,
@@ -149,6 +153,13 @@ def run_copo_submission(tmp_path):
             'description': f'COPO Webin-CLI external test against {gca}',
             'files': ['file1'],
         }
+        if ALSO_SUBMIT:
+            # Webin-CLI uploads the GFF3 on -submit, in a folder named after the
+            # manifest NAME, which EnaAnnotation builds as '<title>_<id>'
+            name = f"{seq_annotation['title']}_{annotation_id}"
+            delete_uploads_afterwards.append(
+                webin_cli_test_upload_folder('annotation', name)
+            )
         sub = {'_id': 'sub1', 'profile_id': 'profile1'}
         calls = []
         real_run_webin_cli = ena_helper.EnaSubmissionHelper.run_webin_cli

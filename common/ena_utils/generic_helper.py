@@ -37,7 +37,7 @@ ENA_ASPERA_PORT = 22
 
 # Upper bound on a single file upload to ENA (using Aspera or FTP)
 ENA_UPLOAD_TIMEOUT_SECONDS = 48 * 60 * 60
-
+ENA_UPLOAD_HOST = 'webin2.ebi.ac.uk'
 
 # -- Private helpers --
 
@@ -163,7 +163,7 @@ def _transfer_via_ftp(
     webin_password = webin_password or WEBIN_USER_PASSWORD
     # FTP basic-auth wants just the Webin token (before '@'), not the full domain.
     webin_token = webin_user.split("@")[0]
-    ftp_host = "webin2.ebi.ac.uk"
+    ftp_host = ENA_UPLOAD_HOST
 
     # File names are appended directly to `remote_path` so, it must end with a
     # slash separator for example 'abc/reads', otherwise a file upload
