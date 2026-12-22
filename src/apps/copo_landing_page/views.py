@@ -6,11 +6,9 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 
 import common.schemas.utils.data_utils as d_utils
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import Banner, UserDetails
 from src.apps.copo_news.views import news_list
-
-l = Logger()
 
 
 def index(request):
@@ -66,10 +64,10 @@ def cookie_response(request):
     try:
         user_details = UserDetails.objects.get(user=user)
     except UserDetails.DoesNotExist as e:
-        l.exception(e)
+        logger.exception(e)
         user_details = UserDetails.objects.create(user=user)
     except Exception as e:
-        l.exception(e)
+        logger.exception(e)
         return HttpResponseBadRequest(json.dumps({'resp': 'error'}))
 
     if user_details.repo_manager is None:

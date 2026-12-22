@@ -18,6 +18,7 @@ import pytest
 from django.test import override_settings
 from openpyxl import load_workbook
 
+from common.dal.schema_da import Schemas
 from common.schemas.schema_handlers import base
 from common.schemas.schema_handlers.base import (
     CHECKLIST_ID_COLUMN,
@@ -25,7 +26,6 @@ from common.schemas.schema_handlers.base import (
     SchemaHandler,
 )
 from common.schemas.schema_handlers.update import update_all_schemas
-from src.apps.copo_schema_submission.utils.da import Schemas
 from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
@@ -72,7 +72,7 @@ def schema_workbook(enums=None, checklists_filter=None):
 
 
 def parse(workbook):
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = PlainHandler()._parse_schemas('TEST', workbook)
     return schema, logged_warnings(log)
 
@@ -122,7 +122,7 @@ def test_a_schema_that_fails_to_update_does_not_stop_the_others():
 
     with mock.patch(
         'common.schemas.schema_handlers.update.get_schema_class', return_value=handler
-    ), mock.patch('common.schemas.schema_handlers.update.l'):
+    ), mock.patch('common.schemas.schema_handlers.update.logger'):
         update_all_schemas()
 
     assert [c.args[0] for c in handler.return_value.update_schema.call_args_list] == [

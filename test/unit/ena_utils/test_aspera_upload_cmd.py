@@ -9,7 +9,8 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import generic_helper
+from common.repositories.ena.upload import file_transfer
+from common.repositories.shared import aspera
 
 FILE_PATHS = ['/copo/local_uploads/profile1/reads_1.fastq.gz', '/copo/r2.fq.gz']
 WEBIN_USER = 'Webin-1@webin.ebi.ac.uk'
@@ -20,15 +21,17 @@ PASSWORD = 's3cret'
 def run_ascp():
     '''Run _transfer_via_aspera with ascp mocked; return (result, cmd, env).'''
     with mock.patch.object(
-        generic_helper.subprocess, 'check_output', return_value=b'Completed'
+        aspera.subprocess, 'check_output', return_value=b'Completed'
     ) as check_output, mock.patch.object(
-        generic_helper, '_notify_transfer_method'
+        file_transfer, '_notify_transfer_method'
     ), mock.patch.object(
-        generic_helper, 'lg'
+        file_transfer, 'logger'
+    ), mock.patch.object(
+        aspera, 'logger'
     ):
 
         def run():
-            result = generic_helper._transfer_via_aspera(
+            result = file_transfer._transfer_via_aspera(
                 'submission1/reads',
                 FILE_PATHS,
                 webin_user=WEBIN_USER,
@@ -96,9 +99,9 @@ def test_ascp_timeout_returns_false_so_ftp_is_tried(run_ascp):
 
 def test_run_aspera_command_adds_extra_options_before_the_sources():
     with mock.patch.object(
-        generic_helper.subprocess, 'check_output', return_value=b'Completed'
-    ) as check_output, mock.patch.object(generic_helper, 'lg'):
-        return_code, output = generic_helper.run_aspera_command(
+        aspera.subprocess, 'check_output', return_value=b'Completed'
+    ) as check_output, mock.patch.object(aspera, 'logger'):
+        return_code, output = file_transfer.run_ena_aspera_command(
             ['/data/a'],
             'user@host:upload',
             PASSWORD,
@@ -115,9 +118,9 @@ def test_run_aspera_command_adds_extra_options_before_the_sources():
 
 def test_run_aspera_command_reports_a_missing_ascp_as_a_failure():
     with mock.patch.object(
-        generic_helper.subprocess, 'check_output', side_effect=FileNotFoundError('ascp')
-    ), mock.patch.object(generic_helper, 'lg'):
-        return_code, output = generic_helper.run_aspera_command(
+        aspera.subprocess, 'check_output', side_effect=FileNotFoundError('ascp')
+    ), mock.patch.object(aspera, 'logger'):
+        return_code, output = file_transfer.run_ena_aspera_command(
             FILE_PATHS, f'{WEBIN_USER}:path', PASSWORD
         )
 

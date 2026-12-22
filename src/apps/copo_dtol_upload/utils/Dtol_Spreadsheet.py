@@ -22,27 +22,22 @@ from common.lookup import lookup as lk
 from common.lookup.lookup import SRA_SETTINGS
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.schemas.utils.data_utils import json_to_pytype
-from common.utils.helpers import (
-    get_current_user,
-    get_datetime,
-    map_to_dict,
-    notify_frontend,
-)
+from common.services.tol_name_service import query_public_name_service
+from common.utils.helpers import get_current_user, get_datetime, map_to_dict
 
 # from common.schema_versions import optional_field_dtol_validators as optional_validators, \
 #    taxon_validators
 # from common.schema_versions import required_field_dtol_validators as required_validators
-from common.utils.logger import Logger
+from common.utils.logger import logger
+from common.utils.notifications import notify_frontend
 
 from .copo_email import Email
 from .da import ValidationQueue
-from .helpers import query_public_name_service
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 Image.MAX_IMAGE_PIXELS = None
 
-l = Logger()
 
 '''
 def make_target_sample(sample):
@@ -228,7 +223,7 @@ class DtolSpreadsheet:
                     action="error",
                     html_id="sample_info",
                 )
-                l.exception(e)
+                logger.exception(e)
                 return False
             return True
 
@@ -937,7 +932,7 @@ class DtolSpreadsheet:
                                                 },
                                             )
                                         else:
-                                            l.log(
+                                            logger.log(
                                                 f"source : {source[0]['_id']} can be deleted"
                                             )
                                 Sample().update_field(

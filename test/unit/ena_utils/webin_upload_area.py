@@ -11,8 +11,8 @@ replaced by '_'.
 
 import pytest
 
-from common.ena_utils import ena_helper, webin_upload_area
-
+from common.repositories.ena import submission
+from common.repositories.ena.upload import webin_upload_area
 
 # Only folders with this in their name are deleted
 TEST_FOLDER_MARKER = 'COPO_external_test'
@@ -32,7 +32,7 @@ def delete_upload_folder(folder, login, password):
 
 @pytest.fixture
 def delete_uploads_afterwards():
-    # Folders added to this list are deleted from the Webin 
+    # Folders added to this list are deleted from the Webin
     # upload area after the test.
     folders = []
     yield folders
@@ -40,7 +40,7 @@ def delete_uploads_afterwards():
         try:
             print(
                 delete_upload_folder(
-                    folder, ena_helper.user_token, ena_helper.pass_word
+                    folder, submission.user_token, submission.pass_word
                 )
             )
         except Exception as e:

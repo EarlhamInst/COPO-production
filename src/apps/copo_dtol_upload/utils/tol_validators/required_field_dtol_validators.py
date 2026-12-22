@@ -8,7 +8,7 @@ from common.schema_versions.lookup.dtol_lookups import (
     POP_GENOMICS_OPTIONAL_COLUMNS_DEFAULT_VALUES_MAPPING,
     SLASHES_LIST,
 )
-from common.utils.helpers import notify_frontend
+from common.utils.notifications import notify_frontend
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg

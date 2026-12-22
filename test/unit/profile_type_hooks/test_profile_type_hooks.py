@@ -8,21 +8,20 @@ hooks it needs. `FakeHooks` below stands in for such a profile type.
 
 from unittest import mock
 
-import pytest
-
 import pandas as pd
+import pytest
 from bson import ObjectId
 
 from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
 from common.schemas.schema_handlers.base import SchemaHandler
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.copo_core import profile_type_hooks, utils
-from src.apps.copo_sample import views as sample_views
 from src.apps.copo_core.profile_type_hooks import (
     ProfileTypeHooks,
     get_all_profile_card_fields,
     get_profile_type_hooks,
 )
+from src.apps.copo_sample import views as sample_views
 from src.apps.copo_schema_submission.utils.validator import (
     SingleCellSchemaValidators,
 )
@@ -130,8 +129,18 @@ def test_profile_cards_load_the_fields_any_profile_type_reads():
 
 def test_profile_types_whose_hooks_refuse_the_user_are_not_offered():
     profile_types = [
-        mock.Mock(type='genomics', description='Genomics', is_deprecated=False, is_permission_required=False),
-        mock.Mock(type='fake', description='Fake', is_deprecated=False, is_permission_required=False),
+        mock.Mock(
+            type='genomics',
+            description='Genomics',
+            is_deprecated=False,
+            is_permission_required=False,
+        ),
+        mock.Mock(
+            type='fake',
+            description='Fake',
+            is_deprecated=False,
+            is_permission_required=False,
+        ),
     ]
     user = mock.Mock()
     user.groups.filter.return_value.values_list.return_value = []
@@ -183,9 +192,14 @@ def validate(validator_class, data, schema, profile_type='fake'):
         SingleCellSchemaValidators, 'Sample'
     ) as sample, mock.patch.object(
         SingleCellSchemaValidators, 'Profile'
-    ) as profile_da, mock.patch.object(SingleCellSchemaValidators, 'session') as ena:
+    ) as profile_da, mock.patch.object(
+        SingleCellSchemaValidators, 'get_public_sample'
+    ) as ena:
         sample.return_value.get_all_records_columns.return_value = []
-        profile_da.return_value.get_record.return_value = {**PROFILE, 'type': profile_type}
+        profile_da.return_value.get_record.return_value = {
+            **PROFILE,
+            'type': profile_type,
+        }
         errors, _, flag, _ = validator_class(
             profile_id=PROFILE_ID,
             fields=[],
@@ -262,7 +276,7 @@ def test_a_biosample_linked_by_the_profile_type_is_accepted_without_asking_ena()
     )
 
     assert (errors, flag) == ([], True)
-    ena.get.assert_not_called()
+    ena.assert_not_called()
 
 
 def test_the_taxon_id_of_a_linked_biosample_must_match():
@@ -293,7 +307,8 @@ def test_a_blank_sample_manifest_check_asks_the_profile_type():
 
 
 @pytest.mark.parametrize(
-    'task, hook', [
+    'task, hook',
+    [
         ('do_check_blank_manifest', 'check_blank_manifest'),
         ('do_check_manifest_upload', 'check_manifest_upload'),
     ],
@@ -301,7 +316,9 @@ def test_a_blank_sample_manifest_check_asks_the_profile_type():
 def test_a_schema_manifest_check_asks_the_schemas_handler(task, hook):
     with mock.patch.object(broker_module, 'DAComponent'), mock.patch.object(
         broker_module, 'Profile'
-    ) as profile_da, mock.patch.object(broker_module, 'get_schema_class') as get_schema_class:
+    ) as profile_da, mock.patch.object(
+        broker_module, 'get_schema_class'
+    ) as get_schema_class:
         profile_da.return_value.get_record.return_value = PROFILE
         getattr(get_schema_class.return_value.return_value, hook).return_value = ERROR
         broker_da = broker({'schema_name': 'COPO_SINGLE_CELL'})
@@ -326,7 +343,8 @@ def undecorated(view):
     return next(
         cell.cell_contents
         for cell in view.__closure__
-        if callable(cell.cell_contents) and cell.cell_contents.__name__ == 'download_blank_manifest'
+        if callable(cell.cell_contents)
+        and cell.cell_contents.__name__ == 'download_blank_manifest'
     )
 
 
@@ -336,9 +354,13 @@ def download_blank_manifest(group=''):
         sample_views, 'Profile'
     ) as profile_da, mock.patch.object(
         sample_views, 'EnaChecklist'
-    ) as checklist_da, mock.patch.object(sample_views, 'write_manifest') as write_manifest:
+    ) as checklist_da, mock.patch.object(
+        sample_views, 'write_manifest'
+    ) as write_manifest:
         profile_da.return_value.get_record.return_value = PROFILE
-        checklist_da.return_value.get_checklist.return_value = {'primary_id': 'ERC000011'}
+        checklist_da.return_value.get_checklist.return_value = {
+            'primary_id': 'ERC000011'
+        }
         response = undecorated(sample_views.download_blank_manifest)(
             request, PROFILE_ID, 'ERC000011'
         )

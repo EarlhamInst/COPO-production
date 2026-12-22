@@ -15,15 +15,17 @@ from django.views.decorators.http import require_POST
 from jsonpickle import encode
 from rest_framework import status
 
+from common.dal.assembly_da import Assembly
 from common.dal.copo_base_da import DAComponent
 from common.dal.copo_da import CopoGroup, DataFile, MetadataTemplate
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
+from common.dal.schema_da import SchemaRecords
 from common.dal.submission_da import Submission
 from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
 from common.lookup.lookup import REPO_NAME_LOOKUP
-from common.repositories import credentials as repo_credentials
+from common.repositories import base as repo_credentials
 from common.s3.s3Connection import S3Connection as s3
 from common.schema_versions.lookup.dtol_lookups import (
     SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES,
@@ -35,13 +37,11 @@ from common.utils.helpers import (
     get_group_membership_as_string,
 )
 from src.apps.api.views.general import *
-from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_core.record_actions import get_record_action
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 from .broker_da import BrokerDA, BrokerVisuals
 from .models import Banner, Component, TourProgress

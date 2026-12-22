@@ -1,19 +1,16 @@
 import tempfile
-import xml.etree.ElementTree as ET
 
 import pandas as pd
-import requests
 from django.contrib.auth.models import User
 
+from common.dal.schema_da import SchemaRecords, Schemas
 from common.dal.submission_da import Submission
-from common.ena_utils.ena_helper import EnaSubmissionHelper
-from common.repositories import credentials as credential_resolver
+from common.lookup.copo_enums import Loglvl
+from common.repositories import base as credential_resolver
+from common.repositories.ena import receipts as ena_receipts
+from common.repositories.ena.submission import EnaSubmissionHelper
 from common.utils.helpers import get_env, get_not_deleted_flag
-from common.utils.logger import Logger
-
-from .da import SchemaRecords, Schemas
-
-l = Logger()
+from common.utils.logger import logger
 
 ena_service = get_env('ENA_SERVICE')
 pass_word = get_env('WEBIN_USER_PASSWORD')
@@ -36,7 +33,7 @@ def _reset_study_status_on_failure(singlecell, study_id, repository, error_msg):
                 status_column_value={"status": "pending", "error": error_msg},
             )
         except Exception:
-            l.exception(f"Failed to reset study status for study_id={study_id}")
+            logger.exception(f"Failed to reset study status for study_id={study_id}")
 
 
 def _resolve_submitter_credentials(sub):
@@ -68,24 +65,23 @@ def process_pending_submission_ena():
         for study_id in sub["study"]:
             singlecell = None
             try:
-                ena_submission_helper.logging_info(
-                    f"Processing submission for study: {study_id}"
+                logger.submission(
+                    f"Processing submission for study: {study_id}",
+                    submission_id=str(sub["_id"]),
                 )
 
-                singlecell = (
-                    SchemaRecords.find_record(
-                        {
-                            "profile_id": sub["profile_id"],
-                            "study_id": study_id,
-                            "deleted": get_not_deleted_flag(),
-                        },
-                        {
-                            "schema_name": 1,
-                            "checklist_id": 1,
-                            "study_id": 1,
-                            "components": 1,
-                        },
-                    )
+                singlecell = SchemaRecords.find_record(
+                    {
+                        "profile_id": sub["profile_id"],
+                        "study_id": study_id,
+                        "deleted": get_not_deleted_flag(),
+                    },
+                    {
+                        "schema_name": 1,
+                        "checklist_id": 1,
+                        "study_id": 1,
+                        "components": 1,
+                    },
                 )
                 # generate the manifest for submission
                 if not singlecell:
@@ -153,14 +149,10 @@ def process_pending_submission_ena():
                     schemas=dict(),
                     target_id=singlecell["checklist_id"],
                 )
-                term_mapping = Schemas().get_term_mapping(
-                    schema_name=schema_name
-                )
+                term_mapping = Schemas().get_term_mapping(schema_name=schema_name)
 
-                submission_repository_df = (
-                    Schemas().get_submission_repository(
-                        schema_name=schema_name
-                    )
+                submission_repository_df = Schemas().get_submission_repository(
+                    schema_name=schema_name
                 )
                 submission_repository_component_map = submission_repository_df.to_dict(
                     'index'
@@ -207,20 +199,18 @@ def process_pending_submission_ena():
                 if "read" in submission_components:
                     read = singlecell_components.get(submission_components["read"], [])
                     if read:
-                        singlecell = (
-                            SchemaRecords.find_record(
-                                {
-                                    "profile_id": sub["profile_id"],
-                                    "study_id": study_id,
-                                    "deleted": get_not_deleted_flag(),
-                                },
-                                {
-                                    "schema_name": 1,
-                                    "checklist_id": 1,
-                                    "study_id": 1,
-                                    "components": 1,
-                                },
-                            )
+                        singlecell = SchemaRecords.find_record(
+                            {
+                                "profile_id": sub["profile_id"],
+                                "study_id": study_id,
+                                "deleted": get_not_deleted_flag(),
+                            },
+                            {
+                                "schema_name": 1,
+                                "checklist_id": 1,
+                                "study_id": 1,
+                                "components": 1,
+                            },
                         )
                         file_component_df, identifier_map, ena_file_columns = (
                             _prepare_file_submission(
@@ -247,20 +237,18 @@ def process_pending_submission_ena():
                                 )
                                 if assembly:
                                     if singlecell is None:
-                                        singlecell = (
-                                            SchemaRecords.find_record(
-                                                {
-                                                    "profile_id": sub["profile_id"],
-                                                    "study_id": study_id,
-                                                    "deleted": get_not_deleted_flag(),
-                                                },
-                                                {
-                                                    "schema_name": 1,
-                                                    "checklist_id": 1,
-                                                    "study_id": 1,
-                                                    "components": 1,
-                                                },
-                                            )
+                                        singlecell = SchemaRecords.find_record(
+                                            {
+                                                "profile_id": sub["profile_id"],
+                                                "study_id": study_id,
+                                                "deleted": get_not_deleted_flag(),
+                                            },
+                                            {
+                                                "schema_name": 1,
+                                                "checklist_id": 1,
+                                                "study_id": 1,
+                                                "components": 1,
+                                            },
                                         )
                                     (
                                         assembly_component_data_df,
@@ -291,20 +279,18 @@ def process_pending_submission_ena():
                                 )
                                 if annotation:
                                     if singlecell is None:
-                                        singlecell = (
-                                            SchemaRecords.find_record(
-                                                {
-                                                    "profile_id": sub["profile_id"],
-                                                    "study_id": study_id,
-                                                    "deleted": get_not_deleted_flag(),
-                                                },
-                                                {
-                                                    "schema_name": 1,
-                                                    "checklist_id": 1,
-                                                    "study_id": 1,
-                                                    "components": 1,
-                                                },
-                                            )
+                                        singlecell = SchemaRecords.find_record(
+                                            {
+                                                "profile_id": sub["profile_id"],
+                                                "study_id": study_id,
+                                                "deleted": get_not_deleted_flag(),
+                                            },
+                                            {
+                                                "schema_name": 1,
+                                                "checklist_id": 1,
+                                                "study_id": 1,
+                                                "components": 1,
+                                            },
                                         )
                                     (
                                         sequencing_annotation_component_data_df,
@@ -339,20 +325,18 @@ def process_pending_submission_ena():
                         'decoupled_annotation'
                     ]
                     if singlecell_components.get(decoupled_component_name):
-                        decoupled_singlecell = (
-                            SchemaRecords.find_record(
-                                {
-                                    'profile_id': sub['profile_id'],
-                                    'study_id': study_id,
-                                    'deleted': get_not_deleted_flag(),
-                                },
-                                {
-                                    'schema_name': 1,
-                                    'checklist_id': 1,
-                                    'study_id': 1,
-                                    'components': 1,
-                                },
-                            )
+                        decoupled_singlecell = SchemaRecords.find_record(
+                            {
+                                'profile_id': sub['profile_id'],
+                                'study_id': study_id,
+                                'deleted': get_not_deleted_flag(),
+                            },
+                            {
+                                'schema_name': 1,
+                                'checklist_id': 1,
+                                'study_id': 1,
+                                'components': 1,
+                            },
                         )
                         decoupled_data_df, decoupled_identifier = (
                             _prepare_decoupled_annotation_submission(
@@ -373,7 +357,7 @@ def process_pending_submission_ena():
                 ena_submission_helper.push_action(message="", action="refresh_table")
 
             except Exception as e:
-                l.exception(e)
+                logger.exception(e)
                 _reset_study_status_on_failure(singlecell, study_id, repository, str(e))
                 Submission().remove_component_from_submission(
                     sub_id=str(sub["_id"]), component="study", component_ids=[study_id]
@@ -399,7 +383,7 @@ def _prepare_decoupled_annotation_submission(
     if not rows:
         return pd.DataFrame(), identifier
     if not study_accession:
-        l.error(
+        logger.error(
             f"Missing study accession for decoupled annotation submission: {singlecell.get('study_id', 'Unknown')}"
         )
         return pd.DataFrame(), identifier
@@ -467,7 +451,7 @@ def _prepare_analysis_submission(
     study_component_data = components.get("study", [])
     study_accession = study_component_data[0].get("accession_ena", "")
     if not study_accession:
-        Logger().error(
+        logger.error(
             f"Missing study accession for singlecell submission: {singlecell.get('study_id', 'Unknown')}"
         )
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), dict()
@@ -492,7 +476,7 @@ def _prepare_analysis_submission(
             continue
         child_component_schema = schemas.get(component, {})
         if not child_component_schema:
-            Logger().error(
+            logger.error(
                 f"Missing schema for component {component} in singlecell submission: {singlecell.get('study_id', 'Unknown')}"
             )
             continue
@@ -618,7 +602,7 @@ def _prepare_assembly_submission(singlecell, component_name="assembly"):
     study_component_data = components.get("study", [])
     study_accession = study_component_data[0].get("accession_ena", "")
     if not study_accession:
-        Logger().error(
+        logger.error(
             f"Missing study accession for singlecell submission: {singlecell.get('study_id', 'Unknown')}"
         )
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), dict()
@@ -643,7 +627,7 @@ def _prepare_assembly_submission(singlecell, component_name="assembly"):
             continue
         child_component_schema = schemas.get(component, {})
         if not child_component_schema:
-            Logger().error(
+            logger.error(
                 f"Missing schema for component {component} in singlecell submission: {singlecell.get('study_id', 'Unknown')}"
             )
             continue
@@ -754,7 +738,7 @@ def _prepare_file_submission(singlecell, file_component_name="file"):
     file_component_df = file_component_df.astype(object).fillna("")
     file_component_schema = schemas.get(file_component_name, {})
     if not file_component_schema:
-        Logger().error(
+        logger.error(
             f"Missing schema for {file_component_name} component in singlecell submission: {singlecell.get('study_id', 'Unknown')}"
         )
         return pd.DataFrame(), identifier_map, []
@@ -762,12 +746,10 @@ def _prepare_file_submission(singlecell, file_component_name="file"):
     # Fields from the schema that have `term_repository` set as 'ena'
     # and expect data files to be provided
     # NB: Fields can also be referred to as terms
-    ena_file_columns = Schemas.get_file_terms(
-        file_component_schema, repository='ena'
-    )
+    ena_file_columns = Schemas.get_file_terms(file_component_schema, repository='ena')
     if not ena_file_columns:
         ena_file_columns = ['read_1_file', 'read_2_file']
-        Logger().log(
+        logger.log(
             f"No fields in the schema have 'file' as the `term_type` and 'ena' as the `term_repository` for '{schema_name}' "
             f'({file_component_name} component) so, falling back to the expected file fields: {ena_file_columns}'
         )
@@ -901,7 +883,7 @@ def release_study(profile_id, singlecell):
         )
         return ena_submission_helper.release_study(singlecell=singlecell)
     else:
-        Logger().error(
+        logger.error(
             f"No submission found for profile_id: {profile_id} in ENA repository."
         )
         return {
@@ -913,73 +895,50 @@ def release_study(profile_id, singlecell):
 def poll_asyn_analysis_submission_receipt():
     submissions = Submission().get_async_analysis_submission()
 
-    with requests.Session() as session:
-        for submission in submissions:
-            # Poll each submission with its own submitter's Webin credentials,
-            # falling back to COPO defaults for legacy submissions.
-            credentials = _resolve_submitter_credentials(submission)
-            session.auth = (
-                (credentials["user_token"], credentials["password"])
-                if credentials
-                else (user_token, pass_word)
+    for submission in submissions:
+        # Poll each submission with its own submitter's Webin credentials,
+        # falling back to COPO defaults for legacy submissions.
+        credentials = _resolve_submitter_credentials(submission)
+        poll_user, poll_password = (
+            (credentials["user_token"], credentials["password"])
+            if credentials
+            else (user_token, pass_word)
+        )
+        ena_submission_helper = EnaSubmissionHelper(
+            profile_id=submission["profile_id"],
+            submission_id=str(submission["_id"]),
+            credentials=credentials,
+        )
+        for analysis_sub in submission["analysis_submission"]:
+            finished, accessions = ena_receipts.poll_receipt(
+                analysis_sub["href"],
+                poll_user,
+                poll_password,
+                on_receipt=lambda tree: _handle_submit_receipt(
+                    submission=submission, tree=tree, analysis_sub=analysis_sub
+                ),
+                on_error=ena_submission_helper.logging_error,
             )
-            ena_submission_helper = EnaSubmissionHelper(
-                profile_id=submission["profile_id"],
-                submission_id=str(submission["_id"]),
-                credentials=credentials,
-            )
-            for analysis_sub in submission["analysis_submission"]:
-                accessions = ""
-                response = session.get(analysis_sub["href"])
-                if response.status_code == requests.codes.accepted:
-                    continue
-                elif response.status_code == requests.codes.ok:
-                    l.log("ENA RECEIPT " + response.text)
-                    try:
-                        tree = ET.fromstring(response.text)
-                        accessions = _handle_submit_receipt(
-                            submission=submission, tree=tree, analysis_sub=analysis_sub
-                        )
-                    except ET.ParseError as e:
-                        l.exception(e)
-                        message = (
-                            " Unrecognised response from ENA - "
-                            + str(response.content)
-                            + " Please try again later, if it persists contact admins"
-                        )
-                        ena_submission_helper.logging_error(message)
-                        continue
-                    except Exception as e:
-                        l.exception(e)
-                        message = (
-                            'API call error '
-                            + "Submitting project xml to ENA via CURL. href is: "
-                            + analysis_sub["href"]
-                        )
-                        ena_submission_helper.logging_error(message)
-                        continue
-
-                    if not accessions:
-                        ena_submission_helper.logging_error(
-                            f"No accessions found in the receipt for profile: {submission['profile_id']}"
-                        )
-                        continue
-                    elif accessions["status"] == "success":
-                        msg = "Annotation Submitted"
-                        ena_submission_helper.logging_info(msg)
-
-                    else:
-                        msg = (
-                            "Analysis Submission Rejected: <p>"
-                            + accessions["msg"]
-                            + "</p>"
-                        )
-                        ena_submission_helper.logging_error(msg)
-
-                    Submission().get_collection_handle().update_one(
-                        {"_id": submission["_id"]},
-                        {"$pull": {"analysis_submission": {"id": analysis_sub["id"]}}},
+            if finished:
+                if not accessions:
+                    ena_submission_helper.logging_error(
+                        f"No accessions found in the receipt for profile: {submission['profile_id']}"
                     )
+                    continue
+                elif accessions["status"] == "success":
+                    msg = "Annotation Submitted"
+                    ena_submission_helper.logging_info(msg)
+
+                else:
+                    msg = (
+                        "Analysis Submission Rejected: <p>" + accessions["msg"] + "</p>"
+                    )
+                    ena_submission_helper.logging_error(msg)
+
+                Submission().get_collection_handle().update_one(
+                    {"_id": submission["_id"]},
+                    {"$pull": {"analysis_submission": {"id": analysis_sub["id"]}}},
+                )
 
 
 def _handle_submit_receipt(submission, tree, analysis_sub):
@@ -1013,7 +972,9 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
         )
 
         if not singlecells:
-            l.error(f"Cannot find singlecell for study: {analysis_sub['study_id']}")
+            logger.error(
+                f"Cannot find singlecell for study: {analysis_sub['study_id']}"
+            )
             return status
 
         schemas = Schemas().get_schema(
@@ -1034,7 +995,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
                 status_column_value={"status": "rejected", "error": msg},
             )
 
-        l.error(msg)
+        logger.error(msg)
         return status
     else:
         # retrieve id and update record
@@ -1064,7 +1025,7 @@ def _get_accession(tree, submission, analysis_sub):
     )
 
     if not singlecells:
-        l.error(f"Cannot find singlecell for study: {analysis_sub['study_id']}")
+        logger.error(f"Cannot find singlecell for study: {analysis_sub['study_id']}")
         return status
     schemas = Schemas().get_schema(
         schema_name=singlecells[0]["schema_name"],

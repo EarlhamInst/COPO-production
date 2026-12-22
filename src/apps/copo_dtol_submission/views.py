@@ -16,8 +16,9 @@ from common.utils.helpers import (
     get_current_user,
     get_datetime,
     get_group_membership_as_string,
-    notify_frontend,
 )
+from common.utils.logger import logger
+from common.utils.notifications import notify_frontend
 from src.apps.copo_core.models import AssociatedProfileType, ProfileType, ViewLock
 from src.apps.copo_core.views import web_page_access_checker
 
@@ -249,7 +250,7 @@ def add_sample_to_dtol_submission(request):
                 case "rejected":
                     pending_sample_ids.append(sample_id)
                 case _:
-                    lg.error(
+                    logger.error(
                         f"Sample {sample_id} has an invalid status {sample['status']} for the current profile type {type_sub} and user {current_user}"
                     )
 

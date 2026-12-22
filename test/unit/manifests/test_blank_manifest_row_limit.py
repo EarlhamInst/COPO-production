@@ -11,7 +11,7 @@ from io import BytesIO
 import openpyxl
 import pytest
 
-from common.ena_utils.EnaChecklistHandler import write_manifest
+from common.repositories.ena.checklists import write_manifest
 from common.utils.manifest_layout import DATA_START_ROW
 
 CHECKLIST = {

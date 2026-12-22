@@ -19,7 +19,7 @@ from common.lookup.lookup import HTML_TAGS
 from common.utils import helpers
 
 # from hurry.filesize import size as hurrysize
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .copo_lookup_service import COPOLookup
 
@@ -1085,7 +1085,7 @@ def get_submission_remote_url(submission_id=str()):
     try:
         repository = Submission().get_repository_type(submission_id=submission_id)
     except (IndexError, AttributeError) as error:
-        Logger().error(error)
+        logger.error(error)
         result['status'] = 'error'
         result['message'] = 'Could not retrieve record'
         return result
@@ -1355,7 +1355,7 @@ def generate_submission_datafiles_data(submission_id=str()):
     try:
         submission_record = Submission().get_record(submission_id)
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(dataSet=data_set, columns=columns)
 
     submission_record = Submission().get_record(submission_id)
@@ -1403,7 +1403,7 @@ def generate_submission_accessions_data(submission_id=str()):
     try:
         repository = Submission().get_repository_type(submission_id=submission_id)
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(
             dataSet=data_set,
             columns=columns,
@@ -1417,7 +1417,7 @@ def generate_submission_accessions_data(submission_id=str()):
             .find_one({'_id': ObjectId(submission_id)}, {"accessions": 1})
         )
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(
             dataSet=data_set,
             columns=columns,

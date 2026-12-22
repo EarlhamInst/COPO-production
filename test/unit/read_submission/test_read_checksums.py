@@ -16,7 +16,7 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet
+from common.repositories.ena.checklists import EnaChecklistSpreadsheet
 from common.s3 import checksum
 from src.apps.copo_read_submission import views
 from src.apps.copo_read_submission.utils import ena_read
@@ -30,7 +30,7 @@ MULTIPART_ETAG = 'c' * 32 + '-3'
 
 
 def manifest_with(rows):
-    manifest = EnaCheckListSpreadsheet.__new__(EnaCheckListSpreadsheet)
+    manifest = EnaChecklistSpreadsheet.__new__(EnaChecklistSpreadsheet)
     manifest.data = pd.DataFrame(rows)
     return manifest
 
@@ -115,9 +115,9 @@ def upload_manifest(etags):
     }
 
     with mock.patch.object(
-        views, 'EnaCheckListSpreadsheet', return_value=manifest
+        views, 'EnaChecklistSpreadsheet', return_value=manifest
     ), mock.patch.object(views, 's3') as s3, mock.patch.object(
-        views.ghlper, 'notify_read_status'
+        views, 'notify_read_status'
     ) as notify:
         s3.return_value.check_for_s3_bucket.return_value = True
         s3.return_value.check_s3_bucket_for_files.return_value = (etags, '')

@@ -22,8 +22,8 @@ import common.schema_versions.lookup.dtol_lookups as lkup
 from common.dal.copo_da import DataFile, EnaChecklist
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
-from common.ena_utils.EnaChecklistHandler import write_manifest as write_ena_manifest
 from common.lookup import lookup as lk
+from common.repositories.ena.checklists import write_manifest as write_ena_manifest
 from common.utils import helpers
 from src.apps.copo_core.models import ProfileType
 from src.apps.copo_core.templatetags.web_tags import (
@@ -254,9 +254,7 @@ def get_api_schemas():
 
 
 def _schema_items(schema_service, schema_name, manifest_type):
-    checklists = schema_service.get_checklists(
-        schema_name=schema_name, checklist_id=''
-    )
+    checklists = schema_service.get_checklists(schema_name=schema_name, checklist_id='')
     items = [
         build_manifest_item(
             value,
@@ -305,9 +303,7 @@ def populate_manifest_table(request):
     for manifest_type, schema_name in get_api_schemas().items():
         builders.setdefault(
             manifest_type,
-            lambda s=schema_name, t=manifest_type: _schema_items(
-                schema_service, s, t
-            ),
+            lambda s=schema_name, t=manifest_type: _schema_items(schema_service, s, t),
         )
 
     order = [t for t in MANIFEST_TYPE_ORDER if t in builders]

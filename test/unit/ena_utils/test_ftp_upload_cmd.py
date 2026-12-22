@@ -1,4 +1,4 @@
-"""Unit tests for resuming FTP uploads to ENA in common.ena_utils.generic_helper.
+"""Unit tests for resuming FTP uploads to ENA in common.repositories.ena.upload.file_transfer.
 
 A failed upload of a 600GB read file used to restart from byte 0, so a
 transfer that died at 90% cost another full transfer. _remote_ftp_size asks
@@ -10,7 +10,10 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils.generic_helper import _build_ftp_upload_cmd, _remote_ftp_size
+from common.repositories.ena.upload.file_transfer import (
+    _build_ftp_upload_cmd,
+    _remote_ftp_size,
+)
 
 FILE_PATH = '/copo/local_uploads/profile1/reads.fastq.gz'
 FTP_URL = 'ftp://webin2.ebi.ac.uk/submission1/reads/reads.fastq.gz'
@@ -55,7 +58,9 @@ def test_size_probe_returns_the_bytes_ena_already_holds():
     ftp = mock.MagicMock()
     ftp.size.return_value = 583400353848
 
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp):
+    with mock.patch(
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS', return_value=ftp
+    ):
         assert _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw') == 583400353848
 
     ftp.size.assert_called_once_with(REMOTE_FILE)
@@ -71,13 +76,15 @@ def test_size_probe_treats_a_missing_remote_file_as_nothing_to_resume():
     ftp = mock.MagicMock()
     ftp.size.side_effect = real_ftplib.error_perm('550 Could not get file size.')
 
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp):
+    with mock.patch(
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS', return_value=ftp
+    ):
         assert _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw') == 0
 
 
 def test_size_probe_survives_a_connection_failure():
     with mock.patch(
-        'common.ena_utils.generic_helper.ftplib.FTP_TLS',
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS',
         side_effect=OSError('timed out'),
     ):
         assert _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw') == 0
@@ -91,7 +98,9 @@ def test_size_probe_survives_a_login_refusal():
     ftp = mock.MagicMock()
     ftp.login.side_effect = real_ftplib.error_perm('530 Login incorrect.')
 
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp):
+    with mock.patch(
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS', return_value=ftp
+    ):
         assert _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw') == 0
 
 
@@ -99,7 +108,9 @@ def test_size_probe_closes_the_control_connection():
     ftp = mock.MagicMock()
     ftp.size.return_value = 10
 
-    with mock.patch('common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp):
+    with mock.patch(
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS', return_value=ftp
+    ):
         _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw')
 
     assert ftp.quit.called or ftp.close.called
@@ -121,7 +132,7 @@ def test_size_probe_uses_a_verified_tls_connection():
     ftp.size.return_value = 10
 
     with mock.patch(
-        'common.ena_utils.generic_helper.ftplib.FTP_TLS', return_value=ftp
+        'common.repositories.ena.upload.file_transfer.ftplib.FTP_TLS', return_value=ftp
     ) as ftp_tls:
         _remote_ftp_size(HOST, REMOTE_FILE, 'Webin-1', 'pw')
 

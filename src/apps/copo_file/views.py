@@ -14,6 +14,7 @@ from common.s3.checksum import md5_of_uploaded_file, normalise_checksum
 from common.s3.s3Connection import S3Connection
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
+from common.utils.notifications import notify_frontend
 
 from .utils.CopoFiles import create_image_thumbnail, generate_files_record
 
@@ -42,7 +43,7 @@ def copo_files(request, profile_id, ui_component):
 def process_urls(request):
     profile_id = helpers.get_current_request().session['profile_id']
     channels_group_name = "s3_" + profile_id
-    helpers.notify_frontend(
+    notify_frontend(
         data={"profile_id": profile_id},
         msg='',
         action="info",
@@ -56,7 +57,7 @@ def process_urls(request):
 
     if not s3con.check_for_s3_bucket(bucket_name):
         # msg='s3 bucket not found, creating it
-        helpers.notify_frontend(
+        notify_frontend(
             data={"profile_id": profile_id},
             msg='No data file storage was found for this profile, creating it now...',
             action="info",
@@ -65,7 +66,7 @@ def process_urls(request):
         )
         s3con.make_s3_bucket(bucket_name)
         # msg = 's3 bucket created'
-        helpers.notify_frontend(
+        notify_frontend(
             data={"profile_id": profile_id},
             msg='A data file storage was created for this profile',
             action="info",
@@ -102,7 +103,7 @@ def upload_ecs_files(request, profile_id):
     channels_group_name = "s3_" + profile_id
     files = request.FILES
     if not files:
-        helpers.notify_frontend(
+        notify_frontend(
             data={"profile_id": profile_id},
             msg='At least one file is required',
             action="error",
@@ -141,7 +142,7 @@ def upload_ecs_files(request, profile_id):
             create_image_thumbnail(file.name, file, profile_id)
             file.seek(0)
 
-        helpers.notify_frontend(
+        notify_frontend(
             data={"profile_id": profile_id},
             msg=json.dumps(
                 {
@@ -175,7 +176,7 @@ def upload_ecs_files(request, profile_id):
                     return
                 progress_state["last_pct"] = pct
                 chunk = min(_total_chunks, max(1, (pct * _total_chunks) // 100))
-            helpers.notify_frontend(
+            notify_frontend(
                 data={"profile_id": profile_id},
                 msg=json.dumps(
                     {
@@ -206,7 +207,7 @@ def upload_ecs_files(request, profile_id):
 
     if mismatched_files:
         mismatched_files_html = [f'<strong>{f}</strong>' for f in mismatched_files]
-        helpers.notify_frontend(
+        notify_frontend(
             data={'profile_id': profile_id},
             msg=(
                 'Uploaded data files do not match the checksums provided in the manifest: '

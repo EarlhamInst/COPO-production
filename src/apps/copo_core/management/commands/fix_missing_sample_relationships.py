@@ -1,6 +1,6 @@
 import re
-import subprocess
 
+import requests
 from Bio import Entrez
 from django.conf import settings
 from django.core.management import BaseCommand
@@ -8,7 +8,7 @@ from django.core.management import BaseCommand
 import common.dal.copo_da as da
 from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample
-from common.utils.helpers import get_env
+from common.repositories.ena import portal as ena_portal
 from src.apps.copo_core.management.commands import update_samplefield
 
 # To run this file in the PyCharm terminal: $ python manage.py fix_missing_sample_relationships
@@ -39,24 +39,20 @@ class Command(BaseCommand):
         # Retrieve the accession also known as biosample accession from the ENA webin submission portal
         # Look at the xml format in the DTOLSubmission class to see how to retrieve a value of a tag for the accession
         # Use the links sent to determine how to search for the biosample from the ENA website
-        ena_api_search_service = get_env('ENA_PORTAL_SEARCH_URL')
-        curl_cmd = r"""curl -X POST -H "Content-Type: application/x-www-form-urlencoded" -d 'result=sample&query=secondary_sample_accession={}&fields=accession&format=json' {}""".format(
-            sraAccession, ena_api_search_service
-        )
-
         try:
-            source_submitted_on_ENA = subprocess.check_output(curl_cmd, shell=True)
-            decodedOutput = source_submitted_on_ENA.decode(
-                'utf-8'
-            )  # Convert bytes to string
-            pattern_accession = "SAMEA\d{9}"
-            # Checks if pattern matches and the field exists to prevent an AttributeError: 'NoneType' error
-            # isPatternAMatch = re.search(pattern_accession, decodedOutput)
-            # if isPatternAMatch:
-            accession_value = re.search(pattern_accession, decodedOutput).group(0)
-            return accession_value
-        except subprocess.CalledProcessError as error:
-            print("Ping stdout output: ", error.output)
+            records = ena_portal.search(
+                'sample', f'secondary_sample_accession={sraAccession}', 'accession'
+            )
+        except (requests.RequestException, ValueError) as error:
+            print("ENA portal search failed: ", error)
+            return None
+
+        pattern_accession = r"SAMEA\d{9}"
+        for record in records:
+            match = re.fullmatch(pattern_accession, record.get('accession', ''))
+            if match:
+                return match.group(0)
+        return None
 
     def update_sample_relationship(self, command, sample, source_object):
         # Update the relationship of the sample

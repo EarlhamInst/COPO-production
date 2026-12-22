@@ -6,6 +6,7 @@ from common.dal.mongo_util import cursor_to_list, get_collection_ref
 from common.lookup import lookup
 from common.lookup.resolver import RESOLVER
 from common.utils import helpers
+from common.utils.logger import logger
 
 lg = settings.LOGGER
 
@@ -55,7 +56,7 @@ class COPOLookup:
             except Exception as e:
                 exception_message = "Error brokering component search. " + str(e)
                 print(exception_message)
-                lg.exception(e)
+                logger.exception(e)
                 raise
 
         return dict(result=result, message=message)

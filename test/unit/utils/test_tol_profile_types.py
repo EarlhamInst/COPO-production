@@ -1,8 +1,8 @@
 '''
-`get_tol_profile_types()` lists the Tree of Life profile types 
-i.e. ASG, DTOL, DTOLENV, and ERGA from the `ProfileType` table 
+`get_tol_profile_types()` lists the Tree of Life profile types
+i.e. ASG, DTOL, DTOLENV, and ERGA from the `ProfileType` table
 and falls back to `DEFAULT_TOL_PROFILE_TYPES` when the
-table has none (which can be the case before 
+table has none (which can be the case before
 `setup_profile_types` has run).
 '''
 
@@ -17,7 +17,7 @@ def _tol_profile_types(types_in_table, **kwargs):
 
     with mock.patch(
         'src.apps.copo_core.models.ProfileType', profile_type
-    ), mock.patch.object(helpers, 'l') as logger:
+    ), mock.patch.object(helpers, 'logger') as logger:
         types = helpers.get_tol_profile_types(**kwargs)
 
     # the fallback to the default list is logged as a warning

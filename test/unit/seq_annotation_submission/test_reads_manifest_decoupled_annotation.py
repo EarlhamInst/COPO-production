@@ -32,8 +32,8 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from common.ena_utils import ena_helper
-from common.validators.ena_validators.validation_messages import MESSAGES
+from common.repositories.ena import submission
+from common.repositories.ena.validation_messages import MESSAGES
 from src.apps.copo_schema_submission.utils import ena_submission
 
 PROFILE_ID = 'profile1'
@@ -60,7 +60,7 @@ SUBMITTED = (
 @pytest.fixture(autouse=True)
 def silent_loggers():
     # Logger writes logs/<date>.log into the repo
-    with mock.patch.object(ena_submission, 'l', mock.MagicMock()):
+    with mock.patch.object(ena_submission, 'logger', mock.MagicMock()):
         yield
 
 
@@ -94,17 +94,17 @@ def register(tmp_path, monkeypatch):
     download_dir = tmp_path / 'downloads'
     download_dir.mkdir()
     monkeypatch.setattr(
-        ena_helper.tempfile, 'gettempdir', lambda: str(tmp_path / 'work')
+        submission.tempfile, 'gettempdir', lambda: str(tmp_path / 'work')
     )
 
     with mock.patch.object(
-        ena_helper, 'EnaFileTransfer'
+        submission, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'SchemaRecords'
+        submission, 'SchemaRecords'
     ) as singlecell, mock.patch.object(
-        ena_helper, 'Submission'
-    ) as submission:
-        helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+        submission, 'Submission'
+    ) as submission_da:
+        helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID
         helper.submission_id = 'sub1'
         helper.logging_info = mock.Mock()
@@ -149,7 +149,7 @@ def register(tmp_path, monkeypatch):
                     for c in update_status.call_args_list
                 },
                 webin_cli=helper.run_webin_cli,
-                submission=submission.return_value,
+                submission=submission_da.return_value,
                 download_dir=download_dir,
                 work_dir=tmp_path / 'work' / PROFILE_ID / STUDY_ID / COMPONENT,
             )
@@ -333,7 +333,7 @@ def test_no_rows_are_prepared_until_the_study_has_an_accession(schemas):
     )
 
     assert data_df.empty
-    ena_submission.l.error.assert_called_once()
+    ena_submission.logger.error.assert_called_once()
 
 
 # ── Routing (process_pending_submission_ena) ────────────────────────────

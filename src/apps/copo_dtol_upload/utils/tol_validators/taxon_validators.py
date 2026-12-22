@@ -1,14 +1,10 @@
-import http.client
-import time
-import urllib.error
-
 import pandas as pd
 from Bio import Entrez
 
 from common.dal.profile_da import Profile
 from common.schema_versions.lookup import dtol_lookups as lookup
-from common.utils.helpers import notify_frontend
-from common.utils.logger import Logger
+from common.services.ncbi import entrez_call
+from common.utils.notifications import notify_frontend
 from common.validators.helpers import check_taxon_ena_submittable
 from common.validators.validator import Validator
 
@@ -16,26 +12,6 @@ from .validation_messages import MESSAGES as msg
 
 whole_used_specimens = set()
 regex_human_readable = ""
-
-
-# NCBI's load balancer intermittently drops idle TCP connections, which
-# surfaces as RemoteDisconnected/URLError from Bio.Entrez. A small retry
-# with backoff is enough to absorb the transient drops and stops a whole
-# manifest validation from failing on the first blip.
-def _entrez_call(fn, **kwargs):
-    last_exc = None
-    for attempt in range(3):
-        try:
-            return Entrez.read(fn(**kwargs))
-        except (
-            http.client.RemoteDisconnected,
-            urllib.error.URLError,
-            ConnectionError,
-        ) as e:
-            last_exc = e
-            Logger().error(f"Entrez {fn.__name__} attempt {attempt+1} failed: {e}")
-            time.sleep(0.5 * (attempt + 1))
-    raise last_exc
 
 
 # validations are run in alphabetic order of class name
@@ -107,7 +83,7 @@ class DtolEnumerationValidator(Validator):
             while i < len(taxon_id_list):
                 window_list = taxon_id_list[i : i + 200]
                 i += 200
-                records = _entrez_call(
+                records = entrez_call(
                     Entrez.efetch, db="Taxonomy", id=window_list, retmode="xml"
                 )
                 for element in records:
@@ -155,7 +131,7 @@ class DtolEnumerationValidator(Validator):
 
             # suggest TAXON_ID if not provided
             if not taxon_id:
-                records = _entrez_call(
+                records = entrez_call(
                     Entrez.esearch, db="Taxonomy", term=scientific_name
                 )
                 # errors.append(self.validation_msg_missing_taxon % (str(index+2), scientific_name,
@@ -186,7 +162,7 @@ class DtolEnumerationValidator(Validator):
                 if ena_taxon_errors:
                     self.errors += ena_taxon_errors
                     self.flag = False
-                records = _entrez_call(
+                records = entrez_call(
                     Entrez.efetch, db="Taxonomy", id=taxon_id, retmode="xml"
                 )
                 if records:
@@ -207,7 +183,7 @@ class DtolEnumerationValidator(Validator):
                     scientific_name.upper()
                     != self.taxonomy_dict[taxon_id]['ScientificName'].upper()
                 ):
-                    records = _entrez_call(
+                    records = entrez_call(
                         Entrez.esearch, db="Taxonomy", term=scientific_name
                     )
                     # check if the scientific name provided is a synonym

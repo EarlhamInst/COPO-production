@@ -3,7 +3,7 @@ import traceback
 from django.http import HttpResponse
 
 from common.lookup.copo_enums import Loglvl
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 # import logging
 
@@ -19,8 +19,8 @@ class LogUncaughtExceptions:
         try:
             return self.get_response(request)
         except Exception as e:
-            Logger().log(e, level=Loglvl.ERROR)
-            Logger().log(traceback.format_exc(), level=Loglvl.ERROR)
+            logger.log(e, level=Loglvl.ERROR)
+            logger.log(traceback.format_exc(), level=Loglvl.ERROR)
             # logger.error("Uncaught exception in request", exc_info=True)
             # raise e
             return HttpResponse(content="Errors occurred", status=503)

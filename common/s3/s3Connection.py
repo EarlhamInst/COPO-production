@@ -9,8 +9,9 @@ from django_tools.middlewares.threadlocal import get_current_request
 
 from common.dal.copo_da import DataFileChecksum, EnaFileTransfer
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import get_env, notify_read_status
-from common.utils.logger import Logger
+from common.utils.helpers import get_env
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
 from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
 
 
@@ -59,11 +60,11 @@ class S3Connection:
             aws_secret_access_key=self.ecs_secret_key,
         )
         # self.transport_params = {'client': self.s3_client}
-        Logger().debug(msg=f"endpoint: {self.ecs_endpoint}")
+        logger.debug(msg=f"endpoint: {self.ecs_endpoint}")
 
     def list_buckets(self):
         response = self.s3_client.list_buckets()
-        Logger().debug(msg=response['Buckets'])
+        logger.debug(msg=response['Buckets'])
         return response["Buckets"]
 
     '''
@@ -95,7 +96,7 @@ class S3Connection:
             try:
                 response = self.s3_client.list_objects_v2(**list_kwargs)
             except Exception as e:
-                Logger().exception(e)
+                logger.exception(e)
                 return False
             try:
                 contents = response["Contents"]
@@ -108,7 +109,7 @@ class S3Connection:
             continuation_token = response.get('NextContinuationToken')
 
     def get_object(self, bucket, key, loc, callback=None):
-        Logger().log("Transferring file to: " + loc)
+        logger.log("Transferring file to: " + loc)
         KB = 1024
         MB = KB * KB
         config = TransferConfig(
@@ -123,7 +124,7 @@ class S3Connection:
                 Bucket=bucket, Key=key, Fileobj=data, Config=config, Callback=callback
             )
 
-        Logger().log("transfer complete: " + loc)
+        logger.log("transfer complete: " + loc)
 
     def head_object_size(self, bucket, key):
         try:
@@ -148,7 +149,7 @@ class S3Connection:
             )
             # response = response.replace("http://", "https://")
         except Exception as e:
-            Logger().exception(e)
+            logger.exception(e)
             response = e
 
         return response
@@ -167,10 +168,10 @@ class S3Connection:
                     return True
             return False
         except (EndpointConnectionError, BotoCoreError, ClientError) as e:
-            Logger().exception(f'Error checking S3 buckets for uid {uid}: {str(e)}')
+            logger.exception(f'Error checking S3 buckets for uid {uid}: {str(e)}')
             return False
         except Exception as e:
-            Logger().exception(e)
+            logger.exception(e)
             return False
 
     def make_s3_bucket(self, bucket_name):
@@ -183,10 +184,10 @@ class S3Connection:
             response = self.s3_client.create_bucket(Bucket=str(bucket_name))
             return response
         except (EndpointConnectionError, BotoCoreError, ClientError) as e:
-            Logger().exception(f"Failed to create S3 bucket '{bucket_name}': {e}")
+            logger.exception(f"Failed to create S3 bucket '{bucket_name}': {e}")
             return None
         except Exception as e:
-            Logger().exception(e)
+            logger.exception(e)
             #  response = "error"
             #  print(e)
             # return bucket_name
@@ -300,7 +301,7 @@ class S3Connection:
 
             return dict(), msg
         except Exception as e:
-            Logger().exception(e)
+            logger.exception(e)
             notify_read_status(
                 data={"profile_id": profile_id},
                 msg="An error has occurred: " + str(e),
@@ -310,7 +311,7 @@ class S3Connection:
             raise e
 
     def validate_and_delete(self, target_id=str(), target_ids=list()):
-        from common.ena_utils.FileTransferUtils import (
+        from common.repositories.ena.upload.file_transfer import (
             TransferStatus,
             get_transfer_status,
         )

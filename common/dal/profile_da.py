@@ -14,13 +14,11 @@ from common.lookup.lookup import (
 )
 from common.utils import helpers
 from common.utils.helpers import get_class
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import ProfileType
 
 from .collections import handle_dict
 from .copo_base_da import DAComponent
-
-logger = Logger()
 
 # These are MongoDB database collections whose records
 # for a profile do not prevent it from being deleted

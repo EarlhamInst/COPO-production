@@ -1,4 +1,4 @@
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.tasks import CopoBaseClassForTask
 from src.celery import app
 
@@ -7,6 +7,6 @@ from .utils.validation_celery_handler import ProcessValidationQueue
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_tol_validations(self):
-    Logger().debug("Running process_tol_validations")
+    logger.debug("Running process_tol_validations")
     ProcessValidationQueue().process_validation_queue()
     return True

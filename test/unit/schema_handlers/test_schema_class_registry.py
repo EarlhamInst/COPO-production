@@ -11,6 +11,7 @@ from unittest import mock
 
 import pytest
 
+from common.dal.schema_da import Schemas
 from common.schemas.schema_handlers import registry
 from common.schemas.schema_handlers.base import SchemaHandler, SchemaSpreadsheet
 from common.schemas.schema_handlers.registry import (
@@ -19,7 +20,6 @@ from common.schemas.schema_handlers.registry import (
     register_default_schema_classes,
     register_schema_classes,
 )
-from src.apps.copo_schema_submission.utils.da import Schemas
 from src.apps.copo_schema_submission.utils.schema_checks import check_schema_sheets
 from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
@@ -140,9 +140,7 @@ def test_single_cell_spreadsheet_loads_the_single_cell_validators():
     # The spreadsheet reads the schema's checklist from the database
     with mock.patch(
         'common.schemas.schema_handlers.base.ThreadLocal'
-    ), mock.patch.object(
-        Schemas, 'get_collection_handle'
-    ) as get_collection_handle:
+    ), mock.patch.object(Schemas, 'get_collection_handle') as get_collection_handle:
         get_collection_handle.return_value.find_one.return_value = {
             'schemas': {},
             'enums': {},

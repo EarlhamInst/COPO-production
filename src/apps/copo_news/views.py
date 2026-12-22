@@ -3,15 +3,13 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 
 from common.utils.helpers import get_group_membership_as_string
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .models import News, NewsCategory
 
-lg = Logger()
-
 
 def news_error_handler(request, exception):
-    lg.error(f'Error in news app: {str(exception)}')
+    logger.error(f'Error in news app: {str(exception)}')
     error_message = (
         'We could not find the news article that you are looking for. '
         + 'Perhaps, it might have been removed, or the URL might be incorrect.'

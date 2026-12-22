@@ -3,16 +3,16 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from rest_framework import status
 
+from common.dal.assembly_da import Assembly
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
+from common.repositories.ena.validation_messages import MESSAGES
 from common.s3.s3Connection import S3Connection
-from common.utils.helpers import notify_assembly_status
-from common.validators.ena_validators.validation_messages import MESSAGES
+from common.utils.notifications import notify_assembly_status
 from src.apps.copo_core.views import web_page_access_checker
 
 from .forms import AssemblyForm
 from .utils import EnaAssembly
-from .utils.da import Assembly
 
 
 @login_required

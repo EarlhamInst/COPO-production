@@ -2,15 +2,12 @@ import datetime
 import json
 import subprocess
 import unicodedata
-from urllib.parse import quote
 
 import requests
-from django.conf import settings
 
 import common.schemas.utils.data_utils as d_utils
-from common.utils.logger import Logger
-
-l = Logger()
+from common.repositories.ena import taxonomy as ena_taxonomy
+from common.utils.logger import logger
 
 # HTML error message templates for taxonomy validation failures.
 # Used by check_taxon_ena_submittable() to produce user-facing error strings.
@@ -49,32 +46,6 @@ def validate_date(date_text):
         raise AssertionError("Incorrect date entered: date is in the future")
 
 
-def check_biocollection(voucher_id, qualifier_type):
-    """
-    Validate a specimen voucher against the EBI Sample Accessioning Hub (SAH) API.
-
-    Returns True if the voucher_id/qualifier_type combination is registered,
-    False otherwise (including on network errors).
-    """
-    url = f"https://{settings.ENA_URL_HOSTNAME}/ena/sah/api/validate"
-
-    try:
-        response = requests.get(
-            url, params={"value": voucher_id, "qualifier_type": qualifier_type}
-        )
-        if response.status_code == requests.codes.ok:
-            is_success = response.json().get('success')
-            if is_success:
-                return True
-            else:
-                l.debug(f"{voucher_id} for {qualifier_type} not registered")
-        else:
-            l.error(str(response.status_code) + ":" + response.text)
-    except Exception as e:
-        l.exception(e)
-    return False
-
-
 def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
     """
     Query the ENA taxonomy REST API to verify a taxon is valid and submittable.
@@ -98,23 +69,12 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
     body = ""
     taxinfo = None
 
-    # Use `requests` (not subprocess+curl) so the call is non-blocking under
-    # gevent — a synchronous curl blocks the whole event loop, stalling every
-    # other concurrent celery task until the request returns.
-    if by == "id":
-        url = f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/tax-id/" + taxon
-    elif by == "binomial":
-        url = (
-            f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/scientific-name/"
-            + taxon.replace(" ", "%20")
-        )
-    else:
+    if by not in ("id", "binomial"):
         errors.append(MESSAGE['validation_msg_not_submittable_taxon'] % (taxon))
         return errors, taxinfo
 
     try:
-        resp = requests.get(url, timeout=10)
-        body = resp.text or ""
+        body = ena_taxonomy.fetch_taxon(taxon, by=by)
 
         if body.strip() == "" or body.strip() == "No results.":
             errors.append("ENA returned no results for " + taxon)
@@ -142,14 +102,14 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
                 % (taxon, taxinfo["scientificName"])
             )
     except requests.exceptions.Timeout:
-        l.error("ENA taxonomy lookup timed out for %s (url=%s)" % (taxon, url))
+        logger.error("ENA taxonomy lookup timed out for %s (by=%s)" % (taxon, by))
         errors.append(
             "ENA taxonomy lookup timed out for "
             + taxon
             + ". The ENA service may be slow or unreachable; please retry."
         )
     except Exception as e:
-        l.exception(e)
+        logger.exception(e)
         try:
             errors.append(
                 "ENA returned - "
@@ -165,102 +125,6 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
             errors.append(MESSAGE['validation_msg_not_submittable_taxon'] % (taxon))
 
     return errors, taxinfo
-
-
-# Seconds to wait for EBI's Ontology Lookup Service (OLS) before giving up
-OLS_TIMEOUT = 30
-
-
-class OntologyLookupUnavailable(Exception):
-    '''Raised when EBI's Ontology Lookup Service (OLS) can't be reached or
-    fails, so a term can't be checked either way. Callers report this
-    instead of an invalid value, since the term may well be valid.'''
-
-
-def _get_from_ols(url):
-    try:
-        response = requests.get(url, timeout=OLS_TIMEOUT)
-    except requests.RequestException as error:
-        l.error(f'OLS could not be reached: {error}')
-        raise OntologyLookupUnavailable(str(error)) from error
-    # A server error or rate limit says nothing about the term itself
-    if response.status_code >= 500 or response.status_code == 429:
-        l.error(f'OLS returned HTTP {response.status_code} for {url}')
-        raise OntologyLookupUnavailable(f'OLS returned HTTP {response.status_code}')
-    return response
-
-
-def check_ontology_term(ontology_id, ancestor, term):
-    """
-    Check that `term` exists in the given ontology and descends from `ancestor`.
-
-    Queries the EBI OLS4 API for an exact label/synonym match, then verifies
-    that the matched entity has `ancestor` in its hierarchical ancestor list.
-
-    Args:
-        ontology_id: OLS ontology ID, e.g. "efo" or "uberon".
-        ancestor:    Numeric part of the ancestor term ID, e.g. "0000001".
-        term:        The label or synonym string to look up.
-
-    Returns:
-        True if a matching term that descends from ancestor is found, else False.
-
-    Raises:
-        OntologyLookupUnavailable: if OLS can't be reached or fails.
-    """
-    encoded_term = quote(
-        term
-    )  # URL-encode the term to handle spaces and special characters
-    ontology_id_lower = (
-        ontology_id.lower()
-    )  # OLS4 API seems to require lowercase ontology IDs
-    url = f"https://www.ebi.ac.uk/ols4/api/v2/entities?search={encoded_term}&size=10&page=0&facetFields=ontologyId+type&lang=en&exactMatch=true&ontologyId={ontology_id_lower}"
-    response = _get_from_ols(url)
-
-    if response.status_code == 200:
-        data = response.json()
-        for elm in data.get("elements", []):
-            # Accept a match on label or any synonym (handles both plain strings and
-            # dicts with a "value" key, as OLS4 returns synonyms in both formats).
-            if term in elm.get("label", []) or any(
-                (
-                    (synonym == term)
-                    if isinstance(synonym, str)
-                    else (synonym.get("value") == term)
-                )
-                for synonym in elm.get("synonym", [])
-            ):
-                for ancestor_uri in elm.get("hierarchicalAncestor", []):
-                    # Ancestor URIs end with "{ontology_id}_{ancestor}" (case variants exist).
-                    if ancestor_uri.endswith(
-                        f"{ontology_id}_{ancestor}"
-                    ) or ancestor_uri.endswith(f"{ontology_id.upper()}_{ancestor}"):
-                        return True
-    return False
-
-
-def check_ncbi_taxon_term(term):
-    """
-    Verify that an NCBI Taxon ID exists and is not obsolete via EBI OLS4.
-
-    Args:
-        term: Numeric NCBI taxon ID as a string, e.g. "9606".
-
-    Returns:
-        True if the taxon is found and its CURIE matches "NCBITaxon:{term}",
-        False otherwise.
-
-    Raises:
-        OntologyLookupUnavailable: if OLS can't be reached or fails.
-    """
-    url = f"https://www.ebi.ac.uk/ols4/api/v2/ontologies/ncbitaxon/classes/http%253A%252F%252Fpurl.obolibrary.org%252Fobo%252FNCBITaxon_{term}?includeObsoleteEntities=false"
-    response = _get_from_ols(url)
-    if response.status_code == 200:
-        data = response.json()
-        curie = data.get("curie", "")
-        if curie == f"NCBITaxon:{term}":
-            return True
-    return False
 
 
 def clean_str(s):
