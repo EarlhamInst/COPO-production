@@ -117,6 +117,10 @@
   display: inline-block;
 }
 
+#authNavbar .nav #settingsDropdown.dropdown-toggle span {
+  font-size: 1.3rem;
+}
+
 #authNavbar .nav .dropdown-toggle span {
   display: inline-flex;
   align-items: center;
