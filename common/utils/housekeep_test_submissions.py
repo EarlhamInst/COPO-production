@@ -16,6 +16,22 @@ from common.utils.helpers import get_env
 from common.utils.logger import logger
 
 
+def delete_test_status_messages(cutoff):
+    # Data file transfer milestones are recorded in PostgreSQL
+    # so they are remove from it
+    from src.apps.copo_core.models import StatusMessage
+
+    profile_ids = [
+        str(p['_id']) for p in get_collection_ref('Profiles').find({}, {'_id': 1})
+    ]
+    old = StatusMessage.objects.filter(created__lt=cutoff)
+    orphaned = StatusMessage.objects.filter(profile_id__isnull=False).exclude(
+        profile_id__in=profile_ids
+    )
+    deleted, _ = (old | orphaned).delete()
+    return {'deleted': deleted}
+
+
 def housekeep_test_submissions(now=None):
     '''
     - Data files uploaded to test environments
@@ -50,6 +66,7 @@ def housekeep_test_submissions(now=None):
 
     if record_cutoff:
         results['copo'] = delete_copo_test_records(record_cutoff)
+        results['status_messages'] = delete_test_status_messages(record_cutoff)
     else:
         results['copo'] = {'skipped': 'records are kept on this instance'}
     logger.log(f'Deleted test submissions: {results}')

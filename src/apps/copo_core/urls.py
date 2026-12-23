@@ -100,4 +100,9 @@ urlpatterns = [
         views.queue_tour_stage,
         name='queue_tour_stage',
     ),
+    path(
+        'transfer_milestones/<str:profile_id>/',
+        views.get_transfer_milestones,
+        name='transfer_milestones',
+    ),
 ]

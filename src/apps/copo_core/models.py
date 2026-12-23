@@ -118,10 +118,23 @@ class Repository(models.Model):
 
 
 class StatusMessage(models.Model):
+    # Data file transfer milestones shown in the
+    # notifications popover and on the submission page
+    class Event(models.TextChoices):
+        STARTED = 'started', 'Started'
+        RESUMED = 'resumed', 'Resumed'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
     message_owner = models.ForeignKey(User, on_delete=models.CASCADE)
     created = models.DateTimeField(auto_now_add=True)
     message = models.TextField(
-        max_length=500, blank=False, default="All Tasks Complete"
+        max_length=500, blank=False, default="All tasks have been completed"
+    )
+    profile_id = models.CharField(max_length=24, null=True, blank=True, db_index=True)
+    submission_id = models.CharField(max_length=24, null=True, blank=True)
+    event = models.CharField(
+        max_length=10, choices=Event.choices, null=True, blank=True
     )
 
     class Meta:

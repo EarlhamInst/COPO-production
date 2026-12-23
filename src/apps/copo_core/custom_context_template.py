@@ -1,4 +1,3 @@
-from datetime import datetime
 from types import SimpleNamespace
 
 from django.conf import settings
@@ -9,26 +8,27 @@ from src.apps.copo_core.models import (
     Component,
     ProfileType,
     RecordActionButton,
+    StatusMessage,
     TitleButton,
 )
 
 
 def latest_message(request):
-    '''
-    sm = StatusMessage(message_owner=request.user, message="")
-    sm.save()
-    '''
-    try:
-        if request.user.userdetails.active_task:
-            status_msgs = request.user.statusmessage_set.latest()
-            return {
-                "latest_message": status_msgs.message,
-                "created": status_msgs.created,
-            }
-        else:
-            return {"latest_message": "No Active Tasks", "created": datetime.utcnow()}
-    except:
+    # The latest data file transfer milestone shown in the
+    # notifications popover in the top navigation bar
+    if not request.user.is_authenticated:
         return {}
+    message = (
+        StatusMessage.objects.filter(message_owner=request.user, event__isnull=False)
+        .order_by('-created')
+        .first()
+    )
+    if message is None:
+        return {'latest_message': 'No file transfers yet', 'created': ''}
+    return {
+        'latest_message': f'{message.get_event_display()}: {message.message}',
+        'created': message.created,
+    }
 
 
 def show_test_environment_banner():

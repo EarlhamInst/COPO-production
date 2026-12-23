@@ -15,6 +15,7 @@ from pathlib import Path
 from botocore.exceptions import ClientError
 from bson import ObjectId
 from django.conf import settings
+from django.utils import timezone
 from PIL import Image, ImageFile
 
 from common.dal.copo_da import DataFile, EnaFileTransfer
@@ -54,6 +55,11 @@ _NON_RETRYABLE_S3_CODES = {"NoSuchBucket", "NoSuchKey", "AccessDenied", "404", "
 # After this many consecutive transient failures on the same record, give up
 # and mark it failed. The user can resubmit to reset the counter.
 _MAX_CONSECUTIVE_FAILURES = 5
+
+# Number of days to retain notifications of data file transfer
+# milestones in the notifications popover in the 
+# top navigation before deleting them
+MILESTONE_RETENTION_DAYS = 30
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -310,6 +316,16 @@ def _do_ftp_transfers(
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
             )
+            
+            # Record the failure so that users can see it in the notifications
+            # popover after they leave the page or log out
+            record_transfer_milestone(
+                profile_id,
+                StatusMessage.Event.FAILED,
+                file_path,
+                'could not start curl',
+                submission_id,
+            )
             return False
 
         try:
@@ -321,6 +337,16 @@ def _do_ftp_transfers(
                     logger.error(f'FTP transfer timed out for {file_path}')
                     _notify_transfer_method(
                         "FTP", f'Transfer timed out for {file_path}', profile_id
+                    )
+                    
+                    # Record the timeout so that users can see it in the notifications
+                    # popover after they leave the page or log out
+                    record_transfer_milestone(
+                        profile_id,
+                        StatusMessage.Event.FAILED,
+                        file_path,
+                        'timed out',
+                        submission_id,
                     )
                     return False
                 chunk = proc.stderr.read(64)
@@ -354,6 +380,17 @@ def _do_ftp_transfers(
                 _notify_transfer_method(
                     "FTP", f'Transfer failed for {file_path}', profile_id
                 )
+                
+                # Record the curl's exit code so that users can see in the
+                # notifications popover why the upload failed after
+                # they leave the page or log out
+                record_transfer_milestone(
+                    profile_id,
+                    StatusMessage.Event.FAILED,
+                    file_path,
+                    f'curl exit {rc}',
+                    submission_id,
+                )
                 return False
             _notify_transfer_progress("FTP", file_path, 100, profile_id, {"done": True})
             _notify_transfer_method(
@@ -367,6 +404,16 @@ def _do_ftp_transfers(
             logger.error(f'FTP transfer error for {file_path}: {e}')
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
+            )
+            
+            # Record the failure so that users can see in the
+            # notifications popover that the upload failed
+            record_transfer_milestone(
+                profile_id,
+                StatusMessage.Event.FAILED,
+                file_path,
+                'unexpected error',
+                submission_id,
             )
             return False
 
@@ -552,9 +599,36 @@ def check_for_stuck_transfers():
                     logger.log("resetting to pending transfer: " + tx["local_path"])
 
 
-def insert_message(message, user):
-    sm = StatusMessage(message_owner=user, message=message)
-    sm.save()
+def record_transfer_milestone(
+    profile_id, event, file_path, detail='', submission_id=''
+):
+    '''Stores a milestone of a data file transfer i.e.
+    started, resumed, completed or failed so that users can
+    see what happened to their uploads after they leave
+    the submission page or log out
+
+    The latest milestone of a profile's owner is shown in the
+    notifications popover in the top navigation bar and the latest
+    milestones of a profile are shown as an alert message in the sidebar
+    on the right hand side of the page under the `Info` panel tab.
+    '''
+    if not profile_id:
+        return
+
+    try:
+        owner_id = Profile().get_record(ObjectId(profile_id))['user_id']
+        message = os.path.basename(file_path) or file_path
+        if detail:
+            message += f': {detail}'
+        StatusMessage.objects.create(
+            message_owner_id=owner_id,
+            profile_id=str(profile_id),
+            submission_id=str(submission_id) or None,
+            event=event,
+            message=message,
+        )
+    except Exception as e:
+        logger.error(f'Could not store the {event} milestone of {file_path}: {e}')
 
 
 def _notify_transfer(profile_id, message, action="info"):
@@ -669,7 +743,6 @@ def process_pending_file_transfers():
             elif tx_status == 2:
                 # transfer to COPO
                 msg = "Transferring file to COPO: " + tx["ecs_location"]
-                insert_message(message=msg, user=user)
                 _notify_transfer(tx.get("profile_id"), msg)
                 try:
                     get_ecs_file(tx)
@@ -725,7 +798,6 @@ def process_pending_file_transfers():
 
                 # EnaFileTransfer().set_processing(tx["_id"])
                 msg = f'Transferring to ENA: {os.path.basename(tx["local_path"])} -> {tx["remote_path"]}'
-                insert_message(message=msg, user=user)
                 _notify_transfer(tx.get("profile_id"), msg)
                 to_ena(user_details=ud, tx=tx, user=user)
                 """
@@ -735,6 +807,17 @@ def process_pending_file_transfers():
                 thread.start()
                 """
                 # transfer_to_ena(tx)
+
+
+def prune_transfer_milestones(now=None):
+    # Data file transfer milestones are deleted 
+    # 30 days after they are stored
+    cutoff = (now or timezone.now()) - timedelta(days=MILESTONE_RETENTION_DAYS)
+    deleted, _ = StatusMessage.objects.filter(created__lt=cutoff).delete()
+    logger.log(
+        f'Deleted {deleted} file transfer milestones older than {MILESTONE_RETENTION_DAYS} days'
+    )
+    return deleted
 
 
 def record_error(error):
@@ -778,22 +861,24 @@ def mark_failed(tx, reason="", user=None):
         {"_id": tx["_id"]}, {"$set": tx}
     )
 
-    # Surface the failure to the user if we have a User object to attach
-    # the StatusMessage to. Best-effort — never let a notification failure
-    # prevent the DB state change above.
-    if user is not None:
-        try:
-            file_name = os.path.basename(tx.get("local_path", "")) or tx.get(
-                "local_path", ""
-            )
-            msg = f"Transfer permanently failed for {file_name}"
-            if reason:
-                msg += f": {reason}"
-            msg += ". Please resubmit to retry."
-            insert_message(message=msg, user=user)
-            _notify_transfer(tx.get("profile_id"), msg, action="error")
-        except Exception as e:
-            logger.error(f"mark_failed: could not post status message: {e}")
+    file_name = os.path.basename(tx.get('local_path', '')) or tx.get('local_path', '')
+
+    # Record that the file transfer failed to transfer so that users can
+    # see in the notifications popover that they ought to resubmit the file
+    record_transfer_milestone(
+        tx.get('profile_id'),
+        StatusMessage.Event.FAILED,
+        tx.get('local_path', ''),
+        detail=f'{reason}. Resubmit to retry' if reason else 'Resubmit to retry',
+        submission_id=tx.get('submission_id', ''),
+    )
+    msg = (
+        f"Data file transfer failed permanently for {file_name}"
+        + (f": {reason}" if reason else "")
+        + ". "
+        "Please resubmit to retry the transfer."
+    )
+    _notify_transfer(tx.get("profile_id"), msg, action="error")
 
 
 # Backwards-compatible alias. Older code paths called mark_error(); funnel them
@@ -1034,12 +1119,36 @@ def _resolve_transfer_credentials(tx):
 
 
 def to_ena(user_details, tx, user=None):
-    kwargs = dict(profile_id=tx.get("profile_id", ""))
+    profile_id = tx.get('profile_id', '')
+    submission_id = tx.get('submission_id', '')
+    kwargs = dict(profile_id=profile_id, submission_id=submission_id)
     creds = _resolve_transfer_credentials(tx)
 
     if creds:
         kwargs["webin_user"] = creds.get("webin_user")
         kwargs["webin_password"] = creds.get("password")
+
+    # `failure_count` resets when a stage succeeds so,
+    # it is used to count failed uploads files to ENA
+    attempt = tx.get('failure_count', 0) + 1
+    if attempt == 1:
+        # Record that the transfer has started in the notifications popover
+        record_transfer_milestone(
+            profile_id,
+            StatusMessage.Event.STARTED,
+            tx['local_path'],
+            submission_id=submission_id,
+        )
+    else:
+        # Record that the transfer milestone has resumed in the notifications popover
+        record_transfer_milestone(
+            profile_id,
+            StatusMessage.Event.RESUMED,
+            tx['local_path'],
+            detail=f'attempt {attempt}',
+            submission_id=submission_id,
+        )
+
     result = transfer_to_ena(
         tx["remote_path"],
         [tx["local_path"]],
@@ -1048,8 +1157,19 @@ def to_ena(user_details, tx, user=None):
     if not result:
         reset_status_counter(tx, user=user)
         return
-    # now check if active tasks can be marked False
-    mark_complete(tx)
+
+    # Mark file transfer as complete
+    mark_complete(tx)  # Check if active tasks can be marked false
+
+    # Record that the data file transfer has been 
+    # completed in the notifications popover
+    record_transfer_milestone(
+        profile_id,
+        StatusMessage.Event.COMPLETED,
+        tx['local_path'],
+        submission_id=submission_id,
+    )
+
     transfers = (
         EnaFileTransfer().get_collection_handle().find({"profile_id": tx["profile_id"]})
     )

@@ -13,10 +13,11 @@ from common.repositories.ena.read_platforms import EnaReadPlatformHandler
 from common.repositories.ena.synchroniser import EnaRecordSynchroniser
 from common.repositories.ena.upload.file_transfer import (
     housekeep_local_uploads,
+    prune_transfer_milestones,
 )
 from common.schemas.schema_handlers.update import update_all_schemas
 from common.utils.helpers import safe_execute
-from common.utils.housekeeping_test_submissions import housekeep_test_submissions
+from common.utils.housekeep_test_submissions import housekeep_test_submissions
 from common.utils.logger import logger
 from src.celery import app
 
@@ -94,7 +95,7 @@ def process_housekeeping(self):
     safe_execute(housekeep_local_uploads)
 
     """
-    housekeep sync reports
+    housekeep synchronisation reports
     """
     logger.debug("Running housekeeping remove_old_synced_reports")
     safe_execute(EnaRecordSynchroniser().remove_old_synced_reports)
@@ -107,6 +108,12 @@ def process_housekeeping(self):
     """
     logger.debug("Running housekeep_test_submissions")
     safe_execute(housekeep_test_submissions)
+
+    """
+    housekeep data file transfer milestones/notifications
+    """
+    logger.debug("Running housekeeping prune_transfer_milestones")
+    safe_execute(prune_transfer_milestones)
 
     return True
 
