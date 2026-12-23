@@ -213,8 +213,7 @@ ERGA tests need Celery beat and a Celery worker running because they validate
 manifests in the background. A worker that validates several manifests at 
 once can fail and leave the page on "Loading" so, tests must run one after 
 the other. `pytest` does that by default and a lock in `conftest.py` makes 
-a second run, or extra `pytest-xdist` workers (`-n`), wait until the first 
-has finished.
+a second run wait until the first has finished.
 
 The default reads, assembly, barcoding and sequence annotation tests use
 `accepted_samples` which are samples with made-up accessions so, that they 
@@ -361,13 +360,13 @@ application code changes.
 
 ## GitHub Actions
 
-`.github/workflows/playwright.yml` is currently disabled (`workflow_dispatch`
-only — it won't fire on PRs or pushes). It never actually ran the suite: its
-`run: test playwright run` step isn't a real command (bash parses `test` as
-its own built-in operator, not an invocation), and the commented-out
-fallback below it wouldn't have worked either — it starts `manage.py
-runserver` with no Postgres/Redis/Mongo/MinIO behind it, which the app needs
-just to boot. Making this real means standing up those services (Mongo
-needs a replica set + keyfile, per `$COPO_PROJECT_SETUP_DIR/$COPO_LOCAL_COMPOSE_FILE_NAME`) as GitHub
-Actions services — still outstanding work. Until then, run the suite locally
-as described above.
+`.github/workflows/playwright.yml` runs the default tests (not the ones marked
+`external`) on GitHub. It starts Postgres, MongoDB, Redis and an S3 server, sets up
+COPO with a test user, starts the website and Celery then, runs the tests.
+
+It only runs when started by hand: go to **Actions > Playwright Tests > Run
+workflow** and choose a branch. If a test fails, download `playwright-results`
+from the run's page for the logs, screenshots and traces.
+
+Some tests look up taxa on ENA's test server (`wwwdev.ebi.ac.uk`) so, they are
+skipped or fail when it is down.
