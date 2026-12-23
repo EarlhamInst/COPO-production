@@ -3,12 +3,10 @@ import json
 from bson import ObjectId
 from django.contrib.auth.models import User
 
-import common.lookup.lookup as lkup
 from common.dal.copo_base_da import DAComponent
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
 from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
-from common.schemas.utils import data_utils
 from common.utils import helpers
 from common.utils import html_tags_utils as htags
 from common.utils.copo_lookup_service import COPOLookup
@@ -46,20 +44,6 @@ class BrokerDA:
     def set_extra_params(self, extra_param):
         for k, v in extra_param.items():
             self.param_dict[k] = v
-
-    def do_form_control_schemas(self):
-        """
-        function returns object type control schemas used in building form controls
-        :return:
-        """
-        return []
-
-        copo_schemas = dict()
-        for k, v in data_utils.object_type_control_map().items():
-            copo_schemas[k] = data_utils.get_copo_schema(v)
-
-        self.context["copo_schemas"] = copo_schemas
-        return self.context
 
     def do_save_edit(self):
         kwargs = dict()
@@ -104,22 +88,6 @@ class BrokerDA:
 
         if action_type == "edit":
             report_metadata["message"] += " Record updated!"
-            """
-            #update ENA project 
-            if isinstance(self.da_object, Profile):
-                type = self.auto_fields.get("copo.profile.type", "")
-                if ProfileType.objects.get(type=type).is_dtol_profile:
-                    submissions = Submission().get_all_records_columns(filter_by={"profile_id": kwargs["target_id"]}, projection={"accessions":1})
-                    if submissions:
-                        project_accession = submissions[0].get("accessions",[]).get("project",[])
-                        if project_accession:
-                            result = EnaReads(submission_id=str(submissions[0]["_id"])).register_project()
-                            if result.get("status", False):
-                                report_metadata["message"] += " Profile has been updated to ENA. "
-                            else:
-                                report_metadata["message"] += " However, profile ENA submission failed! " + result.get("message", str())
-                                status = "warning"
-            """
         else:
             report_metadata["message"] += (
                 " New "
@@ -223,7 +191,6 @@ class BrokerDA:
 
         kwargs = self.request_dict
         kwargs["referenced_field"] = self.param_dict.get("referenced_field", str())
-        kwargs["referenced_type"] = self.param_dict.get("referenced_type", str())
         kwargs.pop("component_dict", None)
         kwargs.pop("message_dict", None)
         kwargs.pop("target_id", None)
@@ -239,43 +206,6 @@ class BrokerDA:
             **kwargs,
         )
         self.context["form"]["visualize"] = self.param_dict.get("visualize")
-        return self.context
-
-    def do_form_and_component_records(self):
-        # generates form, and in addition returns records of the form component, this could, for instance, be
-        # used for cloning of a record
-
-        kwargs = dict()
-        kwargs["referenced_field"] = self.param_dict.get("referenced_field", str())
-        kwargs["referenced_type"] = self.param_dict.get("referenced_type", str())
-
-        self.context = self.do_form()
-        self.context["component_records"] = htags.generate_component_records(
-            self.component, self.profile_id, **kwargs
-        )
-
-        return self.context
-
-    """
-    def do_doi(self):
-        id_handle = self.param_dict.get("id_handle")
-        id_type = self.param_dict.get("id_type")
-
-        doi_resolve = DOI2Metadata(id_handle, id_type).get_resolve(self.component)
-
-        self.set_extra_params(dict(target_id=str(),
-                                   component_dict=doi_resolve.get("component_dict", dict()),
-                                   message_dict=doi_resolve.get("message_dict", dict()))
-                              )
-
-        return self.do_form()
-    """
-
-    def do_initiate_submission(self):
-        kwarg = dict(datafile_ids=self.param_dict.get("datafile_ids", list()))
-        self.context["submission_token"] = str(
-            self.da_object.save_record(dict(), **kwarg).get("_id", str())
-        )
         return self.context
 
     def do_user_email(self):
@@ -302,7 +232,6 @@ class BrokerDA:
 
         kwargs = dict()
         kwargs["referenced_field"] = self.param_dict.get("referenced_field", str())
-        kwargs["referenced_type"] = self.param_dict.get("referenced_type", str())
         kwargs["action_type"] = self.param_dict.get("action_type", str())
 
         form_value = htags.generate_copo_form(
@@ -318,132 +247,12 @@ class BrokerDA:
         self.context["component_schema"] = form_value["form_schema"]
         return self.context
 
-    '''
-    def do_sanitise_submissions(self):
-
-        records = self.da_object.get_all_records()
-
-        for submission in records:
-            if "bundle_meta" not in submission:
-                bundle_meta = list()
-
-                for file_id in submission.get("bundle", list()):
-                    datafile = DataFile().get_record(file_id)
-                    if datafile:
-                        upload_status = False
-
-                        if str(submission.get("complete", False)).lower() == 'true':
-                            upload_status = True
-                        bundle_meta.append(
-                            dict(
-                                file_id=file_id,
-                                file_path=datafile.get("file_location", str()),
-                                upload_status=upload_status
-                            )
-                        )
-                submission["bundle_meta"] = bundle_meta
-                submission['target_id'] = str(submission.pop('_id'))
-                self.da_object.save_record(dict(), **submission)
-
-        self.context["sanitise_status"] = True
-
-        return self.context
-    
-    def do_clone_description_bundle(self):
-        """
-        function creates a new description by cloning an existing (specified) bundle
-        :return:
-        """
-
-        target_id = self.param_dict.get("target_id", str())
-        bundle_name = self.param_dict.get("bundle_name", str())
-
-        result = dict(status="success", message="")
-
-        if Description().get_description_handle().find(
-                {"name": {'$regex': "^" + bundle_name + "$",
-                          "$options": 'i'}}).count() >= 1:
-            result["status"] = "error"
-            result["message"] = "Bundle name must be unique"
-
-            self.context["result"] = result
-            return self.context
-
-        # retrieve clone target
-        description = Description().GET(target_id)
-
-        # new bundle being created
-        try:
-            bundle = Description().create_description(profile_id=self.profile_id, component=self.component,
-                                                      name=bundle_name, stages=description.get('stages', list()),
-                                                      attributes=description.get('attributes', dict()),
-                                                      meta=description.get('meta', dict()))
-
-            result["data"] = dict(id=str(bundle["_id"]), name=bundle["name"])
-        except Exception as e:
-            message = "Couldn't create bundle: " + bundle_name + " " + str(e)
-            result["status"] = "error"
-            result["message"] = message
-
-        self.context["result"] = result
-        return self.context
-    
-    def create_rename_description_bundle(self):
-        """
-        function creates a new description bundle or renames an existing one
-        :return:
-        """
-
-        target_id = self.param_dict.get("target_id", str())
-        bundle_name = self.param_dict.get("bundle_name", str())
-
-        result = dict(status="success", message="")
-
-        if Description().get_description_handle().find(
-                {"name": {'$regex': "^" + bundle_name + "$",
-                          "$options": 'i'}}).count() >= 1:
-            result["status"] = "error"
-            result["message"] = "Bundle name must be unique"
-        elif target_id:
-            # updating existing bundle
-            Description().edit_description(target_id, {"name": bundle_name})
-
-            try:
-                Description().edit_description(target_id, {"name": bundle_name})
-            except Exception as e:
-                message = "Couldn't update bundle: " + bundle_name + " " + str(e)
-                result["status"] = "error"
-                result["message"] = message
-        else:
-            # new bundle being created
-            try:
-                bundle = Description().create_description(profile_id=self.profile_id, component=self.component,
-                                                          name=bundle_name)
-                result["data"] = dict(id=str(bundle["_id"]), name=bundle["name"])
-            except Exception as e:
-                message = "Couldn't create bundle: " + bundle_name + " " + str(e)
-                result["status"] = "error"
-                result["message"] = message
-
-        self.context["result"] = result
-        return self.context
-    '''
-
     def do_submit_assembly(self):
         """
         function handles the delete of a record for those components
         that have provided a way of first validating (dependencies checks etc.) this action
         :return:
         """
-        '''
-        submit_assembly = getattr(self.da_object, "submit_assembly", None)
-
-        if submit_assembly is None:
-            return self.context
-
-        if not callable(submit_assembly):
-            return self.context
-        '''
         target_id = self.param_dict.get("target_id", str())
         target_ids = self.param_dict.get("target_ids", [])
         result = EnaAssembly.submit_assembly(
@@ -833,10 +642,6 @@ class BrokerVisuals:
                 self.context["table_data"] = copo_file.generate_files_record(
                     profile_id=self.profile_id
                 )
-            case "metadata_template":
-                self.context["table_data"] = htags.generate_table_records(
-                    profile_id=self.profile_id, da_object=self.da_object
-                )
             case "profile":
                 self.context["table_data"] = htags.generate_copo_profiles_data(
                     profiles=Profile().get_all_profiles()
@@ -866,28 +671,6 @@ class BrokerVisuals:
                 )
         self.context["component"] = self.component
         return self.context
-
-    '''
-    def do_managed_repositories(self):
-        """
-        function returns repositories for which the request user is a manager
-        :return:
-        """
-
-        self.context["table_data"] = htags.generate_managed_repositories(component=self.component, user_id=self.user_id)
-        self.context["component"] = self.component
-
-        return self.context
-    
-    def do_get_submission_meta_repo(self):
-        """
-        function brokers metadata and repository details for a submission
-        :return:
-        """
-        target_id = self.param_dict.get("target_id", str())
-        self.context["result"] = htags.get_submission_meta_repo(submission_id=target_id, user_id=self.user_id)
-        return self.context
-    '''
 
     def do_view_submission_remote(self):
         """
@@ -966,28 +749,6 @@ class BrokerVisuals:
         )
         return self.context
 
-    '''
-    def do_get_destination_repo(self):
-        """
-        function brokers submission destination repository details
-        :return:
-        """
-        target_id = self.param_dict.get("target_id", str())
-        self.context["result"] = htags.get_destination_repo(submission_id=target_id)
-        return self.context
-    '''
-
-    # do_get_repo_stats
-    def do_get_repo_stats(self):
-        """
-        function brokers statistics for the target repository
-        :return:
-        """
-        self.context["result"] = htags.get_repo_stats(
-            repository_id=self.param_dict.get("target_id", str())
-        )
-        return self.context
-
     def do_profiles_counts(self):
         self.context["profiles_counts"] = htags.generate_copo_profiles_counts(
             Profile().get_all_profiles()
@@ -1021,41 +782,6 @@ class BrokerVisuals:
         self.context["record_object"] = self.param_dict.get("record_object", dict())
         return self.context
 
-    '''  deprecated
-    def do_wizard_messages(self):
-        self.context['wiz_message'] = d_utils.json_to_pytype(lkup.MESSAGES_LKUPS["wizards_messages"])["properties"]
-        return self.context
-    def do_metadata_ratings(self):
-        self.context['metadata_ratings'] = MetadataRater(self.param_dict.get("datafile_ids")).get_datafiles_rating()
-        return self.context
-    
-    def do_description_summary(self):
-        record = DataFile().get_record(self.param_dict.get("target_id"))
-        self.context['description'] = htags.resolve_description_data(record.get("description", dict()), dict())
-
-        description_token = record.get('description_token', str())
-        self.context['description']['description_record'] = dict()
-
-        if description_token:
-            description_record = Description().GET(description_token)
-            if description_record:
-                if not description_record["name"]:
-                    description_record["name"] = "N/A"
-                self.context['description']['description_record'] = dict(name=description_record["name"],
-                                                                         id=str(description_record["_id"]))
-
-        return self.context
-    
-    def do_un_describe(self):
-        datafile_ids = [ObjectId(i) for i in self.param_dict.get("datafile_ids")]
-
-        DataFile().get_collection_handle().update_many(
-            {"_id": {"$in": datafile_ids}}, {"$set": {"description": dict()}}
-        )
-
-        return self.context
-    '''
-
     def do_attributes_display(self):
         target_id = self.param_dict.get("target_id", str())
         self.context['component_attributes'] = htags.generate_attributes(
@@ -1064,45 +790,6 @@ class BrokerVisuals:
         self.context['component_label'] = (
             htags.get_labels().get(self.component, dict()).get("label", str())
         )
-
-        return self.context
-
-    def get_component_help_messages(self):
-        self.context['context_help'] = dict()
-        self.context['help_messages'] = dict()
-
-        paths_dict = lkup.MESSAGES_LKUPS['HELP_MESSAGES']
-
-        if self.component in paths_dict:
-            self.context['help_messages'] = data_utils.json_to_pytype(
-                lkup.MESSAGES_LKUPS['HELP_MESSAGES'][self.component]
-            )
-
-        # context help, relevant to the current component (e.g., datafile)
-        if "context_help" in paths_dict:
-            help_dict = data_utils.json_to_pytype(
-                lkup.MESSAGES_LKUPS['HELP_MESSAGES']["context_help"]
-            )
-            properties_temp = help_dict['properties']
-            v = [
-                x
-                for x in properties_temp
-                if len(x['context']) > 0 and x['context'][0] == self.component
-            ]
-            if v:
-                help_dict['properties'] = v
-            self.context['context_help'] = help_dict
-
-        # get user email
-        self.context = self.do_user_has_email()
-
-        return self.context
-
-    def do_user_has_email(self):
-        req = helpers.get_current_request()
-        user = User.objects.get(pk=int(req.user.id))
-
-        self.context['user_has_email'] = bool(user.email.strip())
 
         return self.context
 

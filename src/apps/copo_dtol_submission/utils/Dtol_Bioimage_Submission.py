@@ -1,5 +1,4 @@
 import os
-from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -36,18 +35,6 @@ BIOIMAGE_SENT = {
 }
 
 BIOIMAGE_ERROR_STATUS = "bioimage_error"
-
-
-def housekeeping_bioimage_archive():
-    housekeep_timestamp = datetime.timestamp(datetime.now() + timedelta(days=-30))
-    for type in 'ASG', 'DToL', 'ERGA', 'COPO':
-        try:
-            with os.scandir(BIOIMAGE_ARCHIVE + "/" + type) as ls:
-                for file in ls:
-                    if file.is_file() and os.path.getctime(file) < housekeep_timestamp:
-                        os.remove(file)
-        except FileNotFoundError as e:
-            pass
 
 
 def upload_bioimages_with_aspera():

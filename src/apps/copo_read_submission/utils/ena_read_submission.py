@@ -13,14 +13,12 @@ from bson import ObjectId
 from django.conf import settings
 from lxml import etree
 
-import common.dal.mongo_util as mutil
 import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import EnaChecklist, EnaFileTransfer
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
 from common.lookup.copo_enums import Loglvl
 from common.lookup.lookup import (
-    ENA_CLI,
     SRA_EXPERIMENT_TEMPLATE,
     SRA_PROJECT_TEMPLATE,
     SRA_RUN_TEMPLATE,
@@ -40,7 +38,6 @@ from common.utils.helpers import (
     get_datetime,
     get_db_data_sources,
     get_env,
-    get_not_deleted_flag,
     get_submission_handle,
     get_submission_queue_handle,
     json_to_pytype,
@@ -48,7 +45,7 @@ from common.utils.helpers import (
     update_submission_status,
 )
 from common.utils.logger import logger
-from common.utils.notifications import notify_read_status, notify_transfer_status
+from common.utils.notifications import notify_read_status
 from src.apps.copo_read_submission.utils.ena_validator.validation_messages import (
     MESSAGES,
 )
@@ -380,8 +377,6 @@ class EnaReads:
         # if context['status'] is True and context['message']:
         # notify_read_status(data={"profile_id": self.profile_id}, msg=context.get("message", str()), action="info",
         #                    html_id="sample_info")
-        # notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-        #                                status_message=context['message'])
 
         return context
 
@@ -397,101 +392,11 @@ class EnaReads:
         )
         Path(conv_dir).mkdir(parents=True, exist_ok=True)
 
-        """
-        try:
-            if not os.path.exists(conv_dir):
-                os.makedirs(conv_dir)
-        except Exception as e:
-            message = 'Error creating submission location ' + conv_dir + ": " + str(e)
-            notify_read_status(data={"profile_id": self.profile_id}, msg=message, action="error", html_id="sample_info")
-            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
-            raise
-        """
         logger.submission(
             'Created submission location: ' + conv_dir, self.submission_id
         )
 
         return conv_dir
-
-    '''
-    def _get_submission_xml(self):
-        """
-        function creates and return submission xml path
-        :return:
-        """
-
-        # create submission xml
-        logger.submission("Creating submission xml...", self.submission_id)
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.parse(SRA_SUBMISSION_TEMPLATE, parser).getroot()
-
-        # set submission attributes
-        root.set("broker_name", self.sra_settings["sra_broker"])
-        root.set("center_name", self.sra_settings["sra_center"])
-        root.set(
-            "submission_date",
-            datetime.utcnow().replace(tzinfo=simple_utc()).isoformat(),
-        )
-
-        # set SRA contacts
-        contacts = root.find('CONTACTS')
-
-        # set copo sra contacts
-        copo_contact = etree.SubElement(contacts, 'CONTACT')
-        copo_contact.set("name", self.sra_settings["sra_broker_contact_name"])
-        copo_contact.set(
-            "inform_on_error", self.sra_settings["sra_broker_inform_on_error"]
-        )
-        copo_contact.set(
-            "inform_on_status", self.sra_settings["sra_broker_inform_on_status"]
-        )
-
-        # set user contacts
-        sra_map = {"inform_on_error": "SRA Inform On Error", "inform_on_status": "SRA Inform On Status"}
-        user_contacts = get_sra_contacts(self.project_id)
-        for k, v in user_contacts.items():
-            user_sra_roles = [x for x in sra_map.keys() if sra_map[x].lower() in v]
-            if user_sra_roles:
-                user_contact = etree.SubElement(contacts, 'CONTACT')
-                user_contact.set("name", ' '.join(k[1:]))
-                for role in user_sra_roles:
-                    user_contact.set(role, k[0])
-
-        # todo: add study publications
-
-        # set release action
-        release_date = self.submission_helper.get_study_release()
-
-        # only set release info if in the past, instant release should be handled upon submission completion
-        if release_date and release_date["in_the_past"] is False:
-            actions = root.find('ACTIONS')
-            action = etree.SubElement(actions, 'ACTION')
-
-            action_type = etree.SubElement(action, 'HOLD')
-            action_type.set("HoldUntilDate", release_date["release_date"])
-
-        return self.write_xml_file(xml_object=root, file_name="submission.xml")
-
-    def _get_edit_submission_xml(self, submission_xml_path=str()):
-        """
-        function creates and return submission xml path
-        :return:
-        """
-        # create submission xml
-        logger.submission("Creating submission xml for edit....", self.submission_id)
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.parse(submission_xml_path, parser).getroot()
-        actions = root.find('ACTIONS')
-        action = actions.find('ACTION')
-        add = action.find("ADD")
-        if add != None:
-            action.remove(add)
-        modify = etree.SubElement(action, 'MODIFY')
-
-        return self.write_xml_file(xml_object=root, file_name="submission_edit.xml")
-    '''
 
     def _register_project(self, submission_xml_path=str()):
         """
@@ -808,18 +713,6 @@ class EnaReads:
 
             # add sample collection date & collection location TODO
 
-            '''
-            for key in sample.keys():
-                if key[0].isupper():
-                    ena_names = [ena_key for ena_key in dtol_lookups.DTOL_ENA_MAPPINGS.keys() if ena_key == key or (
-                                ena_key.startswith(key + "_") and dtol_lookups.DTOL_ENA_MAPPINGS[ena_key].get('ena',
-                                                                                                              ""))]
-                    for ena_name in ena_names:
-                        sample_attribute_node = etree.SubElement(sample_attributes_node, 'SAMPLE_ATTRIBUTE')
-                        etree.SubElement(sample_attribute_node, 'TAG').text =  dtol_lookups.DTOL_ENA_MAPPINGS[ena_name]['ena']
-                        function =  dtol_lookups.DTOL_ENA_MAPPINGS[ena_name].get('ena_data_function', dtol_lookups.get_default_data_function)
-                        etree.SubElement(sample_attribute_node, 'VALUE').text =  function(sample.get(key, str()))
-            '''
         if not sra_samples:  # no samples to submit
             log_message = "No new samples to register!"
             logger.submission(log_message, self.submission_id)
@@ -2122,40 +2015,6 @@ class EnaReads:
         result = dict(status=True, value='', message=status_message)
         return result
 
-    def update_study_status(self):
-        """
-        function updates the embargo status of studies
-        :return:
-        """
-
-        collection_handle = mutil.get_collection_ref('SubmissionCollection')
-
-        records = mutil.cursor_to_list(
-            collection_handle.find(
-                {
-                    "$and": [
-                        {
-                            "repository": "ena",
-                            "complete": True,
-                            'deleted': get_not_deleted_flag(),
-                        },
-                        {'accessions.project.0': {"$exists": True}},
-                    ]
-                },
-                {'accessions.project': 1},
-            )
-        )
-
-        status_message = "Checking for ENA Study status updates " + str(len(records))
-        logger.log(status_message)
-        #
-        # if submissions:
-        #     pass
-
-        result = dict(status=True, value='')
-
-        return result
-
     def set_embargo_message(self):
         """
         function sets embargo status message for submission
@@ -2241,134 +2100,5 @@ class EnaReads:
 
         return dict(status=True, value='', message='')
 
-    def _setup_files_transfer(self, submission_record_id):
-        submission = Submission().get_record(submission_record_id)
-        for file_id in submission["bundle"]:
-            tx.make_transfer_record(file_id=file_id, submission_id=submission_record_id)
-
     def register_project(self):
         return self._submit(profile_only=True)
-
-
-# -- Deprecated: kept for reference, not used --
-
-'''
-    def get_upload_status(self):
-        """
-        function reports on the upload status of files to ENA
-        :return:
-        """
-
-        result = dict(status=True, value='', message='')
-        transfer_collection_handle = get_file_transfer_queue_handle()
-
-        transfer_record = transfer_collection_handle.find_one({"submission_id": self.submission_id})
-
-        if not transfer_record:
-            # transfer probably done
-            return result
-
-        status_message = "Currently uploading data files. Progress report will be provided."
-        if transfer_record.get("processing_status", str()) == "pending":
-            status_message = "Data files upload pending. Progress will be reported."
-
-        result['message'] = status_message
-
-        return result
- 
-
-    def process_file_transfer(self):
-        """
-        function processes the file transfer queue and initiates transfer to ENA Dropbox
-        :return:
-        """
-        dt = get_datetime()
-        transfer_collection_handle = get_file_transfer_queue_handle()
-
-        # check and update status for long running transfers - possibly stalled
-        records = mutil.cursor_to_list(
-            transfer_collection_handle.find({'processing_status': 'running'}))
-
-        for rec in records:
-            recorded_time = rec.get("date_modified", None)
-
-            if not recorded_time:
-                rec['date_modified'] = dt
-                transfer_collection_handle.update(
-                    {"_id": ObjectId(str(rec.pop('_id')))},
-                    {'$set': rec})
-
-                continue
-
-            current_time = dt
-            time_difference = current_time - recorded_time
-            if time_difference.seconds >= (TRANSFER_REFRESH_THRESHOLD):  # time transfer has been running
-                # refresh task to be rescheduled
-                rec['date_modified'] = dt
-                rec['processing_status'] = 'pending'
-                transfer_collection_handle.update(
-                    {"_id": ObjectId(str(rec.pop('_id')))},
-                    {'$set': rec})
-
-        # obtain pending submission for processing
-        records = mutil.cursor_to_list(
-            transfer_collection_handle.find({'processing_status': 'pending'}).sort([['date_modified', 1]]))
-
-        if not records:
-            return True
-
-        # pick top of the list, update status and timestamp
-        queued_record = records[0]
-        queued_record['processing_status'] = 'running'
-        queued_record['date_modified'] = dt
-
-        queued_record_id = queued_record.pop('_id', '')
-
-        transfer_collection_handle.update(
-            {"_id": ObjectId(str(queued_record_id))},
-            {'$set': queued_record})
-
-        self.submission_id = str(queued_record['submission_id'])
-        self.remote_location = str(queued_record['remote_location'])
-
-        # get submission record
-        submission_collection_handle = get_submission_handle()
-        submission_record = submission_collection_handle.find_one(
-            {'_id': ObjectId(self.submission_id)}, {"bundle_meta": 1, "profile_id": 1})
-
-        local_paths = [x['file_path'] for x in submission_record['bundle_meta'] if
-                       x.get('upload_status', False) is False]
-
-        if not local_paths:
-            message = "File transfer request: There are files to transfer."
-            logger.submission(message, self.submission_id)
-            return True
-
-        # push updates to client via to channels layer
-        status_message = f'Commencing transfer of {len(local_paths)} data files to ENA. Progress will be reported.'
-        notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-                                      status_message=status_message)
-
-        kwargs = dict(submission_id=self.submission_id, transfer_queue_id=queued_record_id, report_status=True,
-                      profile_id=submission_record['profile_id'])
-        tx.transfer_to_ena(webin_user=self.webin_user, pass_word=self.pass_word, remote_path=self.remote_location,
-                               file_paths=local_paths, **kwargs)
-
-        # another sanity check...this time for transfer completion
-        submission_record = submission_collection_handle.find_one(
-            {'_id': ObjectId(self.submission_id)}, {"bundle_meta": 1, "profile_id": 1})
-
-        local_paths = [x['file_path'] for x in submission_record['bundle_meta'] if
-                       x.get('upload_status', False) is False]
-
-        if not local_paths:
-            message = "All data files successfully transferred to ENA."
-            logger.submission(message, self.submission_id)
-            transfer_collection_handle.remove({"_id": queued_record_id})
-            self.set_embargo_message()
-
-            notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-                                          status_message=message)
-
-        return True
-    '''

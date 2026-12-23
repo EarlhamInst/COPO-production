@@ -204,14 +204,6 @@ class ViewLock(models.Model):
         self.delete()
         return True
 
-    def unlock_view(self, url):
-        lock = ViewLock.objects.get(url=url)
-        if lock:
-            lock.delete()
-            return True
-        else:
-            return False
-
     def is_view_locked_create(self, url):
         # if this view is locked return True, if not, create lock and return False
         try:
@@ -351,10 +343,6 @@ class TitleButton(models.Model):
         TitleButton.objects.all().delete()
         return True
 
-    def get_title_buttons(self):
-        return TitleButton.objects.all()
-
-
 class RecordActionButton(models.Model):
     class action_types(models.TextChoices):
         SINGLE = 'single', _("Single")
@@ -425,59 +413,6 @@ class RecordActionButton(models.Model):
         RecordActionButton.objects.all().delete()
         return True
 
-    def get_record_action_button(self):
-        return RecordActionButton.objects.all()
-
-
-''' 
-class SidebarPanel(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    description = models.CharField(max_length=100)
-    icon = models.CharField(max_length=100)
-    action = models.CharField(max_length=100)
-    action_type = models.CharField(max_length=100)
-    action_url = models.CharField(max_length=100)
-    action_data = models.CharField(max_length=100)
-    action_target = models.CharField(max_length=100)
-    action_icon = models.CharField(max_length=100)
-    action_icon_class = models.CharField(max_length=100)
-    action_colour = models.CharField(max_length=100)
-    action_class = models.CharField(max_length=100)
-    action_text = models.CharField(max_length=100)
-    action_tooltip = models.CharField(max_length=100)
-    action_tooltip_class = models.CharField(max_length=100)
-
-    def __str__(self):
-        return self.name + " : " + self.description
-
-    def create_sidebar_panel(self, name, description, icon, action, action_type, action_url, action_data, action_target, action_icon, action_icon_class, action_colour, action_class, action_text, action_tooltip, action_tooltip_class):
-        self.name = name
-        self.description = description
-        self.icon = icon
-        self.action = action
-        self.action_type = action_type
-        self.action_url = action_url
-        self.action_data = action_data
-        self.action_target = action_target
-        self.action_icon = action_icon
-        self.action_icon_class = action_icon_class
-        self.action_colour = action_colour
-        self.action_class = action_class
-        self.action_text = action_text
-        self.action_tooltip = action_tooltip
-        self.action_tooltip_class = action_tooltip_class
-        self.save()
-        return self
-
-    def remove_all_sidebar_panels(self):
-        SidebarPanel.objects.all().delete()
-        return True
-
-    def get_sidebar_panels(self):
-        return SidebarPanel.objects.all()
-'''
-
-
 class Component(models.Model):
     class Meta:
         ordering = ['id']
@@ -546,10 +481,6 @@ class Component(models.Model):
     def remove_all_components(self):
         Component.objects.all().delete()
         return True
-
-    def get_components(self):
-        return Component.objects.all()
-
 
 class ProfileType(models.Model):
     class Meta:

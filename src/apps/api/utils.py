@@ -336,6 +336,7 @@ def generate_rocrate_response(request, template):
         $ pip3 install roc-validator
 
     3. Validate the RO-Crate:
+        $ pip install rocrate-validator
         $ rocrate-validator validate <path_to_rocrate_directory>
 
         Example:

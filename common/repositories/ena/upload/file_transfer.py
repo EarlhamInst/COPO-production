@@ -1,5 +1,4 @@
 import ftplib
-import gzip
 import hashlib
 import os
 import re
@@ -775,13 +774,6 @@ def process_pending_file_transfers():
             elif tx_status == 3:
                 increment_status_counter(tx)
                 continue
-                '''
-                if check_gzip(tx):
-                    increment_status_counter(tx)
-                else:
-                    record_error("file not gzipped")
-                    reset_status_counter(tx)
-                '''
             elif tx_status == 4:
                 # insert_message(message="Checking MD5: " + tx["ecs_location"], user=user)
                 if True:  # check_md5(tx):
@@ -800,12 +792,6 @@ def process_pending_file_transfers():
                 msg = f'Transferring to ENA: {os.path.basename(tx["local_path"])} -> {tx["remote_path"]}'
                 _notify_transfer(tx.get("profile_id"), msg)
                 to_ena(user_details=ud, tx=tx, user=user)
-                """
-                logger.log("transferring to ENA: " + tx["local_path"])
-
-                thread = ToENA(tx=tx, user_details=ud, pid=pid)
-                thread.start()
-                """
                 # transfer_to_ena(tx)
 
 
@@ -820,25 +806,12 @@ def prune_transfer_milestones(now=None):
     return deleted
 
 
-def record_error(error):
-    logger.error(error)
-
-
 def increment_status_counter(tx):
     tx["transfer_status"] = tx["transfer_status"] + 1
     tx["last_checked"] = get_datetime()
     tx["status"] = "pending"
     # progress made — reset the transient-failure counter
     tx["failure_count"] = 0
-    EnaFileTransfer().get_collection_handle().update_one(
-        {"_id": tx["_id"]}, {"$set": tx}
-    )
-
-
-def decrement_status_counter(tx):
-    tx["transfer_status"] = tx["transfer_status"] - 1
-    tx["last_checked"] = get_datetime()
-    tx["status"] = "pending"
     EnaFileTransfer().get_collection_handle().update_one(
         {"_id": tx["_id"]}, {"$set": tx}
     )
@@ -881,12 +854,6 @@ def mark_failed(tx, reason="", user=None):
     _notify_transfer(tx.get("profile_id"), msg, action="error")
 
 
-# Backwards-compatible alias. Older code paths called mark_error(); funnel them
-# through the same terminal handling so the UI sees a single failure state.
-def mark_error(tx):
-    mark_failed(tx, reason="error")
-
-
 def mark_complete(tx):
     # tx["transfer_status"] = 0
     tx["last_checked"] = get_datetime()
@@ -926,13 +893,6 @@ def reset_status_counter(tx, user=None):
     tx["last_checked"] = get_datetime()
     tx["status"] = "pending"
     tx["failure_count"] = failure_count
-    EnaFileTransfer().get_collection_handle().update_one(
-        {"_id": tx["_id"]}, {"$set": tx}
-    )
-
-
-def update_last_checked(tx):
-    tx["last_checked"] = get_datetime()
     EnaFileTransfer().get_collection_handle().update_one(
         {"_id": tx["_id"]}, {"$set": tx}
     )
@@ -999,40 +959,6 @@ def get_ecs_file(tx):
                 hash_md5.update(chunk)
         calc = hash_md5.hexdigest()
         DataFile().update_file_hash(file["_id"], calc)
-
-
-def check_file_in_ecs(tx):
-    logger.log("checking for file: " + tx["local_path"])
-    file = DataFile().get_collection_handle().find_one({"_id": ObjectId(tx["file_id"])})
-    return s3().check_s3_bucket_for_files(file["bucket_name"], [file["file_name"]])
-
-
-def check_gzip(tx):
-    logger.log("checking gzip status: " + tx["local_path"])
-    with gzip.open(tx["local_path"], 'r') as fh:
-        try:
-            fh.read(1)
-            return True
-        except OSError as e:
-            logger.error(e)
-            return False
-
-
-def check_md5(tx):
-    logger.log("checking md5: " + tx["local_path"])
-    file = DataFile().get_collection_handle().find_one({"_id": ObjectId(tx["file_id"])})
-    hash_md5 = hashlib.md5()
-    with open(tx["local_path"], "rb") as f:
-        for chunk in iter(lambda: f.read(4096), b""):
-            hash_md5.update(chunk)
-    calc = hash_md5.hexdigest()
-    if calc == file["file_hash"]:
-        return True
-    else:
-        logger.log(
-            "md5 mismatch, should be: " + file["file_hash"] + ", but got: " + calc
-        )
-        return False
 
 
 def get_transfer_status(tx):
@@ -1304,121 +1230,3 @@ def transfer_to_ena(remote_path, file_paths=list(), **kwargs):
         "FTP", f'All transfer methods failed for {" ".join(file_paths)}', profile_id
     )
     return False
-
-
-# -- Deprecated: kept for reference, not used --
-'''
-def transfer_to_ena_old(
-    webin_user, pass_word, remote_path, file_paths=list(), **kwargs
-):
-    """
-    function transfers files to ENA using Aspera CLI
-    :param webin_user:
-    :param pass_word:
-    :param remote_path:
-    :param file_paths:
-    :param kwargs:
-    :return:
-    """
-
-    submission_id = kwargs.get("submission_id", str())
-    # transfer_queue_id = kwargs.get("transfer_queue_id", str())  # set to True to enable status reporting  deprecated
-    report_status = kwargs.get(
-        "report_status", False
-    )  # if status message should be sent via channels layer
-
-    submission_collection_handle = get_submission_handle()
-    # transfer_collection_handle = get_file_transfer_queue_handle() deprecated
-
-    if not file_paths:
-        return True
-
-    message = f'Commencing transfer of {len(file_paths)} data files to ENA. Progress will be reported.'
-    logger.submission(message, submission_id)
-
-    # resource_path = os.path.join(BASE_DIR, REPOSITORIES.get('ASPERA', dict()).get('resource_path', str()))
-    # os.chdir(resource_path)
-
-    return_code, output = run_ena_aspera_command(
-        file_paths,
-        f'{webin_user}:{remote_path}',
-        pass_word,
-        rate_limit='50M',
-        options=['--policy=fair'],
-        timeout=None,
-    )
-    if return_code != 0:
-        message = (
-            '[Submission: '
-            + submission_id
-            + '] '
-            + f'File transfer error (rc={return_code}): {output}'
-        )
-        logger.log(message, level=Loglvl.ERROR, type=Logtype.FILE)
-        raise RuntimeError(message)
-
-    message = (
-        '[Submission: '
-        + submission_id
-        + '] '
-        + "Transfer to remote location "
-        + remote_path
-        + " completed."
-    )
-    logger.log(message, level=Loglvl.INFO, type=Logtype.FILE)
-    return True
-'''
-
-'''
-def get_ena_remote_files(user_token=str(), pass_word=str()):
-    """
-    function returns unsubmitted files in ENA's Dropbox
-    :param user_token:
-    :param pass_word:
-    :return:
-    """
-
-    headers = {
-        'accept': '*/*',
-    }
-
-    params = (
-        ('format', 'json'),
-        ('max-results', '50000'),
-    )
-
-    try:
-        response = requests.get(f'https://{settings.ENA_URL_HOSTNAME}/ena/submit/report/unsubmitted-files', headers=headers,
-                                params=params, auth=(user_token, pass_word))
-    except Exception as e:
-        log_general_error('API call error ' + str(e))
-        return list()
-
-    if not response.status_code == 200:
-        return list()
-
-    return response.json()
-'''
-
-"""
-def transfer_to_ena_deleted(tx):
-    # transfer_to_ena(webin_user, pass_word, remote_path, file_paths=list(), **kwargs):
-    ena_service = get_env('ENA_SERVICE')
-    pass_word = get_env('WEBIN_USER_PASSWORD')
-    user_token = get_env('WEBIN_USER').split("@")[0]
-    webin_user = get_env('WEBIN_USER')
-    webin_domain = get_env('WEBIN_USER').split("@")[1]
-    # logger.log("transferring file: " + tx["file_id"])
-    kwargs = dict()
-    try:
-        logger.log("doing transfer")
-        to_ena(webin_user, pass_word, tx["remote_path"], [tx["local_path"]], **kwargs)
-        logger.log("deleting file")
-        if os.path.exists(tx["local_path"]):
-            logger.log("deleting file after check")
-            os.remove(tx["local_path"])
-    except Exception as e:
-        log.exception(e)
-        record_error("error transferring to ENA: " + str(e))
-        reset_status_counter(tx)
-"""

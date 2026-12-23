@@ -173,14 +173,3 @@ class Command(BaseCommand):
             return False
 
         os.remove(fileis)
-
-    '''def update_samplexml(self, registered_sample, accession):
-        #only thing to update in ENA is taxon ID #TODO change this function
-        doc = ET.fromstring(registered_sample)
-        tree = ET.ElementTree(doc)
-
-
-        ET.dump(tree)
-        tree.write(open(accession + ".xml", 'w'), encoding='unicode')
-
-        self.modify_sample(accession)'''

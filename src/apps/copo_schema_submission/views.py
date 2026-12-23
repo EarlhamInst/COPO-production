@@ -58,13 +58,6 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
     error_msg = "Spreadsheet is not valid, please check the errors in the manifest."
 
     required_validators = []
-    '''
-    required = dict(globals().items())["required_validators"]
-    for element_name in dir(required):
-        element = getattr(required, element_name)
-        if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
-            required_validators.append(element)
-    '''
     spreadsheet_class = get_schema_class(schema_name, SchemaClassType.SPREADSHEET)
     singlecell = spreadsheet_class(
         file=file,

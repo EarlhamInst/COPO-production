@@ -264,16 +264,6 @@ def save_ena_records(request):
         #    "project_release_date": s["release_date"]
         # }
 
-        '''
-        attributes["library_preparation"] = {
-            "library_layout": s["library_layout"],
-            "library_strategy": s["library_strategy"],
-            "library_source": s["library_source"],
-            "library_selection": s["library_selection"],
-            "library_description": s["library_description"]
-        }
-        '''
-
         if "biosampleAccession" in s:
             sample = (
                 Sample()

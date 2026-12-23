@@ -279,17 +279,6 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
         auto_fields={}, **form_data, target_id=seq_annotation_id
     )
 
-    '''
-    if seq_annotation_id:
-        form_data["seq_annotation_id"] = seq_annotation_id
-        form_data["date_modified"] = dt
-        annotation_rec = SequenceAnnotation().get_collection_handle().find_one_and_update({"_id": ObjectId(seq_annotation_id)},
-                                                                            {"$set": form_data},
-                                                                            return_document=ReturnDocument.AFTER)
-    else:
-        annotation_rec = SequenceAnnotation().save_record(auto_fields={},**form_data, target_id=seq_annotation_id)    
-    '''
-
     # schedule annotation submission in SubmisisonCollection
     table_data = htags.generate_table_records(
         profile_id=profile_id,

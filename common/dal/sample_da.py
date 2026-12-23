@@ -8,9 +8,7 @@ import shortuuid
 from bson.objectid import ObjectId
 from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
-from pymongo import ReturnDocument
 from pymongo.collation import Collation, CollationStrength
-from pymongo.collection import ReturnDocument
 
 from common.dal.mongo_util import (
     cursor_to_list,
@@ -36,9 +34,6 @@ lg = settings.LOGGER
 class Source(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Source, self).__init__(profile_id, "source", subcomponent=subcomponent)
-
-    def get_from_profile_id(self, profile_id):
-        return self.get_collection_handle().find({'profile_id': profile_id})
 
     def get_specimen_biosample(self, value):
         return cursor_to_list(
@@ -168,52 +163,6 @@ class Source(DAComponent):
 
         self.get_collection_handle().update_many(
             condition, {'$set': {'public_name': tolid}}
-        )
-
-    def record_manual_update(self, field, old, new, oid):
-        if not self.get_collection_handle().find(
-            {'_id': ObjectId(oid), 'changelog': {'$exists': True}}
-        ):
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(oid)}, {'$set': {'changelog': []}}
-            )
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(oid)},
-            {
-                '$push': {
-                    'changelog': {
-                        'key': field,
-                        'from': old,
-                        'to': new,
-                        'date': datetime.now(timezone.utc).replace(microsecond=0),
-                        'type': 'manual',
-                        'user': 'copo@earlham.ac.uk',
-                    }
-                }
-            },
-        )
-
-    def record_barcoding_update(self, field, old, new, oid):
-        if not self.get_collection_handle().find(
-            {'_id': ObjectId(oid), 'changelog': {'$exists': True}}
-        ):
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(oid)}, {'$set': {'changelog': []}}
-            )
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(oid)},
-            {
-                '$push': {
-                    'changelog': {
-                        'key': field,
-                        'from': old,
-                        'to': new,
-                        'date': datetime.now(timezone.utc).replace(microsecond=0),
-                        'type': 'barcoding',
-                        'user': 'copo@earlham.ac.uk',
-                    }
-                }
-            },
         )
 
     def get_specimens_with_submitted_images(self, project, d_from, d_to):
@@ -367,113 +316,8 @@ class Sample(DAComponent):
         samples = self.get_collection_handle().find({'GAL': {'$in': [gal]}}, projection)
         return cursor_to_list(samples)
 
-    def count_samples_by_specimen_id_for_barcoding(self, specimen_id):
-        # specimens must not have already been submitted to ENA so should have status of pending
-        return self.get_collection_handle().count_documents(
-            {
-                'SPECIMEN_ID': specimen_id,
-                'status': {'$nin': ['rejected', 'accepted', 'processing']},
-            }
-        )
-
-    def find_incorrectly_rejected_samples(self):
-        # TODO - for some reason, some dtol samples end up rejected even though the have accessions, so find these and
-        # flip them to accepted
-        self.get_collection_handle().update_many(
-            {'biosampleAccession': {'$ne': ''}, 'status': 'rejected'},
-            {'$set': {'status': 'accepted'}},
-        )
-
     def get_name(self, column, records):
         return self.get_collection_handle().find({'_id': {'$in': records}}, {'name': 1})
-
-    def get_characteristic(self, column, records):
-        return self.get_collection_handle().aggregate(
-            [
-                {'$match': {'_id': {'$in': records}}},
-                {'$unwind': '$characteristics'},
-                {'$match': {'characteristics.category.annotationValue': column}},
-                {'$project': {'characteristics': 1, 'name': 1}},
-            ]
-        )
-
-    def set_characteristic_or_factor(self, column, records, char_or_fac, element):
-        # index value is obtained from the dropdown control which selects the column to be updated
-        index = str(element['idx'])
-        if 'unit' in element['header'].lower():
-            # update unit with ontology data
-            return self.get_collection_handle().update_many(
-                {'_id': {'$in': records}},
-                {
-                    '$set': {
-                        char_or_fac
-                        + '.'
-                        + index
-                        + '.unit.annotationValue': element['value'],
-                        char_or_fac
-                        + '.'
-                        + index
-                        + '.unit.termSource': element['ontology_prefix'],
-                        char_or_fac
-                        + '.'
-                        + index
-                        + '.unit.termAccession': element['iri'],
-                        char_or_fac
-                        + '.'
-                        + index
-                        + '.unit.comments': element['description'],
-                    }
-                },
-            )
-        else:
-            if element['value'].isdigit():
-                # update value with simple numeric
-                return self.get_collection_handle().update_many(
-                    {'_id': {'$in': records}},
-                    {
-                        '$set': {
-                            char_or_fac
-                            + '.'
-                            + index
-                            + '.value.annotationValue': element['value']
-                        }
-                    },
-                )
-            else:
-                # update value with ontology data
-                return self.get_collection_handle().update_many(
-                    {'_id': {'$in': records}},
-                    {
-                        '$set': {
-                            char_or_fac
-                            + '.'
-                            + index
-                            + '.value.annotationValue': element['value'],
-                            char_or_fac
-                            + '.'
-                            + index
-                            + '.value.termSource': element['ontology_prefix'],
-                            char_or_fac
-                            + '.'
-                            + index
-                            + '.value.termAccession': element['iri'],
-                            char_or_fac
-                            + '.'
-                            + index
-                            + '.value.comments': element['description'],
-                        }
-                    },
-                )
-
-    def get_factor(self, column, records):
-        return self.get_collection_handle().aggregate(
-            [
-                {'$match': {'_id': {'$in': records}}},
-                {'$unwind': '$factorValues'},
-                {'$match': {'factorValues.category.annotationValue': column}},
-                {'$project': {'factorValues': 1, 'name': 1}},
-            ]
-        )
 
     def save_record(self, auto_fields=dict(), **kwargs):
         from common.schemas.utils import data_utils
@@ -754,11 +598,6 @@ class Sample(DAComponent):
         )
         return gal_names
 
-    def get_all_tol_samples(self):
-        return self.get_collection_handle().find(
-            {'tol_project': {'$in': ['ASG', 'DTOL']}}
-        )
-
     def get_number_of_samples_by_sample_type(self, sample_type, d_from, d_to):
         filter = dict()
 
@@ -893,22 +732,6 @@ class Sample(DAComponent):
         result['data'] = out
         return result
 
-    def get_dtol_type(self, id):
-        return self.get_collection_handle().find_one(
-            {
-                '$or': [
-                    {'biosampleAccession': id},
-                    {'sraAccession': id},
-                    {'biosampleAccession': id},
-                ]
-            }
-        )
-
-    def get_by_profile_id(self, profile_id):
-        return cursor_to_list(
-            self.get_collection_handle().find({'profile_id': profile_id})
-        )
-
     def timestamp_dtol_sample_created(self, sample_id):
         email = ThreadLocal.get_current_user().email
         sample = self.get_collection_handle().update_one(
@@ -918,43 +741,6 @@ class Sample(DAComponent):
                     'time_created': datetime.now(timezone.utc).replace(microsecond=0),
                     'created_by': email,
                 }
-            },
-        )
-
-    def timestamp_dtol_sample_updated(self, sample_id=str(), sample_ids=[]):
-        if not sample_ids:
-            sample_ids = list()
-        if sample_id:
-            sample_ids.append(sample_id)
-        sample_obj_ids = [ObjectId(x) for x in sample_ids]
-
-        try:
-            email = ThreadLocal.get_current_user().email
-        except:
-            email = 'copo@earlham.ac.uk'
-
-        # Determine if the update is being done by a user or by the system
-        set_update_data = {
-            'time_updated': datetime.now(timezone.utc).replace(microsecond=0),
-            'date_modified': datetime.now(timezone.utc).replace(microsecond=0),
-        }
-
-        if 'copo@earlham.ac.uk' in email:
-            set_update_data['update_type'] = 'system'
-        else:
-            set_update_data['updated_by'] = email
-            set_update_data['update_type'] = 'user'
-
-        self.get_collection_handle().update_many(
-            {'_id': {'$in': sample_obj_ids}}, {'$set': set_update_data}
-        )
-
-    def mark_forced(self, sample_id, reason):
-        u = ThreadLocal.get_current_user()
-        sample = self.get_collection_handle().update_one(
-            {'_id': ObjectId(sample_id)},
-            {
-                '$set': {'forced_by': u.email, 'reason': reason},
             },
         )
 
@@ -1167,29 +953,6 @@ class Sample(DAComponent):
 
             df['_id'] = df['_id'].astype(str)
             out = df.to_dict(orient='records')
-            '''
-            for i in samples:
-                if 'species_list' in i:
-                    sp_lst = i['species_list']
-                    for sp in sp_lst:
-                        # only extract target info...don't extract symnbiont info
-                        if sp['SYMBIONT'] == 'TARGET':
-                            for k, v in sp.items():
-                                i[k] = v
-                        else:
-                            pass
-                sam = dict()
-                sam['_id'] = str(i['_id'])
-                for field in sc:
-                    if profile_type in field.get('specifications', []) and field.get(
-                            'show_in_table', ''):
-                        name = field.get('id', '').split('.')[-1]
-                        sam[name] = i.get(name, '')
-
-                sam['error'] = i.get('error', '')
-                out.append(sam)
-            '''
-
         result = dict()
         result['recordsTotal'] = total_count
         result['recordsFiltered'] = total_count
@@ -1630,113 +1393,6 @@ class Sample(DAComponent):
         out = cursor_to_list_no_ids(ids)
         return out
 
-    def check_and_add_symbiont(self, s):
-        sample = self.get_collection_handle().find_one(
-            {
-                'RACK_OR_PLATE_ID': s['RACK_OR_PLATE_ID'],
-                'TUBE_OR_WELL_ID': s['TUBE_OR_WELL_ID'],
-            }
-        )
-        if sample:
-            out = helpers.make_tax_from_sample(s)
-            self.add_symbiont(sample, out)
-            return True
-        return False
-
-    def add_symbiont(self, s, out):
-        self.get_collection_handle().update_one(
-            {
-                'RACK_OR_PLATE_ID': s['RACK_OR_PLATE_ID'],
-                'TUBE_OR_WELL_ID': s['TUBE_OR_WELL_ID'],
-            },
-            {'$push': {'species_list': out}},
-        )
-        return True
-
-    def add_blank_barcode_record(self, specimen_id, barcode_id):
-        self.get_collection_handle().update_many(
-            {'specimen_id': specimen_id},
-            {'$set': {'specimen_id': specimen_id, 'barcode_id': barcode_id}},
-            upsert=True,
-        )
-
-    def update_tol_by_specimen(self, specimen_id, sample_data):
-
-        return self.get_collection_handle().find_one_and_update(
-            {'SPECIMEN_ID': specimen_id},
-            {'$set': sample_data},
-            return_document=ReturnDocument.AFTER,
-        )
-
-    def record_user_update(self, field, old, new, oid):
-        if not self.get_collection_handle().find(
-            {'_id': ObjectId(oid), 'changelog': {'$exists': True}}
-        ):
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(oid)}, {'$set': {'changelog': []}}
-            )
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(oid)},
-            {
-                '$push': {
-                    'changelog': {
-                        'key': field,
-                        'from': old,
-                        'to': new,
-                        'date': datetime.now(timezone.utc).replace(microsecond=0),
-                        'type': 'user',
-                        'user': ThreadLocal.get_current_user().email,
-                    }
-                }
-            },
-        )
-
-    def record_manual_update(self, field, old, new, oid):
-        if not self.get_collection_handle().find(
-            {'_id': ObjectId(oid), 'changelog': {'$exists': True}}
-        ):
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(oid)}, {'$set': {'changelog': []}}
-            )
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(oid)},
-            {
-                '$push': {
-                    'changelog': {
-                        'key': field,
-                        'from': old,
-                        'to': new,
-                        'date': datetime.now(timezone.utc).replace(microsecond=0),
-                        'type': 'manual',
-                        'user': 'copo@earlham.ac.uk',
-                    }
-                }
-            },
-        )
-
-    def record_barcoding_update(self, field, old, new, oid):
-        if not self.get_collection_handle().find(
-            {'_id': ObjectId(oid), 'changelog': {'$exists': True}}
-        ):
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(oid)}, {'$set': {'changelog': []}}
-            )
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(oid)},
-            {
-                '$push': {
-                    'changelog': {
-                        'key': field,
-                        'from': old,
-                        'to': new,
-                        'date': datetime.now(timezone.utc).replace(microsecond=0),
-                        'type': 'barcoding',
-                        'user': 'copo@earlham.ac.uk',
-                    }
-                }
-            },
-        )
-
     def update_accession(self, sample_accessions):
         for accession in sample_accessions:
             update_fields = {
@@ -1757,27 +1413,6 @@ class Sample(DAComponent):
                 },
                 {'$set': {'read.$.status': status, 'date_modified': dt}},
             )
-
-    '''
-    def is_associated_tol_project_update_required (self, profile_id, new_associated_tol_project):
-        # Determine if the 'associated_tol_project' field should be updated for unaccepted samples
-        is_update_required = False
-
-        record = self.get_collection_handle().find_one({'profile_id': str(profile_id), 'status': {'$ne': 'accepted'}},{'_id':0, 'associated_tol_project':1})
-
-        # If the record exists
-        if record:
-            existing_associated_tol_project = record.get('associated_tol_project', '')
-
-            if existing_associated_tol_project:
-                if existing_associated_tol_project != new_associated_tol_project:
-                        is_update_required = True
-            else:
-                # If the 'associated_tol_project' field is empty
-                # then, update it with the new value
-                is_update_required = True
-        return is_update_required
-    '''
 
     def update_associated_tol_project(self, profile_id, associated_tol_project):
         # Update the 'associated_tol_project' field for all samples that have not been accepted based on the 'profile_id'

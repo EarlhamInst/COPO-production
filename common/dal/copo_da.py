@@ -1,4 +1,3 @@
-import copy
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -10,9 +9,8 @@ from bson import ObjectId, regex
 from django.conf import settings
 from django.contrib.auth.models import User
 
-from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
+from common.dal.mongo_util import cursor_to_list
 from common.lookup.lookup import DB_TEMPLATES
-from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
 from common.utils.logger import logger
 
@@ -382,138 +380,15 @@ class Publication(DAComponent):
         )
 
 
-class TextAnnotation(DAComponent):
-    def __init__(self, profile_id=None, subcomponent=None):
-        super(TextAnnotation, self).__init__(
-            profile_id, "textannotation", subcomponent=subcomponent
-        )
-
-    def add_term(self, data):
-        data["file_id"] = ObjectId(data["file_id"])
-        id = self.get_collection_handle().insert_one(data)
-        return id.inserted_id
-
-    def get_all_for_file_id(self, file_id):
-        records = self.get_collection_handle().find({"file_id": ObjectId(file_id)})
-        return cursor_to_list_str(records, use_underscore_in_id=False)
-
-    def remove_text_annotation(self, id):
-        done = self.get_collection_handle().delete_one({"_id": ObjectId(id)})
-        return done
-
-    def update_text_annotation(self, id, data):
-        data["file_id"] = ObjectId(data["file_id"])
-        done = self.get_collection_handle().update_one(
-            {"_id": ObjectId(id)}, {"$set": data}
-        )
-        return done
-
-    def get_file_level_metadata_for_pdf(self, file_id):
-        docs = self.get_collection_handle().find({"file_id": ObjectId(file_id)})
-        if docs:
-            return cursor_to_list_str(docs)
-
-
-class MetadataTemplate(DAComponent):
-    def __init__(self, profile_id=None, subcomponent=None):
-        super(MetadataTemplate, self).__init__(
-            profile_id, "metadata_template", subcomponent=subcomponent
-        )
-
-    def update_name(self, template_name, template_id):
-        record = self.get_collection_handle().update_one(
-            {"_id": ObjectId(template_id)}, {"$set": {"template_name": template_name}}
-        )
-        record = self.get_by_id(template_id)
-        return record
-
-    def get_by_id(self, id):
-        record = self.get_collection_handle().find_one({"_id": ObjectId(id)})
-        return record
-
-    def update_template(self, template_id, data):
-        record = self.get_collection_handle().update_one(
-            {"_id": ObjectId(template_id)}, {"$set": {"terms": data}}
-        )
-        return record
-
-    def get_terms_by_template_id(self, template_id):
-        terms = self.get_collection_handle().find_one(
-            {"_id": ObjectId(template_id)}, {"terms": 1, "_id": 0}
-        )
-        return terms
-
-
 class Annotation(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Annotation, self).__init__(
             profile_id, "annotation", subcomponent=subcomponent
         )
 
-    def add_or_increment_term(self, data):
-        # check if annotation is already present
-        a = self.get_collection_handle().find_one(
-            {"uid": data["uid"], "iri": data["iri"], "label": data["label"]}
-        )
-        if a:
-            # increment
-            return self.get_collection_handle().update_one(
-                {"_id": a["_id"]}, {"$inc": {"count": 1}}
-            )
-        else:
-            data["count"] = 1
-            return self.get_collection_handle().insert_one(data).inserted_id
-
-    def decrement_or_delete_annotation(self, uid, iri):
-        a = self.get_collection_handle().find_one({"uid": uid, "iri": iri})
-        if a:
-            if a["count"] > 1:
-                # decrement
-                return self.get_collection_handle().update_one(
-                    {"_id": a["_id"]}, {"$inc": {"count": -1}}
-                )
-            else:
-                return self.get_collection_handle().delete_one({"_id": a["_id"]})
-        else:
-            return False
-
-    def get_terms_for_user_alphabetical(self, uid):
-        a = (
-            self.get_collection_handle()
-            .find({"uid": uid})
-            .sort("label", pymongo.ASCENDING)
-        )
-        return cursor_to_list(a)
-
-    def get_terms_for_user_ranked(self, uid):
-        a = (
-            self.get_collection_handle()
-            .find({"uid": uid})
-            .sort("count", pymongo.DESCENDING)
-        )
-        return cursor_to_list(a)
-
-    def get_terms_for_user_by_dataset(self, uid):
-        docs = self.get_collection_handle().aggregate(
-            [
-                {"$match": {"uid": uid}},
-                {"$group": {"_id": "$file_id", "annotations": {"$push": "$$ROOT"}}},
-            ]
-        )
-        data = cursor_to_list(docs)
-        return data
-
-
 class Person(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Person, self).__init__(profile_id, "person", subcomponent=subcomponent)
-
-    def get_people_for_profile(self):
-        docs = self.get_collection_handle().find({'profile_id': self.profile_id})
-        if docs:
-            return docs
-        else:
-            return False
 
     def create_sra_person(self):
         """
@@ -552,131 +427,6 @@ class Person(DAComponent):
         return
 
 
-class CGCore(DAComponent):
-    def __init__(self, profile_id=None, subcomponent=None):
-        super(CGCore, self).__init__(profile_id, "cgcore", subcomponent=subcomponent)
-
-    def get_component_schema(self, **kwargs):
-        """
-        function returns sub schema for a composite attribute
-        :param kwargs:
-        :return:
-        """
-        schema_fields = super(CGCore, self).get_component_schema()
-
-        if not schema_fields:
-            return list()
-
-        referenced_field = kwargs.get("referenced_field", str())
-        referenced_type = kwargs.get("referenced_type", str())
-
-        if referenced_field:  # resolve dependencies
-            schema_fields = [
-                x
-                for x in schema_fields
-                if 'dependency' in x and x['dependency'] == referenced_field
-            ]
-
-            if not schema_fields:
-                return list()
-
-            # add an attribute to capture the referenced field - mark this as hidden for UI purposes
-            dependent_record_label = 'dependency_id'
-            new_attribute = copy.deepcopy(schema_fields[-1])
-            new_attribute["id"] = new_attribute["id"].split(".")
-            new_attribute["id"][-1] = dependent_record_label
-            new_attribute["id"] = ".".join(new_attribute["id"])
-            new_attribute["control"] = 'text'
-            new_attribute["hidden"] = 'true'
-            new_attribute["required"] = True
-            new_attribute["help_tip"] = ''
-            new_attribute["label"] = ''
-            new_attribute["default_value"] = referenced_field
-            new_attribute["show_in_form"] = True
-            new_attribute["show_in_table"] = False
-            new_attribute["versions"] = [dependent_record_label]
-            schema_fields = [new_attribute] + schema_fields
-
-        if referenced_type:  # set field constraints
-            schema_df = CgCoreSchemas().resolve_field_constraint(
-                schema=schema_fields, type_name=referenced_type
-            )
-            columns = list(schema_df.columns)
-            schema_df = schema_df.astype(object).fillna('n/a')
-
-            schema_fields = schema_df.sort_values(by=['field_constraint_rank']).to_dict(
-                'records'
-            )
-
-            # delete non-relevant attributes
-            for item in schema_fields:
-                for k in columns:
-                    if item[k] == 'n/a':
-                        del item[k]
-
-        for item in schema_fields:
-            # set array types to string - child array types are accounted for by the parent
-            item["type"] = "string"
-
-        if schema_fields:
-            # add a mandatory label field - for lookups and uniquely identifying a sub-record
-            dependent_record_label = 'copo_name'
-            new_attribute = copy.deepcopy(schema_fields[-1])
-            new_attribute["id"] = new_attribute["id"].split(".")
-            new_attribute["id"][-1] = dependent_record_label
-            new_attribute["id"] = ".".join(new_attribute["id"])
-            new_attribute["control"] = 'text'
-            new_attribute["hidden"] = 'false'
-            new_attribute["field_constraint"] = 'required'
-            new_attribute["required"] = True
-            new_attribute["unique"] = True
-            new_attribute["help_tip"] = (
-                'Please provide a unique label for this dependent record.'
-            )
-            new_attribute["label"] = 'Label'
-            new_attribute["show_in_form"] = True
-            new_attribute["show_in_table"] = True
-            new_attribute["versions"] = [dependent_record_label]
-            new_attribute["field_constraint_rank"] = 1
-            schema_fields = [new_attribute] + schema_fields
-
-        return schema_fields
-
-    def get_all_records(self, sort_by='_id', sort_direction=-1, **kwargs):
-        doc = dict(deleted=helpers.get_not_deleted_flag())
-        if self.profile_id:
-            doc["profile_id"] = self.profile_id
-
-        referenced_field = kwargs.get("referenced_field", str())
-
-        if referenced_field:
-            doc["dependency_id"] = referenced_field
-
-        return cursor_to_list(
-            self.get_collection_handle().find(doc).sort([[sort_by, sort_direction]])
-        )
-
-    def save_record(self, auto_fields=dict(), **kwargs):
-        all_keys = [x.lower() for x in auto_fields.keys() if x]
-        schema_fields = self.get_component_schema()
-        schema_fields = [x for x in schema_fields if x["id"].lower() in all_keys]
-
-        schema_fields.append(dict(id="dependency_id", type="string", control="text"))
-        schema_fields.append(dict(id="date_modified", type="string", control="text"))
-        schema_fields.append(dict(id="deleted", type="string", control="text"))
-        schema_fields.append(dict(id="date_created", type="string", control="text"))
-        schema_fields.append(dict(id="profile_id", type="string", control="text"))
-
-        # get dependency id
-        dependency_id = [
-            v for k, v in auto_fields.items() if k.split(".")[-1] == "dependency_id"
-        ]
-        kwargs["dependency_id"] = dependency_id[0] if dependency_id else ''
-        kwargs["schema"] = schema_fields
-
-        return super(CGCore, self).save_record(auto_fields, **kwargs)
-
-
 class Stats(DAComponent):
     def __init__(self, profile=None, subcomponent=None):
         super(Stats, self).__init__(profile, "stats", subcomponent=subcomponent)
@@ -709,48 +459,6 @@ class Description(DAComponent):
             pass
         return doc
 
-    def create_description(
-        self,
-        stages=list(),
-        attributes=dict(),
-        profile_id=str(),
-        component=str(),
-        meta=dict(),
-        name=str(),
-    ):
-        self.component = component
-
-        fields = dict(
-            stages=stages,
-            attributes=attributes,
-            profile_id=profile_id,
-            component=component,
-            meta=meta,
-            name=name,
-            created_on=helpers.get_datetime(),
-        )
-
-        doc = self.DescriptionCollection.insert_one(fields)
-
-        # return inserted record
-        df = self.GET(str(doc.inserted_id))
-        return df
-
-    def edit_description(self, description_id, fields):
-        self.DescriptionCollection.update_one(
-            {"_id": ObjectId(description_id)}, {'$set': fields}
-        )
-
-    def delete_description(self, description_ids=list()):
-        object_ids = []
-        for id in description_ids:
-            object_ids.append(ObjectId(id))
-
-        self.DescriptionCollection.delete_many({"_id": {"$in": object_ids}})
-
-    def get_all_descriptions(self):
-        return cursor_to_list(self.DescriptionCollection.find())
-
     def get_all_records_columns(
         self, sort_by='_id', sort_direction=-1, projection=dict(), filter_by=dict()
     ):
@@ -759,56 +467,6 @@ class Description(DAComponent):
                 [[sort_by, sort_direction]]
             )
         )
-
-    def is_valid_token(self, description_token):
-        is_valid = False
-
-        if description_token:
-            if self.DescriptionCollection.find_one(
-                {"_id": ObjectId(description_token)}
-            ):
-                is_valid = True
-
-        return is_valid
-
-    def get_elapsed_time_dataframe(self):
-        pipeline = [
-            {
-                "$project": {
-                    "_id": 1,
-                    "diff_days": {
-                        "$divide": [
-                            {"$subtract": [helpers.get_datetime(), "$created_on"]},
-                            1000 * 60 * 60 * 24,
-                        ]
-                    },
-                }
-            }
-        ]
-        description_df = pd.DataFrame(
-            cursor_to_list(self.DescriptionCollection.aggregate(pipeline))
-        )
-
-        return description_df
-
-    def remove_store_object(self, object_path=str()):
-        if os.path.exists(object_path):
-            import shutil
-
-            shutil.rmtree(object_path)
-
-
-class Barcode(DAComponent):
-    def __init__(self, profile_id=None, subcomponent=None):
-        super(Barcode, self).__init__(profile_id, "barcode", subcomponent=subcomponent)
-
-    def add_sample_id(self, specimen_id, sample_id):
-        self.get_collection_handle().update_many(
-            {"specimen_id": specimen_id},
-            {"$set": {"sample_id": sample_id, "specimen_id": specimen_id}},
-            upsert=True,
-        )
-
 
 class EnaFileTransfer(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
@@ -853,12 +511,6 @@ class EnaFileTransfer(DAComponent):
     def get_processing_transfers(self):
         return self.get_collection_handle().find(
             {"transfer_status": {"$gt": 0}, "status": "processing"}
-        )
-
-    def set_processing(self, tx_ids):
-        self.get_collection_handle().update_many(
-            {"_id": {"$in": tx_ids}},
-            {"$set": {"status": "processing", "last_checked": helpers.get_datetime()}},
         )
 
     def claim_pending_transfer(self, tx_id):
@@ -947,21 +599,6 @@ class APIValidationReport(DAComponent):
         self.get_collection_handle().update_one(
             {"_id": ObjectId(report_id)}, {"$set": {"status": "failed", "content": msg}}
         )
-
-
-'''
-
-class TaggedSequenceChecklist(DAComponent):
-    def __init__(self, profile_id=None):
-        super(TaggedSequenceChecklist, self).__init__(
-            profile_id, "taggedSequenceChecklist")
-
-    def get_checklist(self, checklist_id):
-        return self.execute_query({"primary_id": checklist_id})
-
-    def get_checklists(self):
-        return self.get_all_records_columns(projection={"primary_id": 1, "name": 1, "description": 1})
-'''
 
 
 class CopoGroup(DAComponent):
@@ -1109,18 +746,6 @@ class CopoGroup(DAComponent):
                     p['selected'] = False
         return p_list
 
-    '''
-    def get_repos_for_group_info(self, uid, group_id):
-        g = CopoGroup().get_record(group_id)
-        docs = cursor_to_list(Repository().Repository.find({'users.uid': uid}))
-        for d in docs:
-            if d['_id'] in g['repo_ids']:
-                d['selected'] = True
-            else:
-                d['selected'] = False
-        return list(docs)
-    '''
-
     def get_users_for_group_info(self, group_id):
         group = CopoGroup().get_record(group_id)
         user_list = list()
@@ -1150,45 +775,11 @@ class CopoGroup(DAComponent):
             {'_id': ObjectId(group_id)}, {'$pull': {'member_ids': user_id}}
         )
 
-    def add_repo(self, group_id, repo_id):
-        return self.Group.update_one(
-            {'_id': ObjectId(group_id)}, {'$push': {'repo_ids': ObjectId(repo_id)}}
-        )
-
-    def remove_repo(self, group_id, repo_id):
-        return self.Group.update_one(
-            {'_id': ObjectId(group_id)}, {'$pull': {'repo_ids': ObjectId(repo_id)}}
-        )
-
-
 class DataFile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(DataFile, self).__init__(
             profile_id=profile_id, component="datafile", subcomponent=subcomponent
         )
-
-    def get_for_profile(self, profile_id):
-        docs = self.get_collection_handle().find({"profile_id": profile_id})
-        return docs
-
-    def get_by_file_id(self, file_id=None):
-        docs = None
-        if file_id:
-            docs = self.get_collection_handle().find_one(
-                {"file_id": file_id, "deleted": helpers.get_not_deleted_flag()}
-            )
-
-        return docs
-
-    def get_by_file_name_id(self, file_id=None):
-        docs = None
-        if file_id:
-            docs = self.get_collection_handle().find_one(
-                {"_id": ObjectId(file_id), "deleted": helpers.get_not_deleted_flag()},
-                {"name": 1},
-            )
-
-        return docs
 
     def get_image_file_names_by_specimen_id(self, specimen_ids):
         from .sample_da import Sample
@@ -1268,61 +859,6 @@ class DataFile(DAComponent):
         image_filenames = [f'/{x}' if 'media' in x else x for x in image_filenames]
         return image_filenames
 
-    def get_record_property(self, datafile_id=str(), elem=str()):
-        """
-        eases the access to deeply nested properties
-        :param datafile_id: record id
-        :param elem: schema property(key)
-        :return: requested property or some default value
-        """
-
-        datafile = self.get_record(datafile_id)
-        description = datafile.get("description", dict())
-        description_attributes = description.get("attributes", dict())
-        description_stages = description.get("stages", list())
-
-        property_dict = dict(
-            target_repository=description_attributes.get(
-                "target_repository", dict()
-            ).get("deposition_context", str()),
-            attach_samples=description_attributes.get("attach_samples", dict()).get(
-                "study_samples", str()
-            ),
-            sequencing_instrument=description_attributes.get(
-                "nucleic_acid_sequencing", dict()
-            ).get("sequencing_instrument", str()),
-            study_type=description_attributes.get("study_type", dict()).get(
-                "study_type", str()
-            ),
-            description_attributes=description_attributes,
-            description_stages=description_stages,
-        )
-
-        return property_dict.get(elem, str())
-
-    def add_fields_to_datafile_stage(self, target_ids, fields, target_stage_ref):
-
-        for target_id in target_ids:
-            # for each file in target_ids retrieve the datafile object
-            df = self.get_record(target_id)
-            # get the stage using list comprehension and add new fields
-            for idx, stage in enumerate(df['description']['stages']):
-                if 'ref' in stage and stage['ref'] == target_stage_ref:
-                    for field in fields:
-                        df['description']['stages'][idx]['items'].append(field)
-
-            # now update datafile record
-            self.get_collection_handle().update_one(
-                {'_id': ObjectId(target_id)},
-                {'$set': {'description.stages': df['description']['stages']}},
-            )
-
-    def update_file_level_metadata(self, file_id, data):
-        self.get_collection_handle().update_one(
-            {"_id": ObjectId(file_id)}, {"$push": {"file_level_annotation": data}}
-        )
-        return self.get_file_level_metadata_for_sheet(file_id, data["sheet_name"])
-
     def insert_sample_ids(self, file_name, sample_ids):
         self.get_collection_handle().update_one(
             {"name": file_name},
@@ -1340,36 +876,6 @@ class DataFile(DAComponent):
             {"name": file_name},
             {"$set": {"bioimage_name": bioimage_name, "file_location": bioimage_path}},
         )
-
-    def get_file_level_metadata_for_sheet(self, file_id, sheetname):
-
-        docs = self.get_collection_handle().aggregate(
-            [
-                {"$match": {"_id": ObjectId(file_id)}},
-                {"$unwind": "$file_level_annotation"},
-                {"$match": {"file_level_annotation.sheet_name": sheetname}},
-                {"$project": {"file_level_annotation": 1, "_id": 0}},
-                {"$sort": {"file_level_annotation.column_idx": 1}},
-            ]
-        )
-        return cursor_to_list(docs)
-
-    def delete_annotation(self, col_idx, sheet_name, file_id):
-        docs = self.get_collection_handle().update_one(
-            {"_id": ObjectId(file_id)},
-            {
-                "$pull": {
-                    "file_level_annotation": {
-                        "sheet_name": sheet_name,
-                        "column_idx": str(col_idx),
-                    }
-                }
-            },
-        )
-        return docs
-
-    def get_num_pending_samples(self, sub_id):
-        doc = self.get_collection_handle().find_one({"_id", ObjectId(sub_id)})
 
     def get_records_by_field(self, field, value):
         sub = self.get_collection_handle().find({field: value})
@@ -1620,91 +1126,3 @@ class EnaReadPlatformCollection(DAComponent):
                     {'value': instrument, 'label': instrument, 'platform': platform}
                 )
         return dropdown
-
-
-'''
-class EnaObject(DAComponent):
-    def __init__(self, profile_id=None):
-        super(EnaObject, self).__init__(profile_id, "enaObject")
-
-    def get_schema(self, target_id=str()):
-        if not target_id:
-            return dict(schema_dict=[],
-                        schema=[]
-                        )
-        taggedSeq = EnaObject(self.profile_id).get_record(target_id)
-        fields = []
-        if taggedSeq:
-            checklist = EnaChecklist().execute_query(
-                {"primary_id": taggedSeq["checklist_id"]})
-            if checklist:
-                for key, field in checklist[0].get("fields", {}).items():
-                    if taggedSeq.get(key, ""):
-                        field["id"] = key
-                        field["show_as_attribute"] = True
-                        field["label"] = field["name"]
-                        field.pop("name")
-                        field["control"] = "text"
-                        if field["type"] == "TEXT_AREA_FIELD":
-                            field["control"] = "textarea"
-
-                    fields.append(field)
-
-            return dict(schema_dict=fields,
-                        schema=fields
-                        )
-
-    def validate_and_delete(self, target_id=str(), target_ids=list()):
-        if not target_ids:
-            target_ids = []
-        if target_id:
-            target_ids.append(target_id)
-
-        tagged_seq_ids = [ObjectId(id) for id in target_ids]
-        result = self.execute_query({"_id": {"$in": tagged_seq_ids},  "$or": [{"accession": {
-                                    "$exists": True, "$ne": ""}}, {"status": {"$exists": True, "$ne": "pending"}}]})
-        if result:
-            return dict(status='error', message="One or more Ena objects have been accessed or scheduled to submit!")
-
-        self.get_collection_handle().delete_many(
-            {"_id": {"$in":   tagged_seq_ids}})
-        return dict(status='success', message="Ena objects have been deleted!")
-
-    def update_ena_object_processing(self, profile_id=str(), tagged_seq_ids=list()):
-        tagged_seq_obj_ids = [ObjectId(id) for id in tagged_seq_ids]
-        self.get_collection_handle().update_many({"profile_id": profile_id,  "_id": {"$in":   tagged_seq_obj_ids},  "$or": [{"status": {"$exists": False}}, {"status": "pending"}]},
-                                                 {"$set": {"status":  "processing"}})
-'''
-
-'''
-class Read(DAComponent):
-    def __init__(self, profile_id=None):
-        super(Read, self).__init__(profile_id, "read")
-
-    def get_schema(self, target_id):
-
-        if not target_id:
-            return dict(schema_dict=[], schemas=[])
-
-        read = Read(self.profile_id).get_record(target_id)
-        fields = []
-        if read:
-            checklist = EnaChecklist().execute_query(
-                {"primary_id": read["checklist_id"]})
-            if checklist:
-                for key, field in checklist[0].get("fields", {}).items():
-                    if read.get(key, ""):
-                        field["id"] = key
-                        field["show_as_attribute"] = True
-                        field["label"] = field["name"]
-                        field.pop("name")
-                        field["control"] = "text"
-                        if field["type"] == "TEXT_AREA_FIELD":
-                            field["control"] = "textarea"
-
-                    fields.append(field)
-
-            return dict(schema_dict=fields,
-                        schema=fields
-                        )
-'''

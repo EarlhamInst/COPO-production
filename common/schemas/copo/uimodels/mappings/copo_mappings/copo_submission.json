@@ -41,13 +41,7 @@
             "ref": "",
             "type": "string",
             "show_in_table": true,
-            "control": "select",
-            "option_values": {
-                "callback": {
-                    "function": "get_repository_options",
-                    "parameter": ""
-                }
-            }
+            "control": "text"
         },
         {
             "help_tip": "",

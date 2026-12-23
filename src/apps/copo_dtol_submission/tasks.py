@@ -30,15 +30,6 @@ def process_bioimage_submission(self):
     return True
 
 
-"""
-@app.task(bind=True,   base=CopoBaseClassForTask)
-def find_incorrectly_rejected_samples(self):
-    Logger().debug("Running find_incorrectly_rejected_samples")
-    Sample().find_incorrectly_rejected_samples()
-    return True
-"""
-
-
 @app.task(bind=True, base=CopoBaseClassForTask)
 def poll_missing_tolids(self):
     logger.debug("Running poll_missing_tolids")
@@ -51,15 +42,6 @@ def poll_asyn_ena_submission(self):
     logger.debug("Running poll_asyn_ena_submission")
     dtol.poll_asyn_ena_submission()
     return True
-
-
-"""
-@app.task(bind=True, base=CopoBaseClassForTask)
-def process_bioimage_housekeeping(self):
-    Logger().debug("Running process_bioimage_housekeeping")
-    dtol_bioimage.housekeeping_bioimage_archive()
-    return True
-"""
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)

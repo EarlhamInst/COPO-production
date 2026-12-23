@@ -274,13 +274,6 @@ class SchemaHandler:
             # component_schemas_df = schemas_df[schemas_df['component_name']== c]
             component_schemas_dict[c] = component_schemas_df.to_dict("records")
 
-        '''
-        components = schemas_df['component_name'].unique()
-        for c in components:
-            component_schemas_df = schemas_df[schemas_df['component_name']== c]
-            component_schemas_dict[c] = component_schemas_df.to_dict("records")
-        '''
-
         singlecell_dict = {}
         singlecell_dict["schemas"] = component_schemas_dict
         singlecell_dict["enums"] = enums_dict
@@ -534,15 +527,6 @@ class SchemaHandler:
                             elif type == "string":
                                 pass
 
-                                """ doesn't work 
-                                    if field["term_regex"]: 
-                                        #for i in range(5, 1000):
-                                        writer.sheets[sheet_name].data_validation(cell_start_end, {'validate': 'custom', 
-                                                                                                            'value': f'=REGEXTEST({column_letter}5, "{field["term_regex"]}")',
-                                                                                                            'error_title': 'Invalid value',
-                                                                                                            'error_message': f'Invalid value for {name}. {field["term_error_message"]}',
-                                                                                                            'ignore_blank': True})
-                                    """
                             elif type == "enum" and "choice" in field:
                                 data_validation_column_letter = get_column_letter(
                                     data_validation_column_index + 1
@@ -583,11 +567,6 @@ class SchemaHandler:
                     )
                     secret_sheet.protect()
                     secret_sheet.hide()
-
-                """
-                    for sheet in writer.sheets.values():
-                        sheet.autofit()
-                    """
 
             elif format == "jsonld":
 

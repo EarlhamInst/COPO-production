@@ -39,34 +39,6 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 Image.MAX_IMAGE_PIXELS = None
 
 
-'''
-def make_target_sample(sample):
-    # need to pop taxon info, and add back into sample_list
-    if not "species_list" in sample:
-        sample["species_list"] = list()
-    out = dict()
-    symbiont = sample.pop("SYMBIONT")
-    if symbiont.upper() not in ["SYMBIONT", "TARGET"]:
-        if symbiont:
-            out["SYMBIONT_SOP2dot2"] = symbiont
-        symbiont = "TARGET"
-
-    out["SYMBIONT"] = symbiont.upper()
-    out["TAXON_ID"] = sample.pop("TAXON_ID")
-    out["ORDER_OR_GROUP"] = sample.pop("ORDER_OR_GROUP")
-    out["FAMILY"] = sample.pop("FAMILY")
-    out["GENUS"] = sample.pop("GENUS")
-    out["SCIENTIFIC_NAME"] = sample.pop("SCIENTIFIC_NAME")
-    out["INFRASPECIFIC_EPITHET"] = sample.pop("INFRASPECIFIC_EPITHET")
-    out["CULTURE_OR_STRAIN_ID"] = sample.pop("CULTURE_OR_STRAIN_ID")
-    out["COMMON_NAME"] = sample.pop("COMMON_NAME")
-    out["TAXON_REMARKS"] = sample.pop("TAXON_REMARKS")
-    sample["species_list"].append(out)
-
-    return sample
-    '''
-
-
 def make_species_list(sample):
     # need to pop taxon info, and add back into sample_list
     if not "species_list" in sample:
@@ -152,27 +124,6 @@ class DtolSpreadsheet:
         # Get associated types as string separated by '|' symbol
         self.associated_type = " | ".join(associated_type_lst)
 
-        '''
-        # create list of required validators
-        required = dict(globals().items())["required_validators"]
-        for element_name in dir(required):
-            element = getattr(required, element_name)
-            if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
-                self.required_field_validators.append(element)
-        # create list of optional validators
-        optional = dict(globals().items())["optional_validators"]
-        for element_name in dir(optional):
-            element = getattr(optional, element_name)
-            if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
-                self.optional_field_validators.append(element)
-        # create list of taxon validators
-        optional = dict(globals().items())["taxon_validators"]
-        for element_name in dir(optional):
-            element = getattr(optional, element_name)
-            if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
-                self.taxon_field_validators.append(element)
-        '''
-
     def load_manifest(self, m_format):
 
         if self.profile_id is not None:
@@ -196,10 +147,6 @@ class DtolSpreadsheet:
                 self.data = self.data.loc[
                     :, ~self.data.columns.str.contains('^Unnamed')
                 ]
-                '''
-                for column in self.allowed_empty:
-                    self.data[column] = self.data[column].fillna("")
-                '''
                 length = len(self.data.index)
                 if length > 1000:
                     notify_frontend(
@@ -226,123 +173,6 @@ class DtolSpreadsheet:
                 logger.exception(e)
                 return False
             return True
-
-    """
-    def validate(self):
-        flag = True
-        errors = []
-        warnings = []
-        self.isupdate = False
-
-        try:
-            # get definitive list of mandatory DTOL fields from schema
-            s = json_to_pytype(lk.WIZARD_FILES["sample_details"], compatibility_mode=False)
-            self.fields = jp.match(
-                '$.properties[?(@.specifications[*] == "' + self.type.lower() + '" & @.required=="true" & @.manifest_version[*]== "' + self.current_schema_version + '")].versions[0]',
-                s)
-
-            # validate for required fields
-            for v in self.required_field_validators:
-                errors, warnings, flag, self.isupdate = v(profile_id=self.profile_id, fields=self.fields,
-                                                          data=self.data,
-                                                          errors=errors, warnings=warnings, flag=flag,
-                                                          isupdate=self.isupdate).validate()
-
-            # get list of all DTOL fields from schemas
-            self.fields = jp.match(
-                '$.properties[?(@.specifications[*] == ' + self.type.lower() + '"& @.manifest_version[*]=="' + self.current_schema_version + '")].versions[0]',
-                s)
-
-            # validate for optional dtol fields
-            for v in self.optional_field_validators:
-                errors, warnings, flag = v(profile_id=self.profile_id, fields=self.fields, data=self.data,
-                                           errors=errors, warnings=warnings, flag=flag).validate()
-
-            # send warnings
-            if warnings:
-                notify_frontend(data={"profile_id": self.profile_id},
-                                msg="<h2>Warnings</h2>" + "<br><br>".join(warnings),
-                                action="warning",
-                                html_id="warning_info2")
-            # if flag is false, compile list of errors
-            if not flag:
-                errors = list(map(lambda x: "<li>" + x + "</li>", errors))
-                errors = "".join(errors)
-
-                notify_frontend(data={"profile_id": self.profile_id},
-                                msg="<h4>" + self.file.name + "</h4><h2>Errors</h2><ol>" + errors + "</ol>",
-                                action="error",
-                                html_id="sample_info")
-                return False
-
-
-
-        except Exception as e:
-            l.exception(e)
-            error_message = str(e).replace("<", "").replace(">", "")
-            notify_frontend(data={"profile_id": self.profile_id}, msg="Server Error - " + error_message,
-                            action="error",
-                            html_id="sample_info")
-            raise
-
-        # if we get here we have a valid spreadsheet
-        notify_frontend(data={"profile_id": self.profile_id}, msg="Spreadsheet is valid. Please click <b>Finish</b> to complete the upload.",
-            action="success", html_id="sample_info")
-        notify_frontend(data={"profile_id": self.profile_id}, msg="", action="close", html_id="upload_controls")
-        notify_frontend(data={"profile_id": self.profile_id}, msg="", action="make_valid", html_id="sample_info")
-
-        return True
-    """
-
-    """
-    def validate_taxonomy(self):
-        ''' check if provided scientific name, TAXON ID,
-        family and order are consistent with each other in known taxonomy'''
-
-        errors = []
-        warnings = []
-        flag = True
-        try:
-            # validate for optional dtol fields
-            for v in self.taxon_field_validators:
-                errors, warnings, flag = v(profile_id=self.profile_id, fields=self.fields, data=self.data,
-                                           errors=errors, warnings=warnings, flag=flag).validate()
-
-            # send warnings
-            if warnings:
-                notify_frontend(data={"profile_id": self.profile_id},
-                                msg="<h2>Warnings</h2>" + "<br><br>".join(warnings),
-                                action="warning",
-                                html_id="warning_info")
-
-            if not flag:
-                errors = list(map(lambda x: "<li>" + x + "</li>", errors))
-                errors = "".join(errors)
-                notify_frontend(data={"profile_id": self.profile_id},
-                                msg="<h4>" + self.file.name + "</h4><h2>Errors</h2><ol>" + errors + "</ol>",
-                                action="error",
-                                html_id="sample_info")
-                return False
-
-            else:
-                return True
-
-        except HTTPError as e:
-
-            error_message = str(e).replace("<", "").replace(">", "")
-            notify_frontend(data={"profile_id": self.profile_id},
-                            msg="Service Error - The NCBI Taxonomy service may be down, please try again later.",
-                            action="error",
-                            html_id="sample_info")
-            return False
-        except Exception as e:
-            l.exception(e)
-            error_message = str(e).replace("<", "").replace(">", "")
-            notify_frontend(data={"profile_id": self.profile_id}, msg="Server Error - " + error_message,
-                            action="error",
-                            html_id="sample_info")
-            return False
-    """
 
     def check_image_names(self, files):
         # compare list of sample names with specimen ids already uploaded
@@ -614,10 +444,6 @@ class DtolSpreadsheet:
         except ValueError:
             sample_data = binary
         sample_data = sample_data.loc[:, ~sample_data.columns.str.contains('^Unnamed')]
-        '''
-        for column in self.allowed_empty:
-            self.data[column] = self.data[column].fillna("")
-        '''
         sample_data = sample_data.apply(lambda x: x.astype(str))
         sample_data = sample_data.apply(lambda x: x.str.strip())
 

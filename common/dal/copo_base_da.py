@@ -35,19 +35,6 @@ class DataSchemas:
             {"schemaName": schema, "schemaType": "UI"}
         )
 
-    """
-    @classmethod
-    def get_ui_template(cls):
-        try:
-            doc = cls.Schemas_Collection_Handler.find_one({"schemaName": cls.Schema, "schemaType": "UI"})
-            doc = doc["data"]
-        except Exception as e:
-            exception_message = "Couldn't retrieve component schema. " + str(e)
-            print(exception_message)
-            raise
-        return doc
-    """
-
     @classmethod
     def get_ui_template_node(cls, schema, identifier):
         doc = cls.get_ui_template(schema)
@@ -132,7 +119,6 @@ class DAComponent:
             source="copo.source",
             profile="copo.profile",
             submission="copo.submission",
-            repository="copo.repository",
             annotation="copo.annotation",
             assembly="copo.assembly",
             seqannotation="copo.seqannotation",

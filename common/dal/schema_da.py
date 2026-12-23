@@ -27,16 +27,6 @@ class Schemas(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Schemas, self).__init__(profile_id, "schemas", subcomponent=subcomponent)
 
-    """
-    def get_submission_repository(self, schema_name, checklist_id=str()):
-        if not checklist_id:
-            return []
-        checklist = self.get_checklists(schema_name, checklist_id)
-        if checklist:
-            repositories = checklist.get(checklist_id).get("submission_repository", "ena,zenodo")
-            return repositories.split(",")
-    """
-
     def get_checklists(self, schema_name, checklist_id=str()):
 
         projection = {"checklists": 1}
@@ -395,16 +385,6 @@ class SchemaRecords(DAComponent):
         fields = []
         data = {}
 
-        """
-        schema = schemas.get(self.subcomponent, [])
-        for term in schema:
-            field = {}
-            field["id"] = term["term_name"]
-            field["show_as_attribute"] = True
-            field["label"] = term["term_label"]
-            field["control"] = "text"
-            fields.append(field)
-        """
         identifier_map = Schemas().get_identifier_map(schemas=schemas)
         subcomponent_identifioer = identifier_map.get(self.subcomponent, "")
         if not subcomponent_identifioer:

@@ -105,13 +105,13 @@ def test_known_or_blank_term_repository_is_accepted(value):
 def test_each_repository_in_a_list_is_checked():
     sheets = {
         'data': data_sheet(
-            term('a_file', term_type='file', term_repository='zenodo, figshare')
+            term('a_file', term_type='file', term_repository='zenodo, dryad')
         ),
         'repositories': REPOSITORIES,
     }
 
     [warning] = schema_checks.check_term_repositories(sheets)
-    assert "'figshare'" in warning
+    assert "'dryad'" in warning
 
 
 def test_term_repository_is_reported_when_there_is_no_repositories_worksheet():

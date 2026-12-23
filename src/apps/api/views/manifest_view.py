@@ -575,77 +575,6 @@ def prefill_manifest_template(request):
         manifest_type, manifest_template_path, common_field_values_dataframe
     )
 
-    '''    
-    # Get all worksheets from the blank manifest
-    blank_manifest_dataframe = pd.read_excel(manifest_template_path, sheet_name=None, index_col=None)
-
-    # Get Metadata Entry worksheet
-    metadataEntry_worksheet = blank_manifest_dataframe['Metadata Entry']
-
-    # Get Data Validation worksheet
-    dataValidation_worksheet = blank_manifest_dataframe['Data Validation']
-
-    # Get OrganismPartDefinitions worksheet
-    organismPartDefinitions_worksheet = blank_manifest_dataframe['OrganismPartDefinitions']
-
-    # Get only the column names from the blank manifest
-    # Convert the list of column names into a dataframe
-    metadataEntry_worksheet_dataframe = pd.DataFrame(columns=metadataEntry_worksheet.columns)
-
-    # Remove Unnamed columns
-    metadataEntry_worksheet_dataframe = metadataEntry_worksheet_dataframe.loc[:,
-                                        ~metadataEntry_worksheet_dataframe.columns.str.startswith(
-                                            'Unnamed')]
-    # Remove NaNs columns
-    metadataEntry_worksheet_dataframe.dropna(axis=0, how='all', inplace=True)
-
-    # Get column names from the 'Data Validation' worksheet from the blank manifest
-    dataValidation_worksheet_dataframe = pd.DataFrame(columns=dataValidation_worksheet.columns, index=[0])
-
-    # Concatenate the common field and its common values with the respective column names
-    # from the blank manifest template
-    metadataEntry_worksheet_concatenation = pd.concat(
-        [metadataEntry_worksheet_dataframe, common_field_values_dataframe],
-        ignore_index=True)
-
-    bytesIO = BytesIO()
-
-    with pd.ExcelWriter(bytesIO, engine='xlsxwriter' ) as pandas_writer:  
-
-
-        # Add Metadata Entry worksheet to the generated manifest
-        # worksheet using data from the blank manifest worksheet
-        metadataEntry_worksheet_concatenation.to_excel(pandas_writer, index=False, startrow=0, sheet_name='Metadata Entry')
-
-        # Remove Unnamed columns
-        dataValidation_worksheet_dataframe = dataValidation_worksheet_dataframe.loc[:,
-                                            ~dataValidation_worksheet_dataframe.columns.str.startswith(
-                                                'Unnamed')]
-        # Remove NaNs columns
-        dataValidation_worksheet_dataframe.dropna(axis=0, how='all', inplace=True)
-
-        # Add Data Validation worksheet to the generated manifest
-        # worksheet using data from the blank manifest worksheet
-        dataValidation_worksheet.to_excel(pandas_writer, index=False, startrow=0, sheet_name='Data Validation')
-
-        # Add OrganismPartDefinitions worksheet to the generated manifest
-        # worksheet using datafrom the blank manifest worksheet
-        organismPartDefinitions_worksheet.to_excel(pandas_writer, index=False, startrow=0,
-                                                sheet_name='OrganismPartDefinitions')
-
-        # Auto-adjust width of each column within the worksheet
-        auto_adjust_excel_column_width(metadataEntry_worksheet_concatenation, pandas_writer, 'Metadata Entry')
-
-        auto_adjust_excel_column_width(dataValidation_worksheet, pandas_writer, 'Data Validation')
-
-        auto_adjust_excel_column_width(organismPartDefinitions_worksheet, pandas_writer, 'OrganismPartDefinitions')
-
-        # Apply a dropdown list to the desired columns
-        apply_dropdown_list(metadataEntry_worksheet_concatenation, pandas_writer, 'Metadata Entry',
-                        metadataEntry_worksheet_dataframe, dataValidation_worksheet_dataframe, manifest_type)
-
-        #pandas_writer.save() '''
-
     bytesIO.seek(0)
     excel_workbook = bytesIO.getvalue()
 
@@ -713,43 +642,6 @@ def apply_data_validation_to_column(
     return pandas_writer.sheets[sheet_name].data_validation(
         row_start_end, {'validate': 'list', 'source': data_validation_column}
     )
-
-    """
-    if "ORGANISM_PART" in column:
-        # Get dropdownlist from the first to last row of the column from the "Data Validation" worksheet
-        data_validation_column = organismPart_dataValidationColumn % (
-            dataValidation_worksheet_name,
-            dataValidation_worksheet_column_letter,
-            dataValidation_worksheet_column_letter,
-        )
-
-        return pandas_writer.sheets[sheet_name].data_validation(
-            row_start_end, {'validate': 'list', 'source': data_validation_column}
-        )
-    elif 'TISSUE_FOR_BARCODING' in column:
-        # Get dropdownlist from the first to last row of the column from the 'Data Validation' worksheet
-        data_validation_column = tissueForBarcoding_dataValidationColumn % (
-            dataValidation_worksheet_name,
-            dataValidation_worksheet_column_letter,
-            dataValidation_worksheet_column_letter,
-        )
-
-        return pandas_writer.sheets[sheet_name].data_validation(
-            row_start_end, {'validate': 'list', 'source': data_validation_column}
-        )
-    elif 'TISSUE_FOR_BIOBANKING' in column:
-
-        # Get dropdownlist from the first to last row of the column from the 'Data Validation' worksheet
-        data_validation_column = tissueForBiobanking_dataValidationColumn % (
-            dataValidation_worksheet_name,
-            dataValidation_worksheet_column_letter,
-            dataValidation_worksheet_column_letter,
-        )
-
-        return pandas_writer.sheets[sheet_name].data_validation(row_start_end,
-                                                                {'validate': 'list', 'source': data_validation_column})
-    """
-
 
 def apply_dropdown_list(
     dataframe,
@@ -965,17 +857,6 @@ def download_manifest(request, manifest_id):
             sample['SYMBIONT'] = sample['species_list'][0].get('SYMBIONT', 'TARGET')
         else:
             sample['SYMBIONT'] = 'TARGET'
-
-    # Special handling for 'POP_GENOMICS' associated project type
-    # The following code is no longer needed since 'RESEQUENCING' is now a valid value for
-    # 'PURPOSE_OF_SPECIMEN' as manifest v2.5
-    '''
-     for associated_type in  profile.get('associated_type', []) :
-         if associated_type.get('value', '') == 'POP_GENOMICS':
-             for sample in samples:
-                 if sample.get('PURPOSE_OF_SPECIMEN', []) == 'RESEQUENCING':
-                     sample['PURPOSE_OF_SPECIMEN'] = 'SHORT_READ_SEQUENCING'
-    '''
 
     # special handling for permit file
     sample_df = pd.DataFrame.from_records(samples)
