@@ -2,10 +2,10 @@ import pandas as pd
 from Bio import Entrez
 
 from common.dal.profile_da import Profile
+from common.repositories.ena.taxonomy import check_taxon_ena_submittable
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.services.ncbi import entrez_call
 from common.utils.notifications import notify_frontend
-from common.validators.helpers import check_taxon_ena_submittable
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg
@@ -43,10 +43,6 @@ class DtolEnumerationValidator(Validator):
 
     def validate(self):
         p_type = Profile().get_type(profile_id=self.profile_id).upper()
-        '''
-        if "DTOLENV" in p_type:
-            p_type = "DTOLENV"
-        '''
         Entrez.api_key = lookup.NIH_API_KEY
         # build dictionary of species in this manifest  max 200 IDs per query
         taxon_id_set = set([x for x in self.data['TAXON_ID'].tolist() if x])

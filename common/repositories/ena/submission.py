@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -883,18 +884,6 @@ class EnaSubmissionHelper:
 
         sra_samples = list()
 
-        # get datafiles attached to submission
-        # submission_record = self.collection_handle.find_one({"_id": ObjectId(self.submission_id)}, {"bundle": 1})
-        '''
-        bundle_samples = submission_record.get("bundle_samples", list())
-        samples = Sample(profile_id=self.profile_id).get_records(bundle_samples)
-
-        # get datafiles attached to submission
-        object_ids = []
-        for sample in samples:
-            datafile_ids = (sample.get("description", dict()).get("file_id", list()))
-            object_ids.extend([ObjectId(x.get("file_id", str())) for x in datafile_ids])
-        '''
         object_ids = [
             ObjectId(file_id) for id in self.bundle for file_id in id.split(",")
         ]
@@ -2187,10 +2176,6 @@ class EnaSubmissionHelper:
 
         for run in run_accessions:
             ET.SubElement(analysis, "RUN_REF").set("accession", run)
-        """
-        for experiment in experiment_accessions:
-            ET.SubElement(analysis, "EXPERIMENT_REF").set("accession", experiment)  
-        """
         analysis_type = ET.SubElement(analysis, "ANALYSIS_TYPE")
         ET.SubElement(analysis_type, "SEQUENCE_ANNOTATION")
         files = ET.SubElement(analysis, "FILES")
@@ -2478,30 +2463,6 @@ class EnaSubmissionHelper:
                 submission_type=submission_type,
                 output_dir=submission_folder,
             )
-            """
-        
-            test = ""
-            if "dev" in ena_service:
-                test = " -test "
-            #cli_path = "tools/reposit/ena_cli/webin-cli.jar"
-            submission_type = row.get("submission_type", "transcriptome")
-            webin_cmd = f"java -Xmx6144m -jar {ENA_CLI} -username {self.user_token} {WEBIN_CLI_PASSWORD_OPTION} {test} -context {submission_type} -manifest {str(manifest_path)} -validate -ascp"
-            
-            #qself.logging_debug(webin_cmd)
-            try:
-                self.logging_info('validating assembly submission')
-                output = subprocess.check_output(webin_cmd, stderr=subprocess.STDOUT, shell=True, env=webin_cli_env(self.pass_word))
-                self.logging_debug(output)
-                output = output.decode("ascii")
-                return_code = 0
-            except subprocess.CalledProcessError as cpe:
-                return_code = cpe.returncode
-                output = cpe.stdout
-                output = output.decode("ascii") + " ERROR return code " + str(return_code)
-
-            self.logging_debug(output)
-            #report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
-            """
             error = ""
             if return_code == 0:
                 self.logging_info("submitting assembly")

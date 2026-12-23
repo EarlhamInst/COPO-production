@@ -4,9 +4,9 @@ from django.conf import settings
 
 from common.dal.sample_da import Sample
 from common.repositories.ena.samples import get_webin_sample
+from common.repositories.ena.taxonomy import check_taxon_ena_submittable
 from common.services.ols import OntologyLookupUnavailable, check_ontology_term
 from common.utils.logger import logger
-from common.validators.helpers import check_taxon_ena_submittable
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg

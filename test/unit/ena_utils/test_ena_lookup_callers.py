@@ -19,7 +19,7 @@ import requests
 from django.core.management import CommandError
 
 from common.repositories.ena import synchroniser
-from common.validators import helpers as validator_helpers
+from common.repositories.ena import taxonomy as ena_taxonomy
 from src.apps.copo_core.management.commands import (
     add_missing_read_run_accessions,
     fix_missing_sample_relationships,
@@ -40,12 +40,12 @@ HUMAN = {
 
 def check_taxon(body=None, error=None, **kwargs):
     with mock.patch.object(
-        validator_helpers.ena_taxonomy,
+        ena_taxonomy,
         'fetch_taxon',
         side_effect=error,
         return_value=body,
-    ) as fetch, mock.patch.object(validator_helpers, 'logger'):
-        errors, taxinfo = validator_helpers.check_taxon_ena_submittable(
+    ) as fetch, mock.patch.object(ena_taxonomy, 'logger'):
+        errors, taxinfo = ena_taxonomy.check_taxon_ena_submittable(
             '9606', **kwargs
         )
     return errors, taxinfo, fetch
