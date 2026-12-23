@@ -268,7 +268,7 @@ def delete_copo_test_records(cutoff):
 def _delete_local_files(transfers):
     '''Delete local copies of data files whose transfer records are being deleted.
 
-    The `housekeeping_local_uploads` Celery task already finds copies of
+    The `housekeep_local_uploads` Celery task already finds copies of
     local data files through these records so, this function facilitates the deletion
     of them inside the `LOCAL_UPLOAD_PATH` directory only.
     '''

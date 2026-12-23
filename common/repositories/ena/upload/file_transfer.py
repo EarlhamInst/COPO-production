@@ -485,7 +485,7 @@ def make_transfer_record(
                 need_update = True
 
         # Re-download data files from S3 locally since data files deleted by
-        # `housekeeping_local_uploads` and flagged as archived are required
+        # `housekeep_local_uploads` and flagged as archived are required
         # for re-download.
         if (
             no_remote_location
@@ -1066,7 +1066,7 @@ def to_ena(user_details, tx, user=None):
         user_details.save()
 
 
-def housekeeping_local_uploads():
+def housekeep_local_uploads():
     """
     Housekeeping local uploads
     """
