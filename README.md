@@ -17,7 +17,7 @@ This repository builds on the work of the [COPO](https://github.com/collaborativ
 | Database                | PostgreSQL, MongoDB                               | Persistent data storage and querying                        |
 | Deployment & serving    | Docker, Docker Swarm, Nginx                       | Production-ready app serving and containerisation           |
 | Frontend technologies   | JavaScript (server-side), jQuery                  | Dynamic client-side behaviour and lightweight interactivity |
-| Testing & QA            | pytest, Selenium, CircleCI, Django Test Framework | Automated testing and browser interaction validation        |
+| Testing & QA            | pytest, Playwright, Django Test Framework         | Automated testing and browser interaction validation        |
 | DevOps / CI/CD          | GitHub Actions (CI/CD), Git                       | Version control and automated deployment pipelines          |
 | Data handling           | Pandas, NumPy, openpyxl / XlsxWriter              | Data manipulation and scientific computing                  |
 | File storage            | Django Storages, S3, MinIO, ECS (deprecated)      | Cloud-based file storage and management                     |
