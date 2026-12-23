@@ -54,6 +54,7 @@ def notify_frontend(
     msg=str(),
     data={},
     html_id="",
+    max_ellipsis_length=3,
     profile_id="",
     group_name='dtol_status',
 ):
@@ -62,6 +63,7 @@ def notify_frontend(
     :param profile_id:
     :param action:
     :param msg:
+    :param max_ellipsis_length: number of dots that the page animates after msg
     :return:
     """
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py
@@ -71,6 +73,7 @@ def notify_frontend(
         "message": msg,
         "data": data,
         "html_id": html_id,
+        "max_ellipsis_length": max_ellipsis_length,
     }
     channel_layer = get_channel_layer()
     send_to_group(channel_layer, group_name, event)
@@ -147,10 +150,11 @@ def notify_ena_object_status(
     action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
 ):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    if checklist_id.startswith("ERC"):
-        group_name = 'read_status_%s' % data["profile_id"]
-    else:
+    if checklist_id.startswith("ERT"):
         group_name = 'tagged_seq_status_%s' % data["profile_id"]
+    else:
+        # Considers `if checklist_id.startswith("ERC")`
+        group_name = 'read_status_%s' % data["profile_id"]
     event = {
         "type": "msg",
         "action": action,

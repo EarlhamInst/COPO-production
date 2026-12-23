@@ -11,6 +11,7 @@ from openpyxl.utils.cell import get_column_letter
 
 from common.dal.copo_da import EnaChecklist
 from common.dal.profile_da import Profile
+from common.repositories.ena import validators as required_validators
 from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.utils.helpers import (
