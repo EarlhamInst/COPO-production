@@ -45,7 +45,7 @@ def test_nothing_is_deleted_on_production():
 @override_settings(
     IS_TEST_ENVIRONMENT=True,
     REPOSITORY_UPLOAD_RETENTION_HOURS=24,
-    RECORD_RETENTION_HOURS=24 * 30,
+    RECORD_RETENTION_DAYS=30,
     REPOSITORY_LABELS={'ena': 'ENA', 'zenodo': 'Zenodo', 'other': 'Other'},
 )
 def test_every_repository_is_cleaned_even_if_one_fails():
@@ -73,12 +73,12 @@ def test_every_repository_is_cleaned_even_if_one_fails():
 
 
 @pytest.mark.parametrize('hours', [None, 0, -5])
-def test_records_are_kept_if_retention_is_never_or_below_one_hour(hours):
+def test_records_are_kept_if_retention_is_never_or_below_one_day(hours):
     ena = mock.Mock(return_value={})
     with override_settings(
         IS_TEST_ENVIRONMENT=True,
         REPOSITORY_UPLOAD_RETENTION_HOURS=24,
-        RECORD_RETENTION_HOURS=hours,
+        RECORD_RETENTION_DAYS=hours,
         REPOSITORY_LABELS={'ena': 'ENA'},
     ), mock.patch.dict(
         housekeeping.REPOSITORY_CLEAN_UPS, {'ena': ena}, clear=True
@@ -279,12 +279,12 @@ def no_admin_banner():
 
 
 @pytest.mark.parametrize(
-    'hours, duration', [(24, '24 hours'), (720, '30 days'), (36, '36 hours')]
+    'days, duration', [(1, '1 day'), (7, '7 days'), (30, '30 days')]
 )
 def test_test_instances_remind_users_that_submissions_are_deleted(
-    no_admin_banner, hours, duration
+    no_admin_banner, days, duration
 ):
-    with override_settings(IS_TEST_ENVIRONMENT=True, RECORD_RETENTION_HOURS=hours):
+    with override_settings(IS_TEST_ENVIRONMENT=True, RECORD_RETENTION_DAYS=days):
         banner = custom_context_template.copo_context(mock.Mock())['banner']
 
     assert (
@@ -293,13 +293,14 @@ def test_test_instances_remind_users_that_submissions_are_deleted(
     )
     assert banner.dismissible
     assert len(banner.header) <= 78  # Banner.header's maximum length
-    assert 'ENA and Zenodo' in banner.body
-    assert f'deleted after {duration}.' in banner.body
+    assert 'ENA' in banner.body
+    assert 'Zenodo' in banner.body
+    assert f'Test submissions are deleted after {duration} and' in banner.body
 
 
 @override_settings(
     IS_TEST_ENVIRONMENT=True,
-    RECORD_RETENTION_HOURS=None,
+    RECORD_RETENTION_DAYS=None,
     REPOSITORY_UPLOAD_RETENTION_HOURS=24,
 )
 def test_banner_when_records_are_kept(no_admin_banner):
@@ -447,10 +448,10 @@ def render_banner(banner):
 
 
 def test_the_test_instance_reminder_can_be_hidden():
-    with override_settings(IS_TEST_INSTANCE=True, RECORD_RETENTION_HOURS=24):
+    with override_settings(IS_TEST_INSTANCE=True, RECORD_RETENTION_DAYS=1):
         html = render_banner(custom_context_template.show_test_environment_banner())
 
-    assert 'submissions are deleted after 24 hours' in html
+    assert 'submissions are deleted after 1 day' in html
     assert 'global-warning-banner-dismiss' in html
     assert 'sessionStorage' in html
 

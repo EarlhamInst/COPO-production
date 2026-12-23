@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from django.conf import settings
 
-from common.schemas.utils.data_utils import join_with_and
+from common.schemas.utils.data_utils import duration, join_with_and
 from src.apps.copo_core.models import (
     Banner,
     Component,
@@ -34,20 +34,24 @@ def latest_message(request):
 def show_test_environment_banner():
     # On the local, demo and dev instances of COPO, a banner
     # will be displayed indicating that submissions made
-    # will be deleted after 24 hours
+    # will be deleted after 1 day
     repositories = join_with_and(settings.REPOSITORY_LABELS.values())
-    hours = settings.RECORD_RETENTION_HOURS
+    days = settings.RECORD_RETENTION_DAYS
 
-    if hours is None:
-        deleted = 'Data files uploaded to them are deleted after ' + _duration(
+    if days is None:
+        deleted = 'Data files uploaded to them are deleted after ' + duration(
             settings.REPOSITORY_UPLOAD_RETENTION_HOURS
         )
         header = 'This is a COPO test instance: submissions go to test services only'
     else:
-        deleted = f'Test submissions and data files uploaded to them are deleted after {_duration(hours)}'
+        deleted = (
+            f'Test submissions are deleted after {duration(days * 24)} and '
+            'data files uploaded to them are deleted after '
+            f'{duration(settings.REPOSITORY_UPLOAD_RETENTION_HOURS)}'
+        )
         header = (
             f'This is a COPO test instance: submissions are deleted after '
-            f'{_duration(hours)}'
+            f'{duration(days * 24)}'
         )
     return SimpleNamespace(
         header=header,
@@ -61,13 +65,6 @@ def show_test_environment_banner():
         # model cannot be hidden.
         dismissible=True,
     )
-
-
-def _duration(hours):
-    # e.g. '24 hours', '30 days'
-    if hours % 24 or hours == 24:
-        return f'{hours} hour' + ('s' if hours != 1 else '')
-    return f'{hours // 24} days'
 
 
 def copo_context(request):

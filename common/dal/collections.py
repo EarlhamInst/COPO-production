@@ -75,7 +75,7 @@ The `profile_id` field means that the collection is linked to its profile.
 It is used since the collection may not not have a date field for some 
 of its records.
 
-Records in these collections are deleted after `RECORD_RETENTION_HOURS`.
+Records in these collections are deleted after `RECORD_RETENTION_DAYS`.
 
 Local, demo and dev instances of COPO are regarded as test environments.
 '''

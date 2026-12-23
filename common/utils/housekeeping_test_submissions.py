@@ -1,5 +1,6 @@
 # Delete test submissions made by local, demo and dev
-# instances of COPO after 24 hours have passed.
+# instances of COPO after the days set by
+# `RECORD_RETENTION_DAYS` have passed.
 
 import ftplib
 import os
@@ -17,11 +18,12 @@ from common.utils.logger import logger
 
 def housekeep_test_submissions(now=None):
     '''
-    - Data files uploaded to test instance of
-      repositories are removed after `REPOSITORY_UPLOAD_RETENTION_HOURS`
+    - Data files uploaded to test environments
+      are deleted after the specified retention
+      period set by  `REPOSITORY_UPLOAD_RETENTION_HOURS`
 
     - Records in MongoDB database are also removed after
-      `RECORD_RETENTION_HOURS` or never if it is `None`
+      `RECORD_RETENTION_DAYS` or never if it is `None`
     '''
     if not settings.IS_TEST_ENVIRONMENT:
         logger.debug('Test submissions are not deleted on non-test instances')
@@ -31,7 +33,7 @@ def housekeep_test_submissions(now=None):
     upload_cutoff = now - timedelta(hours=settings.REPOSITORY_UPLOAD_RETENTION_HOURS)
     record_cutoff = _record_cutoff(now)
 
-    # Uploads and drafts of submissions whose records are deleted in this run
+    # Uploads and submission drafts whose records are deleted in this run
     # are deleted since they no longer can be matched to the current instance
     expiring = _expiring_submission_ids(record_cutoff) if record_cutoff else set()
     results = {}
@@ -57,19 +59,19 @@ def housekeep_test_submissions(now=None):
 def _record_cutoff(now):
     # Records created before this time are deleted.
     # Records regarded as `None` are retained.
-    hours = settings.RECORD_RETENTION_HOURS
+    days = settings.RECORD_RETENTION_DAYS
 
-    if hours is None:
+    if days is None:
         return None
 
-    if hours < 1:
+    if days < 1:
         logger.error(
-            f'`RECORD_RETENTION_HOURS` is {hours}: it must be at '
-            'least 1 so no records are deleted'
+            f'`RECORD_RETENTION_DAYS` is {days}: it must be at '
+            'least 1 day so no records are deleted'
         )
         return None
 
-    return now - timedelta(hours=hours)
+    return now - timedelta(days=days)
 
 
 # -- Submissions --

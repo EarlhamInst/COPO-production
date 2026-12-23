@@ -67,6 +67,14 @@ def convert_string_to_title_case(str):
     )
 
 
+def duration(hours):
+    # e.g. '1 day', '36 hours', '30 days'
+    if hours % 24:
+        return f'{hours} hour' + ('s' if hours != 1 else '')
+    days = hours // 24
+    return f'{days} day' + ('s' if days != 1 else '')
+
+
 def get_profile_type(profile_type):
     return profile_type.upper()
 
