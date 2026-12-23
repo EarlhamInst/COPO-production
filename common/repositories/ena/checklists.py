@@ -949,21 +949,5 @@ def write_manifest(
             editable_row_count=editable_row_count,
         )
 
-        # Add a worksheet called `field_descriptions` to manifest which
-        # show information like  name, label, description, mandatory,
-        # multiplicity and the full list of field dropdown menu options etc
-        sheet_name = 'field_descriptions'
-        df.to_excel(writer, sheet_name=sheet_name)
-
-        for column in df.columns:
-            column_length = max(
-                df[column].astype(object).fillna('').astype(str).map(len).max(),
-                len(column),
-            )
-            column_index = df.columns.get_loc(column) + 1
-            writer.sheets[sheet_name].set_column(
-                column_index, column_index, column_length
-            )
-
         # Protect `data_values` worksheet
         protect_worksheet(writer, "data_values", hide=True)
