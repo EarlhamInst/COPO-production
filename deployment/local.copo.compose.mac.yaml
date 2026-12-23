@@ -103,8 +103,8 @@ services:
       - DJANGO_SUPERUSER_PASSWORD=admin
       - DJANGO_SUPERUSER_USERNAME=admin
       - ECS_ACCESS_KEY_ID=${vault_ecs_access_key}
-      - ECS_ENDPOINT=http://minio.copodev.cyverseuk.org
-      - ECS_ENDPOINT_EXTERNAL=http://minio.copodev.cyverseuk.org
+      - ECS_ENDPOINT=http://minio:9000 # http://minio.copodev.cyverseuk.org
+      - ECS_ENDPOINT_EXTERNAL=http://localhost:9000 # http://minio.copodev.cyverseuk.org
       - ECS_SECRET_KEY=${vault_ecs_secret_key}
       - ENA_BROWSER_SERVICE=https://www.ebi.ac.uk/ena/browser/api # Has to be production ENA browser API endpoint
       - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
