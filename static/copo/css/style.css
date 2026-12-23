@@ -2016,27 +2016,6 @@ div.shown span.panel-details-control:before {
 }
 /* End of summary table styling*/
 
-/*help side panel styling*/
-span.side-help-trigger {
-  cursor: pointer;
-}
-
-span.side-help-trigger:before {
-  color: rgba(0, 0, 0, 1);
-  content: '\f067';
-  font-family: 'FontAwesome';
-  font-size: 14px;
-}
-
-div.shown span.side-help-trigger:before {
-  color: #db2828;
-  content: '\f068';
-  font-family: 'FontAwesome';
-  font-size: 14px;
-}
-
-/*end help side panel styling*/
-
 /*task panel*/
 .task-panel-noselected {
   color: #c93c00;
@@ -2178,11 +2157,6 @@ div.shown span.side-help-trigger:before {
 
 .template-section {
   margin-bottom: 5px;
-}
-
-#table-div-dataverse {
-  border: none;
-  margin-top: 20px;
 }
 
 .width300px {

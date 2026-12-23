@@ -371,33 +371,6 @@ function set_filter_checkboxes(accession_titles) {
   });
 }
 
-function place_accessions_task_buttons(componentMeta) {
-  // Place custom buttons on the table
-  if (!componentMeta.recordActions.length) {
-    return;
-  }
-
-  var table = $('#' + componentMeta.tableID).DataTable();
-
-  var customButtons = $('<span/>', {
-    style: 'padding-left: 15px;',
-    class: 'copo-table-cbuttons',
-  });
-
-  $(table.buttons().container()).append(customButtons);
-
-  componentMeta.recordActions.forEach(function (item) {
-    var actionBTN = $('.record-action-templates')
-      .find('.' + item)
-      .clone();
-    actionBTN.removeClass(item);
-    actionBTN.attr('data-table', componentMeta.tableID);
-    customButtons.append(actionBTN);
-  });
-
-  refresh_tool_tips();
-}
-
 function customise_accessions_table(table) {
   const componentMeta = get_component_meta($('#nav_component_name').val());
   const tableID = `#${componentMeta.tableID}`;
