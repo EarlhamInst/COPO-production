@@ -477,9 +477,8 @@ class Component(models.Model):
     schema_name = models.CharField(max_length=100, blank=True, null=True)
     group_name = models.CharField(max_length=100, blank=True, null=True)
     table_id = models.CharField(max_length=100)
-    upload_folder = models.CharField(
-        max_length=100, blank=True, null=True
-    )  # Name of folder for local file uploads
+    # Name of folder for local file uploads
+    upload_folder = models.CharField(max_length=100, blank=True, null=True)
     reverse_url = models.CharField(max_length=100, blank=True, null=True)
     widget_icon = models.CharField(max_length=100, blank=True, null=True)
     widget_icon_class = models.CharField(max_length=100, blank=True, null=True)
@@ -490,6 +489,7 @@ class Component(models.Model):
     tour_config = models.JSONField(default=dict, blank=True)
     # HTML shown in the 'Getting started' section of the component's page
     description = models.TextField(blank=True, null=True)
+    show_count = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name + " : " + self.title
@@ -510,10 +510,11 @@ class Component(models.Model):
         button_label=None,
         material_icon="",
         upload_folder="",
+        show_count=False,
     ):
         self.name = name.lower()
         self.title = title
-        self.button_label = f'Manage {title}' if button_label is None else button_label
+        self.button_label = title if button_label is None else button_label
         self.subtitle = subtitle
         self.widget_icon = widget_icon
         self.widget_colour = widget_colour
@@ -525,6 +526,7 @@ class Component(models.Model):
         self.base_component = base_component or self.name
         self.group_name = group_name
         self.upload_folder = upload_folder
+        self.show_count = show_count
         self.save()
         return self
 
@@ -536,7 +538,6 @@ class Component(models.Model):
         return Component.objects.all()
 
 
-# db.Profiles.updateMany({"associated_type.value":"BGE"},{"$set":{"associated_type.$":"BGE"}})
 class ProfileType(models.Model):
     class Meta:
         ordering = ['description']

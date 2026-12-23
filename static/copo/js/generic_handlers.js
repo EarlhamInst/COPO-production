@@ -3106,6 +3106,8 @@ function createComponentAnchor(item, profileId, isIconOnly = false) {
     $templateAnchor.removeClass('pcomponent-icon-template');
   } else {
     const $button = $templateAnchor.find('.pcomponent-button');
+    const $count = $button.find('.pcomponent-count');
+
     $button.addClass(item.color);
 
     if (item.materialIcon) {
@@ -3128,6 +3130,17 @@ function createComponentAnchor(item, profileId, isIconOnly = false) {
     $button
       .find('.pcomponent-name')
       .text(`${item.buttonLabel}${componentGroupName}`);
+
+    // Add count on profile component buttons
+    if (item.showCount) {
+      $count
+        .attr({ id: `${profileId}_${item.name}`, 'data-title': item.title })
+        .html('<i class="fa fa-spinner fa-pulse"></i>')
+        .prop('hidden', false);
+    } else {
+      $count.remove();
+    }
+
     $templateAnchor.removeClass('pcomponent-button-template');
   }
 

@@ -36,6 +36,12 @@ let $gridTotal;
 let tableId;
 let groups;
 
+// e.g. 348, 1.25K, 12.9K, 129K, 1.29M at most 5 characters
+const compactCount = new Intl.NumberFormat('en-GB', {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+});
+
 $(document).on('document_ready', function () {
   //****************************** Event handlers block *************************//
   componentName = $('#nav_component_name').val();
@@ -879,20 +885,20 @@ function sortProfileRecords(option) {
 }
 
 function doRenderProfileCounts(data) {
-  if (data.profiles_counts) {
-    const stats = data.profiles_counts;
+  const stats = data.profiles_counts;
 
-    for (let i = 0; i < stats.length; ++i) {
-      const statsId = stats[i].profileId + '_';
-      if (stats[i].counts) {
-        for (let k in stats[i].counts) {
-          if (stats[i].counts.hasOwnProperty(k)) {
-            const count_id = statsId + k;
-            $('#' + count_id).html(stats[i].counts[k]);
-          }
-        }
-      }
-    }
+  if (stats) {
+    stats.forEach(({ profile_id, counts }) => {
+      Object.entries(counts || {}).forEach(([component, count]) => {
+        const $count = $(`#${profile_id}_${component}`);
+        $count
+          .text(compactCount.format(count))
+          .attr(
+            'title',
+            `${$count.data('title')}: ${count.toLocaleString('en-GB')}`
+          );
+      });
+    });
   }
 }
 
