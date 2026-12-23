@@ -175,6 +175,55 @@ local, synchronous state) and to leave real side effects behind (an ENA
 sandbox submission; a Zenodo sandbox draft only if the run is interrupted
 before it deletes it).
 
+### Tests that need a ToLID test service
+
+Saving a new ERGA manifest and fully approving ERGA samples make 
+ToLID request for the specimens.
+
+`PUBLIC_NAME_SERVICE` is set to Sanger's **live** service
+(`id.tol.sanger.ac.uk`), even in the local Docker compose file, so 
+the tests below in `test_case_erga_project_submissions.py` will skip 
+while it is, even with `-e` set
+
+- `test_new_manifest_creates_samples`
+- `test_approved_samples_are_submitted_to_ena`
+- `test_reads_are_submitted_to_ena`
+- `test_assembly_is_submitted_to_ena`
+- `test_barcodes_are_submitted_to_ena`
+- `test_sequence_annotation_is_submitted_to_ena`
+
+The last four submit samples to ENA first because a read, assembly,
+barcode or annotation is only accepted with a sample that ENA assigns.
+
+To run them, set `PUBLIC_NAME_SERVICE` to a test service for `copo_web`, its
+Celery workers and `copo_playwright`.
+
+## Tree of Life test data
+
+Everyone in a profile's associated profile types is notified when its samples
+need approval. Given this, the ERGA tests add temporary associated profile types
+that only the browser test user belongs to then, delete them afterwards. The admin 
+tests do the same with temporary users and a temporary sequencing centre.
+
+Use `ErgaProfile` and `ErgaManifest` (`e2e/utils/tol_helpers.py`) for new Tree 
+of Life (ToL) tests instead of real types like BGE or Bioblitz. `ErgaManifest` 
+also gives the samples new IDs in every run because samples are looked up up 
+by `TUBE_OR_WELL_ID` across all profiles.
+
+ERGA tests need Celery beat and a Celery worker running because they validate 
+manifests in the background. A worker that validates several manifests at 
+once can fail and leave the page on "Loading" so, tests must run one after 
+the other. `pytest` does that by default and a lock in `conftest.py` makes 
+a second run, or extra `pytest-xdist` workers (`-n`), wait until the first 
+has finished.
+
+The default reads, assembly, barcoding and sequence annotation tests use
+`accepted_samples` which are samples with made-up accessions so, that they 
+never need ENA. They check the forms, manifests and saved records.
+Saving reads, an assembly or annotation that isn't held back by 
+`set_submission_in_progress()` will make Celery send it to ENA so, only 
+`external` tests are allowed to do that.
+
 ## Watching a test live
 
 While a test is running, you can watch the actual browser instead of
@@ -227,7 +276,32 @@ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_lo
 **Profile** (`test_case_profile.py`)
 
 ```bash
+# Entire file
+test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_profile.py --headed
+
 test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_profile.py::test_create_and_delete_biodata_profile --headed
+```
+
+**Data file upload** (`test_case_files.py`)
+
+```bash
+test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_files.py --headed
+```
+
+**ERGA submissions** (`test_case_erga_project_submissions.py`): sample manifests, permits and approval, then reads, assemblies, barcodes and sequence annotations
+
+```bash
+# Entire file
+test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py --headed
+
+# Reads, assembly, barcoding or annotation workflow (combined)
+test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py -k assembly --headed
+```
+
+**Assigning groups, sequencing centres and associated profile types** (`test_case_admin.py`)
+
+```bash
+test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_admin.py --headed
 ```
 
 **Single-cell submission** (`test_case_singlecell_submission_journey.py`)
