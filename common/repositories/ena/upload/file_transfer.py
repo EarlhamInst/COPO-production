@@ -1036,6 +1036,7 @@ def _resolve_transfer_credentials(tx):
 def to_ena(user_details, tx, user=None):
     kwargs = dict(profile_id=tx.get("profile_id", ""))
     creds = _resolve_transfer_credentials(tx)
+
     if creds:
         kwargs["webin_user"] = creds.get("webin_user")
         kwargs["webin_password"] = creds.get("password")

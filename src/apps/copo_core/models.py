@@ -488,7 +488,7 @@ class Component(models.Model):
     recordaction_buttons = models.ManyToManyField(RecordActionButton, blank=True)
     title_buttons = models.ManyToManyField(TitleButton, blank=True)
     tour_config = models.JSONField(default=dict, blank=True)
-    # HTML shown in the "Getting started" section of the component's page
+    # HTML shown in the 'Getting started' section of the component's page
     description = models.TextField(blank=True, null=True)
 
     def __str__(self):

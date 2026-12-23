@@ -35,9 +35,9 @@ if ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES:
 IS_TEST_ENVIRONMENT = ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES
 
 # Number of hours to retain records of test submissions in MongoDB database.
-# The RECORD_RETENTION_HOURS environment variable is set as 24 if it is 
+# The RECORD_RETENTION_HOURS environment variable is set as 24 if it is
 # not set and can be set to 'never' to keep the records.
-# It is never used on the production environment where it is `None` so 
+# It is never used on the production environment where it is `None` so
 # that nothing is deleted
 RECORD_RETENTION_HOURS = None
 if IS_TEST_ENVIRONMENT:
@@ -279,6 +279,6 @@ IMAGE_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.tiff', '.bmp']
 # Number of days to retain local data file uploads before deleting them
 LOCAL_UPLOAD_HOUSEKEEPING_DAYS = 3
 
-# Number of hours to retain data files uploaded to repositories 
+# Number of hours to retain data files uploaded to repositories
 # on local, demo, and dev instances of COPO
 REPOSITORY_UPLOAD_RETENTION_HOURS = 24

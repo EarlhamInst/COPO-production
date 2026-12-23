@@ -183,7 +183,7 @@ $(document).on('document_ready', function () {
     const profileStatus = $(e)
       .closest('.copo-records-panel')
       .attr('study-status');
-    
+
     alert(profileStatus);
 
     if (profileStatus == undefined) {
@@ -226,7 +226,9 @@ $(document).on('document_ready', function () {
           return;
         }
 
-        const result = confirm('Are you sure that you would like to publish the study?');
+        const result = confirm(
+          'Are you sure that you would like to publish the study?'
+        );
 
         if (result) {
           const url = `/copo/copo_profile/${profileId}/release_study`;
@@ -238,7 +240,7 @@ $(document).on('document_ready', function () {
               $(`#studyReleaseDate_${profileId}`).html(
                 data['study_release_date']
               );
-              
+
               // Hide the 'Publish study' button after the study has been published
               $el.hide();
             })
@@ -249,7 +251,6 @@ $(document).on('document_ready', function () {
       }
     }
   });
-  
 
   // Toggle the visibility of the button to
   // sort in ascending order or descending order
@@ -452,7 +453,7 @@ function initialiseProfileActionsPopover() {
             return;
           }
           const $button = $(
-          `<button id="${item}" class="popover-action-btn popover-action-btn-teal action" title="${action.title}"
+            `<button id="${item}" class="popover-action-btn popover-action-btn-teal action" title="${action.title}"
             data-action-type="${action.action}" data-profile-id="${profileId}">
             <i class="${action.icon_class}"></i>${action.label}
           </button>`
@@ -906,7 +907,9 @@ function displayLegend(legendData) {
   const $group = $legend.find('.component-legend-group');
 
   // Sort alphabetically by acronym then build legend items
-  legendData.sort((a, b) => a.profileTypeAcronym.localeCompare(b.profileTypeAcronym));
+  legendData.sort((a, b) =>
+    a.profileTypeAcronym.localeCompare(b.profileTypeAcronym)
+  );
 
   legendData.forEach((element) => {
     // Avoid duplicate legend data
@@ -933,7 +936,8 @@ function displayLegend(legendData) {
     $group.append($item);
 
     // Add popover with expanded name and description (must be in DOM first)
-    const popoverContent = element.profileTypeDescription || element.profileType;
+    const popoverContent =
+      element.profileTypeDescription || element.profileType;
     $item.find('.component-legend-info-icon').webuiPopover({
       title: element.profileType,
       content: `<div class="webpop-content-div">${popoverContent}</div>`,
@@ -1065,7 +1069,8 @@ function setProfileGridHeading(grids) {
             profileType: acronym,
             profileTypeAcronym: 'SHARED',
             profileTypeColour: colour,
-            profileTypeDescription: 'Profiles that other users have shared with you.',
+            profileTypeDescription:
+              'Profiles that other users have shared with you.',
           };
         } else {
           acronym = profileType.toUpperCase();

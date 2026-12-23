@@ -660,7 +660,6 @@ function showgeneraldetails(item, dataObject, schema, lblField) {
  * @param {jQuery} eventTarget         - The element to which the popover is attached.
  */
 function resolve_element_view(recordId, associatedComponent, eventTarget) {
-
   if (associatedComponent == '') {
     return false;
   }
@@ -2389,25 +2388,26 @@ function refresh_multisearch() {
  * Re-render Select2 searchable dropdown menu options,
  * 'has-data' attribute and 'has-data-indicator' class
  */
-function refreshSelect2(payload){ 
-  const optionId = payload?.checklist_id || $('#checklist_id').find(':selected').val();
+function refreshSelect2(payload) {
+  const optionId =
+    payload?.checklist_id || $('#checklist_id').find(':selected').val();
   const $select = $('.searchable-select');
 
-  if (!$select.length || optionId === undefined || typeof optionId !== 'string') {
+  if (
+    !$select.length ||
+    optionId === undefined ||
+    typeof optionId !== 'string'
+  ) {
     return;
   }
 
   if (payload?.action === 'save') {
     $select.find(`option[value="${optionId}"]`).attr('data-has-data', 'true');
-    
-   
   }
 
-  // Only remove the 'has-data' attribute and 'has-data-indicator' class 
+  // Only remove the 'has-data' attribute and 'has-data-indicator' class
   // if there is no more data in the table
-  if (
-    payload?.dataLength === 0 && payload?.action.includes('delete')
-  ) {
+  if (payload?.dataLength === 0 && payload?.action.includes('delete')) {
     $select.find(`option[value="${optionId}"]`).removeAttr('data-has-data');
 
     const $container = $select.data('select2').$container;
@@ -2418,9 +2418,9 @@ function refreshSelect2(payload){
       .removeClass('has-data-indicator');
   }
 
-   requestAnimationFrame(() => {
-     $select.trigger('change');
-   });
+  requestAnimationFrame(() => {
+    $select.trigger('change');
+  });
 }
 
 // ═══ AUTOCOMPLETE ═════════════════════════════════════════════════════════════
@@ -2795,7 +2795,6 @@ function format_camel_case(xter) {
  * @returns {jQuery} A jQuery-wrapped `<table>` element.
  */
 function build_description_display(data) {
-
   var resolvedTable = $('<table/>');
 
   for (var j = 0; j < data.description.columns.length; ++j) {
@@ -2997,7 +2996,10 @@ function setComponentIcon(componentName) {
 
   if (component && $componentIcon.length) {
     if (component.materialIcon) {
-      $componentIcon.removeClass('ui icon').addClass(`material-symbols-outlined ${component.color}`).text(component.materialIcon);
+      $componentIcon
+        .removeClass('ui icon')
+        .addClass(`material-symbols-outlined ${component.color}`)
+        .text(component.materialIcon);
     } else {
       $componentIcon.addClass(`${component.semanticIcon} ${component.color}`);
     }
@@ -3092,7 +3094,12 @@ function createComponentAnchor(item, profileId, isIconOnly = false) {
 
   if (isIconOnly) {
     if (item.materialIcon) {
-      $icon.removeClass('ui icon').addClass(`material-symbols-outlined pcomponent-material-icon ${item.color}`).text(item.materialIcon);
+      $icon
+        .removeClass('ui icon')
+        .addClass(
+          `material-symbols-outlined pcomponent-material-icon ${item.color}`
+        )
+        .text(item.materialIcon);
     } else {
       $icon.addClass(`${item.color} ${item.semanticIcon}`);
     }
@@ -3100,13 +3107,24 @@ function createComponentAnchor(item, profileId, isIconOnly = false) {
   } else {
     const $button = $templateAnchor.find('.pcomponent-button');
     $button.addClass(item.color);
+
     if (item.materialIcon) {
-      $button.find('.pcomponent-icon').removeClass('pcomponent-icon').addClass('material-symbols-outlined pcomponent-material-icon pcomponent-icon').text(item.materialIcon);
-      $icon.removeClass('pcomponent-icon').addClass('material-symbols-outlined pcomponent-material-icon').text(item.materialIcon);
+      $button
+        .find('.pcomponent-icon')
+        .removeClass('pcomponent-icon')
+        .addClass(
+          'material-symbols-outlined pcomponent-material-icon pcomponent-icon'
+        )
+        .text(item.materialIcon);
+      $icon
+        .removeClass('pcomponent-icon')
+        .addClass('material-symbols-outlined pcomponent-material-icon')
+        .text(item.materialIcon);
     } else {
       $button.find('.pcomponent-icon').addClass(item.iconClass);
       $icon.addClass(item.iconClass);
     }
+
     $button
       .find('.pcomponent-name')
       .text(`${item.buttonLabel}${componentGroupName}`);
@@ -3214,10 +3232,12 @@ function generate_component_control(componentName, profile_type) {
 
   //add profile title
   const $profileTitleElement = $('#profile_title');
-  if ($profileTitleElement.length && !invalidValues.includes($profileTitleElement.val().toLowerCase())) {
-    const tourId =
-      profile_type ?
-        profile_type_def[profile_type.toLowerCase()]?.tourId || ''
+  if (
+    $profileTitleElement.length &&
+    !invalidValues.includes($profileTitleElement.val().toLowerCase())
+  ) {
+    const tourId = profile_type
+      ? profile_type_def[profile_type.toLowerCase()]?.tourId || ''
       : '';
     let profileTitle = $profileTitleElement.val();
     let $profileTitleDiv = $('<div/>', {
@@ -4011,7 +4031,7 @@ function get_collapsible_panel() {
  *   them below the trigger button.
  * - Repositions visible dropdown menus on window scroll or resize.
  * - Initialises Select2 on `.searchable-select` elements and renders options
- *   including ones that start with `●` which is a red dot/circle/bullet symbol 
+ *   including ones that start with `●` which is a red dot/circle/bullet symbol
  *   to indicate uploaded data.
  */
 function renderOption(data) {
@@ -4257,18 +4277,17 @@ function confirmCloseDialog(triggerDialogOrEvent) {
     triggerDialogOrEvent.stopPropagation();
   }
 
-  // If alert is visible, 'Submit' button is disabled 
+  // If alert is visible, 'Submit' button is disabled
   // or 'Finish' button is disabled, skip confirmation
   const $modalAlert = $('.modal .alert, .modal .sample-alert');
   const isModalAlertVisible =
-     $modalAlert.is(':visible') &&
-     $modalAlert.text().trim() !== '';
-  
+    $modalAlert.is(':visible') && $modalAlert.text().trim() !== '';
+
   const isFinishButtonDisabled = $(
     '.modal-footer .btn-finish, .modal-footer .btn-submit'
   ).is(':disabled');
   const targetDialog = getTargetDialog(triggerDialogOrEvent);
-  
+
   if (!isModalAlertVisible || isFinishButtonDisabled) {
     // Skip confirmation
     closeDialog(targetDialog);
@@ -4421,7 +4440,7 @@ function moveComponentInfoToTabContent() {
         return this.nodeType === 3; // text nodes
       })
       .wrap('<span class="alert-message"></span>');
-    
+
     // Observe style changes to add/remove 'in' class for fade effect
     const observer = new MutationObserver((mutationsList) => {
       mutationsList.forEach((mutation) => {

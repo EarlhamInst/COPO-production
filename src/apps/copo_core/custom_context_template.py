@@ -32,12 +32,12 @@ def latest_message(request):
 
 
 def show_test_environment_banner():
-    # On the local, demo and dev instances of COPO, a banner 
-    # will be displayed indicating that submissions made 
+    # On the local, demo and dev instances of COPO, a banner
+    # will be displayed indicating that submissions made
     # will be deleted after 24 hours
     repositories = join_with_and(settings.REPOSITORY_LABELS.values())
     hours = settings.RECORD_RETENTION_HOURS
-    
+
     if hours is None:
         deleted = 'Data files uploaded to them are deleted after ' + _duration(
             settings.REPOSITORY_UPLOAD_RETENTION_HOURS
@@ -56,8 +56,8 @@ def show_test_environment_banner():
             f'{deleted}.'
             '\n\nUse the production website for real submissions.'
         ),
-        # Users can hide this test environment banner until they 
-        # close the browser tab but banners from the `Banner` 
+        # Users can hide this test environment banner until they
+        # close the browser tab but banners from the `Banner`
         # model cannot be hidden.
         dismissible=True,
     )
@@ -74,10 +74,10 @@ def copo_context(request):
     # Get active banners
     banner_objects = Banner.objects.filter(active=True)
     banner = banner_objects[0] if banner_objects else None
-    
+
     # Display a banner reminding users who use the local, demo and dev
     # instances of COPO that test submissions will be deleted.
-    # This will only be displayed if no other banner from 
+    # This will only be displayed if no other banner from
     # the `Banner` model is active
     if not banner and settings.IS_TEST_ENVIRONMENT:
         banner = show_test_environment_banner()

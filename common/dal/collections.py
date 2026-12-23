@@ -11,11 +11,11 @@
 
 - Collections and their respective date fields listed in
   `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` are used to determine which
-  records should be deleted after non-production (local, demo, dev) 
+  records should be deleted after non-production (local, demo, dev)
   submissions have passed the retention period.
-  
+
 - Each collection in `COMPONENT_COLLECTIONS` must be in either
-  `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` or 
+  `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` or
   `COLLECTIONS_KEPT_ON_TEST_ENVIRONMENTS`.
 '''
 
