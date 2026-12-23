@@ -12,10 +12,6 @@ import django
 # read settings at import time (common.lookup.resolver needs BASE_DIR), so this
 # has to run first, at conftest import, not inside a fixture.
 #
-# Done here rather than left to pytest.ini's DJANGO_SETTINGS_MODULE because
-# that key is only read by the pytest-django plugin, which lives in dev.txt and
-# so is absent from the deployed image. Doing it ourselves keeps the unit suite
-# runnable anywhere, with no dependency beyond pytest itself.
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'src.main_config.settings.test')
 django.setup()
 

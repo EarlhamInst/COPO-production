@@ -3,7 +3,10 @@
 black==26.12.0
 isort==9.0.2
 playwright==1.66.0
+ptpython==3.0.32
+pytest==9.2.0
+# Raises `PytestRemovedIn10Warning` if not included 
+# because `pytest-playwright` would fallback 
+# to `base_url` fixture class
 pytest-base-url==2.1.0
-pytest-django==4.14.0
 pytest-playwright==0.10.0
-pytest-xdist==3.8.0
