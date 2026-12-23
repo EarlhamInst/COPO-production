@@ -12,7 +12,6 @@ from django.db.models import Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
-from jsonpickle import encode
 from rest_framework import status
 
 from common.dal.assembly_da import Assembly
@@ -36,6 +35,7 @@ from common.utils.helpers import (
     get_current_user,
     get_group_membership_as_string,
 )
+from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 from src.apps.api.views.general import *
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
@@ -189,7 +189,7 @@ def forward_to_info(request):
 def get_profile_counts(request):
     profile_id = request.session["profile_id"]
     counts = ProfileInfo(profile_id).get_counts()
-    return HttpResponse(encode(counts))
+    return JsonResponse(counts, encoder=JsonEncoder)
 
 
 @login_required
@@ -306,8 +306,7 @@ def _core_visualize(request):
     if task in task_dict:
         context = task_dict[task]()
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -398,12 +397,7 @@ def copo_forms(request):
                 "message": f"The form could not be built. {error}",
             }
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    status = context.get("action_feedback", dict()).get("status", "success")
-    if status == "success" or status == "warning":
-        return HttpResponse(status=200, content=out, content_type='application/json')
-
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 """
@@ -440,8 +434,7 @@ def copo_admin(request):
     context = dict()
     task = request.POST.get("task", str())
 
-    out = jsonpickle.encode(context)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -753,7 +746,7 @@ def handler403(request, message="You lack permission to view this resource."):
 def get_source_count(self):
     profile_id = data_utils.get_current_request().session['profile_id']
     num_sources = ProfileInfo(profile_id).source_count()
-    return HttpResponse(encode({'num_sources': num_sources}))
+    return JsonResponse({'num_sources': num_sources}, encoder=JsonEncoder)
 
 
 @login_required
@@ -784,7 +777,7 @@ def search_copo_components(request, data_source):
         referenced_field=referenced_field,
     ).broker_component_search()
 
-    return HttpResponse(jsonpickle.encode(data), content_type='application/json')
+    return JsonResponse(data, encoder=JsonEncoder)
 
 
 @login_required

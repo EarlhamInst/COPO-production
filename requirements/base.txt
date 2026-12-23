@@ -93,7 +93,6 @@ Jinja2==3.1.6
 jsonpath-ng==1.17.0
 # jsonpath-rw==1.4.0
 # jsonpath-rw-ext==1.2.2
-jsonpickle==4.1.4
 jsonref==1.1.0
 #jsonschema==4.17.3
 #jupyter==1.0.0
