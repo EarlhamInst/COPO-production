@@ -127,6 +127,7 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
+    'src.main_config.static_finders.StaticRootFinder',
 )
 
 SOCIALACCOUNT_PROVIDERS = {
