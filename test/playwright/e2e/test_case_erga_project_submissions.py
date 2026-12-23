@@ -93,7 +93,9 @@ def test_valid_manifest_can_be_submitted(
     assert erga_profile.get_samples() == []
 
 
-def test_invalid_manifest_is_rejected(page: Page, erga_profile, manifest):
+def test_invalid_manifest_is_rejected(
+    page: Page, ena_dev_sandbox, erga_profile, manifest
+):
     path = manifest.write(SPECIMEN_ID='WRONG_PREFIX_1')
     upload_erga_manifest(page, erga_profile, path)
 
