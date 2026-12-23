@@ -14,10 +14,10 @@ from common.repositories.ena import samples
 
 @pytest.fixture(autouse=True)
 def no_sleep():
-    with mock.patch.object(samples.time, 'sleep') as sleep, mock.patch.object(
+    with mock.patch.object(samples, 'time') as time, mock.patch.object(
         samples, 'logger'
     ):
-        yield sleep
+        yield time.sleep
 
 
 def test_accessions_are_posted_with_the_browser_options():

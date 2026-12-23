@@ -1,9 +1,12 @@
 '''Unit test that ENA's credential provider is registered.
 
-Providers register themselves when their module is imported, so
-common/repositories/base/__init__.py must import ENA's. That import looks unused
-and is easy to remove by mistake. Without it, submissions and file transfers to
-ENA fail with "No credential provider registered for repository 'ena'".
+Providers register themselves when their module is imported so
+common/repositories/base/__init__.py must import ENA's.
+
+NB: The import in the file might look unused but it is not
+so, don't remove it. Without it, submissions and file transfers
+to ENA fail with
+"No credential provider registered for repository 'ena'".
 
 To execute this test, run: $ pytest test/unit/ena_utils/test_ena_credentials_registered.py
 '''
