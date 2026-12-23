@@ -207,8 +207,7 @@ tests do the same with temporary users and a temporary sequencing centre.
 
 Use `ErgaProfile` and `ErgaManifest` (`e2e/utils/tol_helpers.py`) for new Tree 
 of Life (ToL) tests instead of real types like BGE or Bioblitz. `ErgaManifest` 
-also gives the samples new IDs in every run because samples are looked up up 
-by `TUBE_OR_WELL_ID` across all profiles.
+also gives the samples new IDs in every run because samples are looked up by `TUBE_OR_WELL_ID` across all profiles.
 
 ERGA tests need Celery beat and a Celery worker running because they validate 
 manifests in the background. A worker that validates several manifests at 
@@ -294,7 +293,7 @@ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_fi
 # Entire file
 test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py --headed
 
-# Reads, assembly, barcoding or annotation workflow (combined)
+# Assembly submission workflow (similarly reads, assembly, barcoding or annotation can be run the same)
 test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py -k assembly --headed
 ```
 
