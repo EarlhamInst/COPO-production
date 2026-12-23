@@ -72,19 +72,19 @@ class ReadNotInSubmissionQueueValidator(Validator):
     def validate(self):
         sampleMap = {}
         if "sample" not in self.data.columns:
-            biosamlpeAccessions = list(self.data["biosampleAccession"])
+            biosampleAccessions = list(self.data["biosampleAccession"])
             samples = Sample(profile_id=self.profile_id).get_all_records_columns(
                 projection=dict(read=1, name=1, biosampleAccession=1),
                 filter_by=dict(
                     profile_id=self.profile_id,
-                    biosampleAccession={"$in": biosamlpeAccessions},
+                    biosampleAccession={"$in": biosampleAccessions},
                     read={"$exists": True},
                 ),
             )
             sampleMap = {
                 sample["biosampleAccession"]: sample.get("read", [])
                 for sample in samples
-                if "biosamlpeAccession" in sample
+                if "biosampleAccession" in sample
             }
         else:
             sample_names = list(self.data["sample"])
