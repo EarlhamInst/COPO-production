@@ -11,11 +11,11 @@
 
 - Collections and their respective date fields listed in
   `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` are used to determine which
-  records should be deleted after non-production (local, demo, dev) 
+  records should be deleted after non-production (local, demo, dev)
   submissions have passed the retention period.
-  
+
 - Each collection in `COMPONENT_COLLECTIONS` must be in either
-  `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` or 
+  `TEST_ENVIRONMENT_CLEANUP_COLLECTIONS` or
   `COLLECTIONS_KEPT_ON_TEST_ENVIRONMENTS`.
 '''
 
@@ -75,7 +75,7 @@ The `profile_id` field means that the collection is linked to its profile.
 It is used since the collection may not not have a date field for some 
 of its records.
 
-Records in these collections are deleted after `RECORD_RETENTION_HOURS`.
+Records in these collections are deleted after `RECORD_RETENTION_DAYS`.
 
 Local, demo and dev instances of COPO are regarded as test environments.
 '''

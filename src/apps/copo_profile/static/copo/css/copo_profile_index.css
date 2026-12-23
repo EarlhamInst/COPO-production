@@ -134,6 +134,25 @@
   gap: 4px;
 }
 
+.pcomponent-button .pcomponent-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Profile component count */
+.pcomponent-button .pcomponent-count {
+  margin-left: auto;
+  padding-left: 7px;
+  border-left: 1px solid var(--co-border);
+  min-width: 3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
 /* Dropdown menu components */
 .profile-dropdown-wrapper .ui.button {
   justify-content: center;

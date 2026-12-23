@@ -73,7 +73,7 @@ class Logger:
         return self._log_to_file(msg, Loglvl.ERROR)
 
     # --- Logging to files ---
-    def housekeeping_logfile(self):
+    def housekeep_log_files(self):
         housekeep_timestamp = datetime.timestamp(datetime.now() + timedelta(days=-7))
         with os.scandir(os.path.join(settings.BASE_DIR, self.logfile_path)) as ls:
             for logFile in ls:
