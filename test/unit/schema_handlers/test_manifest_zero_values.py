@@ -38,7 +38,7 @@ def manifest_file(sheets):
     return file
 
 
-def load(file):
+def load(file, checklist_id='chk'):
     with mock.patch.object(base, 'ThreadLocal'), mock.patch.object(
         base, 'notify_singlecell_status'
     ), mock.patch.object(Schemas, 'get_collection_handle') as handle, mock.patch.object(
@@ -50,7 +50,7 @@ def load(file):
             file=file,
             profile_id='p1',
             schema_name='TEST',
-            checklist_id='chk',
+            checklist_id=checklist_id,
             component='singlecell',
         )
         loaded = spreadsheet.load_manifest('xls')

@@ -100,6 +100,20 @@ def ena_dev_sandbox():
 
 
 @pytest.fixture(scope='session')
+def ena_public_samples(ena_dev_sandbox):
+    # BioSample accessions are queried through the ENA's browser API which
+    # can be down at times then, report that a valid accession is invalid.
+    service = os.environ.get('ENA_BROWSER_SERVICE', '')
+    url = f'{service}/xml/SAMEA12907823'
+    try:
+        status = requests.get(url, timeout=30).status_code
+    except requests.RequestException as error:
+        pytest.skip(f"ENA's browser API is unreachable ({url}): {error}")
+    if status != 200:
+        pytest.skip(f"ENA's browser API is down ({url} returned HTTP {status})")
+
+
+@pytest.fixture(scope='session')
 def tolid_test_service():
     # Saving a new manifest and approving samples both register the specimens
     # with the ToLID service, and COPO is set up with Sanger's live one even

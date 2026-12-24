@@ -22,6 +22,7 @@ from common.utils.logger import logger
 from common.utils.manifest_layout import (
     DATA_RANGE,
     DATA_START_ROW,
+    DATA_VALUES_WORKSHEET_NAME,
     apply_field_dropdown_menu_options,
     apply_manifest_layout,
     bold_mandatory_header,
@@ -1012,10 +1013,13 @@ class SchemaSpreadsheet:
                     if not self.data:
                         raise Exception("It is an empty file")
 
-                    # Every worksheet of a manifest has at least two columns
+                    # Each worksheet that users fill in has at least two columns.
+                    # The hidden `data_values` sheet has a column for each long
+                    # dropdown list so, it can have only one
                     if any(
                         len(df.columns) == 1 and not df.empty
-                        for df in self.data.values()
+                        for name, df in self.data.items()
+                        if name != DATA_VALUES_WORKSHEET_NAME
                     ):
                         raise Exception(self.messages["incorrect_manifest"])
 
@@ -1034,7 +1038,7 @@ class SchemaSpreadsheet:
                             raise Exception(self.messages["incorrect_manifest"])
 
                     # remove the data_values sheet which is used for dropdowns
-                    self.data.pop("data_values", None)
+                    self.data.pop(DATA_VALUES_WORKSHEET_NAME, None)
                 else:
                     raise Exception(self.messages["incorrect_manifest"])
 
