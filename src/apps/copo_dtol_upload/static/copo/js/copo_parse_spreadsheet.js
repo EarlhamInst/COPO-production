@@ -369,7 +369,9 @@ $(document).ready(function () {
   var profileId = $('#profile_id').val();
   var wsprotocol = 'ws://';
 
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     socket.close();
     socket2.close();
   });

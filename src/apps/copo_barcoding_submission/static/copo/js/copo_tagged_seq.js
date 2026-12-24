@@ -170,7 +170,7 @@ $(document).ready(function () {
         scrollY: 'auto',
         scrollX: true,
       });
-      
+
       $('#table_div').fadeIn(1000);
       $('#' + d.html_id)
         .DataTable()
@@ -188,7 +188,9 @@ $(document).ready(function () {
       $('body').trigger(event);
     }
   };
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     s3socket.close();
   });
 

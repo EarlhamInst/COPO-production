@@ -243,7 +243,9 @@ $(document).on('document_ready', function () {
           */
     }
   };
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     s3socket.close();
   });
 
