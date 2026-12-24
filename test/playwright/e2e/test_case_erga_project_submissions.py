@@ -178,6 +178,27 @@ def test_new_manifest_creates_samples(
     assert {s['status'] for s in samples} == {'pending'}
 
 
+# -- Test ERGA sample images --
+
+
+def test_sample_images_can_be_viewed(page: Page, erga_profile, manifest):
+    erga_profile.add_samples(manifest.write())
+    specimen_id = manifest.specimen_ids[0]
+    file_name = erga_profile.add_sample_image(specimen_id)
+
+    page.goto(f'/copo/copo_sample/view/{erga_profile.id}/sample')
+    page.wait_for_load_state('networkidle')
+    dismiss_tour_if_present(page)
+    page.locator('#sample_table tbody tr', has_text=specimen_id).click()
+    page.click('.copo-dt[data-action="view-images"]')
+
+    image = page.locator('#imageModal img')
+    expect(image).to_have_count(1)
+    expect(image).to_have_attribute('src', f'/media/sample_images/{file_name}')
+    # The width is 0 if the browser couldn't load the image
+    expect(image).to_have_js_property('naturalWidth', 1)
+
+
 # -- Test ERGA sample manifest approval workflow --
 
 

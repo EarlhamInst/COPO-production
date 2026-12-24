@@ -854,9 +854,11 @@ class DataFile(DAComponent):
                             f'Image file path does not exist: {local_image_file_path}'
                         )
 
-        # Return a list of image file paths ensuring that it beings with '/'
-        # All images within the 'media/samples_images' directory should start with a '/'
-        image_filenames = [f'/{x}' if 'media' in x else x for x in image_filenames]
+        # Return a list of image file paths ensuring that each begins with one '/'.
+        image_filenames = [
+            f'/{x}' if 'media' in x and not x.startswith(('/', 'http')) else x
+            for x in image_filenames
+        ]
         return image_filenames
 
     def insert_sample_ids(self, file_name, sample_ids):
