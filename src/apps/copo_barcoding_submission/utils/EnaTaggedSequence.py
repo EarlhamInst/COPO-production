@@ -239,18 +239,17 @@ class EnaTaggedSequence:
             enaSubmissionHelper = EnaSubmissionHelper(
                 submission_id=str(sub["_id"]), profile_id=sub["profile_id"]
             )
-            # self.submission_helper = SubmissionHelper(submission_id=str(sub["_id"]))
+            self.submission_helper = enaSubmissionHelper
             self.the_submission = os.path.join(self.submission_path, sub["profile_id"])
             try:
                 if not os.path.exists(self.the_submission):
                     os.makedirs(self.the_submission)
 
-                # context = self._get_submission_xml()
-                context = enaSubmissionHelper.get_submission_xml()
+                context = enaSubmissionHelper.get_submission_xml(self.the_submission)
                 submission_xml_path = context['value']
 
                 context = enaSubmissionHelper.get_edit_submission_xml(
-                    submission_xml_path
+                    self.the_submission, submission_xml_path
                 )
                 modify_submission_xml_path = context['value']
 
@@ -598,7 +597,7 @@ class EnaTaggedSequence:
         checklists = EnaChecklist().execute_query({"primary_id": checklist_id})
 
         if not checklists:
-            return dict(status=False, value="Tagged sequence checklist not found")
+            return {"error": f"Barcoding checklist {checklist_id} was not found"}
         checklist = checklists[0]
 
         fields = checklist["fields"]
@@ -673,7 +672,7 @@ class EnaTaggedSequence:
             }
         else:
             if return_code == 2:
-                with open(self.the_submission / "manifest.txt.report") as report_file:
+                with open(f"{manifest_path}.report") as report_file:
                     return {"error": (report_file.read())}
             elif return_code == 3:
 
