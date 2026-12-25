@@ -137,7 +137,7 @@ test/playwright/scripts/run_playwright_tests.sh -t test/playwright/e2e/test_case
 
 ### Emails
 
-Emails are not sent live for emails that the tests cause. They are recorded instead and the end of the test output lists them:
+Emails that the tests cause are not sent live. They are recorded instead and the end of the test output lists them:
 
 ```text
 2 emails would have been sent live
