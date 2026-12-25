@@ -15,9 +15,45 @@ from .copo_da import EnaFileTransfer
 from .sample_da import Sample
 
 
+# What is needed to work out which Webin account 
+# to use for a submission for the projection of a query.
+ACCOUNT_FIELDS = {
+    'submitter': 1,
+    'credential_source': 1,
+    'ena_accounts': 1,
+    'accessions.project': 1,
+    'accessions.sample': 1,
+}
+
+
+def current_submitter():
+    '''The fields that record who is submitting for `$set` on a submission.
+
+    The Celery tasks that send a submission to ENA read them to log in with the
+    submitter's own Webin account or with COPO's if the user has not saved one,
+    unless something was already registered at ENA from another account.
+    '''
+    user = ThreadLocal.get_current_user()
+    if not user or not user.id:
+        return dict()
+    return dict(submitter=user.id, credential_source='user')
+
+
 class Submission(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Submission, self).__init__(profile_id, "submission")
+
+    def record_submitter(self, sub_id):
+        submitter = current_submitter()
+        if submitter:
+            self.get_collection_handle().update_one(
+                {'_id': ObjectId(sub_id)}, {'$set': submitter}
+            )
+
+    def save_ena_account(self, sub_id, key, account):
+        self.get_collection_handle().update_one(
+            {'_id': ObjectId(sub_id)}, {'$set': {f'ena_accounts.{key}': account}}
+        )
 
     def dtol_sample_processed(self, sub_id, submission_id):
         self.update_dtol_sample(sub_id, [], submission_id, "bioimage_pending")
@@ -87,9 +123,18 @@ class Submission(DAComponent):
             },
         )
 
-    def update_submission_async(self, sub_id, href, sample_ids, submission_id):
+    def update_submission_async(
+        self, sub_id, href, sample_ids, submission_id, ena_account
+    ):
+        # `ena_account` is the account the samples were sent from.
+        # ENA only returns the receipt to that account.
         sub_handle = self.get_collection_handle()
-        submission = {'id': submission_id, 'sample_ids': sample_ids, 'href': href}
+        submission = {
+            'id': submission_id,
+            'sample_ids': sample_ids,
+            'href': href,
+            'ena_account': ena_account,
+        }
         sub_handle.update_one(
             {"_id": ObjectId(sub_id)},
             {
@@ -185,6 +230,7 @@ class Submission(DAComponent):
                     "date_modified": 1,
                     "type": 1,
                     "dtol_specimen": 1,
+                    **ACCOUNT_FIELDS,
                 },
             )
             .limit(1)
@@ -500,6 +546,7 @@ class Submission(DAComponent):
                 "$set": {
                     "seq_annotation_status": "uploading",
                     "date_modified": helpers.get_datetime(),
+                    **current_submitter(),
                 },
                 "$addToSet": {"seq_annotations": {"$each": seq_annotation_ids}},
             },
@@ -559,6 +606,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "seq_annotations": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -613,13 +661,15 @@ class Submission(DAComponent):
         return cursor_to_list(subs)
 
     def update_seq_annotation_submission_async(
-        self, sub_id, href, seq_annotation_ids, submission_id
+        self, sub_id, href, seq_annotation_ids, submission_id, ena_account
     ):
+        # See update_submission_async for `ena_account`
         sub_handle = self.get_collection_handle()
         submission = {
             'id': submission_id,
             'seq_annotation_id': seq_annotation_ids,
             'href': href,
+            'ena_account': ena_account,
         }
         sub_handle.update_one(
             {"_id": ObjectId(sub_id)},
@@ -659,7 +709,13 @@ class Submission(DAComponent):
                 "analysis_submission": {"$exists": True, "$ne": []},
                 "deleted": helpers.get_not_deleted_flag(),
             },
-            {"_id": 1, "analysis_submission": 1, "profile_id": 1},
+            {
+                "_id": 1,
+                "analysis_submission": 1,
+                "profile_id": 1,
+                "submitter": 1,
+                "credential_source": 1,
+            },
         )
         return cursor_to_list(subs)
 
@@ -713,7 +769,7 @@ class Submission(DAComponent):
         self.get_collection_handle().update_one(
             {"_id": ObjectId(sub_id)},
             {
-                "$set": {"tagged_seq_status": "pending"},
+                "$set": {"tagged_seq_status": "pending", **current_submitter()},
                 "$addToSet": {"tagged_seqs": {"$each": target_ids}},
             },
         )
@@ -730,6 +786,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "tagged_seqs": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -915,6 +972,7 @@ class Submission(DAComponent):
                 "$set": {
                     "assembly_status": "uploading",
                     "date_modified": helpers.get_datetime(),
+                    **current_submitter(),
                 },
                 "$addToSet": {"assemblies": {"$each": assembly_ids}},
             },
@@ -955,6 +1013,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "assemblies": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -1153,6 +1212,7 @@ class Submission(DAComponent):
                 # repository credentials (falls back to COPO default otherwise).
                 "submitter": 1,
                 "credential_source": 1,
+                "ena_accounts": 1,
             },
         )
         sub = cursor_to_list(subs)

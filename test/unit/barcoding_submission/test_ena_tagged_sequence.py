@@ -11,8 +11,9 @@ import pytest
 from bson import ObjectId
 from lxml import etree
 
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import submission as ena_submission
-from src.apps.copo_barcoding_submission.utils import EnaTaggedSequence as module
+from src.apps.copo_barcoding_submission.utils import ena_tagged_sequence as module
 
 SUBMISSION_ID = ObjectId()
 BARCODE_ID = ObjectId()
@@ -151,6 +152,9 @@ def test_first_submission_adds_the_study_and_saves_the_accession(barcoding):
 def test_later_submissions_modify_the_study(barcoding):
     # ENA rejects a study that is added twice
     barcoding.submission['accessions'] = {'project': [{'accession': STUDY_ACCESSION}]}
+    barcoding.submission['ena_accounts'] = {
+        STUDY_ACCESSION: ena_accounts.account_of(None)
+    }
 
     barcoding.run()
 

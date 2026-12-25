@@ -26,6 +26,7 @@ from common.lookup.lookup import (
     SRA_SETTINGS,
     SRA_SUBMISSION_TEMPLATE,
 )
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import receipts as ena_receipts
 from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import (
@@ -68,6 +69,46 @@ submission_id = ""
 profile_id = ""
 
 
+def webin_login(credentials):
+    # The (user token, password) of the credentials or COPO's if they are `None`
+    if credentials:
+        return credentials['user_token'], credentials['password']
+    return user_token, pass_word
+
+
+def specimen_credentials(source, submission):
+    '''The credentials of the account to submit a specimen and its samples from.
+
+    Specimens are shared by profiles so, the account that registered one is saved on it.
+    New specimens use the same account as the rest of the profile.
+    '''
+    if not source.get('biosampleAccession', ''):
+        return ena_accounts.resolve(submission)
+
+    account = source.get('ena_account')
+    if not account:
+        account = ena_accounts.find_owner(
+            'samples',
+            source.get('sraAccession', '') or source['biosampleAccession'],
+            submission.get('submitter'),
+            submission['profile_id'],
+        )
+        if not account:
+            return ena_accounts.resolve(submission)
+        Source().update_field('ena_account', account, source['_id'])
+    return ena_accounts.credentials_for(account)
+
+
+def group_by_account(s_ids, sample_credentials):
+    # [(credentials, sample IDs)] as each post to ENA is made from one account
+    groups = dict()
+    for s_id in s_ids:
+        credentials = sample_credentials[s_id]
+        account = ena_accounts.account_of(credentials)['webin_user']
+        groups.setdefault(account, (credentials, []))[1].append(s_id)
+    return list(groups.values())
+
+
 def process_stale_dtol_samples_submission():
     Sample().process_stale_sending_dtol_samples(refresh_threshold=_REFRESH_THRESHOLD)
     Submission().process_stale_dtol_submissions(refresh_threshold=_REFRESH_THRESHOLD)
@@ -83,6 +124,7 @@ def process_pending_dtol_samples():
     sub_id_list = Submission().get_pending_dtol_samples()
     tolidflag = True
     specimenID_map = dict()  # Map of specimen IDs
+    specimen_credentials_map = dict()  # Credentials that each specimen ID was sent with
     current_time = get_datetime()
 
     # send each to ENA for Biosample ids
@@ -94,6 +136,7 @@ def process_pending_dtol_samples():
         file_subfix = str(uuid.uuid4())  # use this to recover bundle sample file
         build_bundle_sample_xml(file_subfix)
         s_ids = []
+        sample_credentials = dict()
         # check for public name with Sanger Name Service
         public_name_list = list()
         rejected_sample = {}
@@ -465,6 +508,23 @@ def process_pending_dtol_samples():
                     assert len(sour) == 1
                     sour = sour[0]
 
+                try:
+                    credentials = specimen_credentials(sour, submission)
+                except ena_accounts.EnaAccountCheckError as e:
+                    log_message(str(e), Loglvl.ERROR, profile_id=profile_id)
+                    Sample().mark_processing(sample_ids=s_ids)
+                    break
+                except ena_accounts.EnaAccountError as e:
+                    msg = str(e)
+                    log_message(msg, Loglvl.ERROR, profile_id=profile_id)
+                    Sample().add_rejected_status({'msg': msg}, s_id)
+                    s_ids.remove(s_id)
+                    Submission().dtol_sample_rejected(
+                        submission['_id'], sam_ids=[s_id], submission_id=[]
+                    )
+                    rejected_sample[sam['rack_tube']] = msg
+                    continue
+
                 build_specimen_sample_xml(sour)
                 build_submission_xml(
                     str(sour['_id']),
@@ -484,6 +544,7 @@ def process_pending_dtol_samples():
                     type="source",
                     async_send=False,
                     profile_id=profile_id,
+                    credentials=credentials,
                 )
                 # logger.log("submission status is " + str(accessions.get("status", "")), type=Logtype.FILE)
                 is_false_alarm = False
@@ -492,7 +553,7 @@ def process_pending_dtol_samples():
                     # Check for type/instance of accessions because it can be a boolean
                     if accessions and isinstance(accessions, dict):
                         if handle_common_ena_error(
-                            accessions.get("msg", ""), sour['_id']
+                            accessions.get("msg", ""), sour['_id'], credentials
                         ):
                             is_false_alarm = True
                         msg_content = (
@@ -526,6 +587,9 @@ def process_pending_dtol_samples():
                         )
                         # Submission().make_dtol_status_pending(submission['_id'])
                         continue
+                Source().update_field(
+                    'ena_account', ena_accounts.account_of(credentials), sour['_id']
+                )
                 specimen_accession = (
                     Source()
                     .get_specimen_biosample(sam["SPECIMEN_ID"])[0]
@@ -638,6 +702,7 @@ def process_pending_dtol_samples():
 
                 # Add specimen ID to list
                 specimenID_map[sam["SPECIMEN_ID"]] = specimen_accession
+                specimen_credentials_map[sam['SPECIMEN_ID']] = credentials
 
             specimen_accession = specimenID_map.get(sam["SPECIMEN_ID"], "")
             if not specimen_accession:
@@ -650,6 +715,7 @@ def process_pending_dtol_samples():
                 Submission().make_dtol_status_pending(submission['_id'])
                 Sample().mark_processing(sample_ids=s_ids)
                 break  # break the current submission and do next submission
+            sample_credentials[s_id] = specimen_credentials_map[sam['SPECIMEN_ID']]
 
             # set appropriate relationship to specimen level sample
             logger.log(
@@ -796,39 +862,46 @@ def process_pending_dtol_samples():
                 )
                 continue
 
-            # for update
-            build_bundle_sample_xml(file_subfix + "-01")
-            if update_bundle_sample_xml(
-                s_ids, "bundle_" + file_subfix + "-01" + ".xml", is_modify=True
-            ):
-                build_submission_xml(file_subfix + "-01", modify=True)
-                # store accessions, remove sample id from bundle and on last removal, set status of submission
-                logger.log("submitting modify bundle xml to ENA")
-                accessions = submit_biosample_v2(
-                    file_subfix + "-01",
-                    Sample(),
-                    submission['_id'],
-                    s_ids,
-                    async_send=True,
-                    profile_id=profile_id,
-                )
+            # Samples are sent from the account that registered their specimen
+            groups = group_by_account(s_ids, sample_credentials)
+            for i, (credentials, group_ids) in enumerate(groups):
+                group_subfix = f"{file_subfix}-{i}"
 
-            # for add
-            build_bundle_sample_xml(file_subfix + "-02")
-            if update_bundle_sample_xml(
-                s_ids, "bundle_" + file_subfix + "-02" + ".xml", is_modify=False
-            ):
-                build_submission_xml(file_subfix + "-02", release=True)
-                # store accessions, remove sample id from bundle and on last removal, set status of submission
-                logger.log("submitting bundle xml to ENA")
-                accessions = submit_biosample_v2(
-                    file_subfix + "-02",
-                    Sample(),
-                    submission['_id'],
-                    s_ids,
-                    async_send=True,
-                    profile_id=profile_id,
-                )
+                # for update
+                build_bundle_sample_xml(group_subfix + "-01")
+                if update_bundle_sample_xml(
+                    group_ids, "bundle_" + group_subfix + "-01" + ".xml", is_modify=True
+                ):
+                    build_submission_xml(group_subfix + "-01", modify=True)
+                    # store accessions, remove sample id from bundle and on last removal, set status of submission
+                    logger.log("submitting modify bundle xml to ENA")
+                    accessions = submit_biosample_v2(
+                        group_subfix + "-01",
+                        Sample(),
+                        submission['_id'],
+                        group_ids,
+                        async_send=True,
+                        profile_id=profile_id,
+                        credentials=credentials,
+                    )
+
+                # for add
+                build_bundle_sample_xml(group_subfix + "-02")
+                if update_bundle_sample_xml(
+                    group_ids, "bundle_" + group_subfix + "-02" + ".xml", is_modify=False
+                ):
+                    build_submission_xml(group_subfix + "-02", release=True)
+                    # store accessions, remove sample id from bundle and on last removal, set status of submission
+                    logger.log("submitting bundle xml to ENA")
+                    accessions = submit_biosample_v2(
+                        group_subfix + "-02",
+                        Sample(),
+                        submission['_id'],
+                        group_ids,
+                        async_send=True,
+                        profile_id=profile_id,
+                        credentials=credentials,
+                    )
 
 
 def query_awaiting_tolids():
@@ -1365,6 +1438,7 @@ def submit_biosample_v2(
     type="sample",
     async_send=False,
     profile_id=None,
+    credentials=None,
 ):
     submissionfile = "submission_" + str(subfix) + ".xml"
     samplefile = "bundle_" + str(subfix) + ".xml"
@@ -1399,14 +1473,18 @@ def submit_biosample_v2(
 
     try:
         with open(save_path_file) as xml_file:
-            response = ena_requests.post_webin_xml(cmd, user_token, pass_word, xml_file)
+            response = ena_requests.post_webin_xml(
+                cmd, *webin_login(credentials), xml_file
+            )
         receipt = response.text
         logger.log("ENA RECEIPT " + receipt)
         print(receipt)
         if response.status_code == requests.codes.ok:
             # receipt = subprocess.check_output(curl_cmd, shell=True)
             if async_send:
-                return handle_async_receipt(receipt, sample_ids, collection_id)
+                return handle_async_receipt(
+                    receipt, sample_ids, collection_id, credentials
+                )
             else:
                 tree = ET.fromstring(receipt)
                 return handle_submit_receipt(sampleobj, collection_id, tree, type)
@@ -1460,10 +1538,14 @@ def submit_biosample_v2(
         os.remove(save_path_file)
 
 
-def handle_async_receipt(receipt, sample_ids, sub_id):
+def handle_async_receipt(receipt, sample_ids, sub_id, credentials=None):
     async_receipt = ena_receipts.parse_async_receipt(receipt)
     return Submission().update_submission_async(
-        sub_id, async_receipt.poll_href, sample_ids, async_receipt.submission_id
+        sub_id,
+        async_receipt.poll_href,
+        sample_ids,
+        async_receipt.submission_id,
+        ena_account=ena_accounts.account_of(credentials),
     )
 
 
@@ -1481,10 +1563,18 @@ def poll_asyn_ena_submission():
             )
 
         for sub in submission["submission"]:
+            # Poll from the account it was sent from which is saved with it
+            try:
+                login = webin_login(
+                    ena_accounts.credentials_for(sub.get("ena_account"))
+                )
+            except ena_accounts.EnaAccountError as e:
+                logger.error(f"{sub['href']} was not polled: {e}")
+                continue
+
             finished, accessions = ena_receipts.poll_receipt(
                 sub["href"],
-                user_token,
-                pass_word,
+                *login,
                 on_receipt=lambda tree: handle_submit_receipt(
                     Sample(), submission["_id"], tree
                 ),
@@ -1830,7 +1920,7 @@ def create_study(profile_id, collection_id):
         )
 
 
-def handle_common_ena_error(error_to_parse, source_id):
+def handle_common_ena_error(error_to_parse, source_id, credentials=None):
     if (
         "The object being added already exists in the submission account with accession"
         in error_to_parse
@@ -1842,13 +1932,14 @@ def handle_common_ena_error(error_to_parse, source_id):
         return False
 
     try:
-        resp = ena_requests.get(ena_report + "/" + accession, user_token, pass_word)
+        login = webin_login(credentials)
+        resp = ena_requests.get(ena_report + "/" + accession, *login)
         receipt = resp.content
         logger.log(
             "ENA RECEIPT REGISTERED SAMPLE for sample " + accession + " " + str(receipt)
         )
     except Exception as e:
-        logger.log("General Error " + str(e).replace(pass_word, "xxxxxxx"))
+        logger.log("General Error " + str(e).replace(login[1], "xxxxxxx"))
         return False
 
     try:

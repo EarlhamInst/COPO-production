@@ -158,7 +158,7 @@ buckets on demand (`src/apps/copo_file/views.py:38-47`), so in principle these
 drives could simply be wiped. **The decision (2026-09-01) is to migrate the data
 anyway.** Two reasons it is worth the extra work: MinIO holds uploads that are
 staged but not yet transferred to ENA — `validate_and_delete()`
-(`common/s3/s3Connection.py:278`) only permits deletion once a transfer reaches
+(`common/s3/s3_connection.py:278`) only permits deletion once a transfer reaches
 `DOWNLOADED_TO_LOCAL` — and those have no other copy, so wiping forces users to
 re-upload, which is punishing at the 500GB+ file sizes involved. Migrating also
 keeps the old pool intact as a real rollback. Do not "simplify" this procedure

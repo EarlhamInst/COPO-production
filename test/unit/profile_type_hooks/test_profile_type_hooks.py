@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 from bson import ObjectId
 
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
 from common.schemas.schema_handlers.base import SchemaHandler
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.copo_core import profile_type_hooks, utils
@@ -23,9 +23,9 @@ from src.apps.copo_core.profile_type_hooks import (
 )
 from src.apps.copo_sample import views as sample_views
 from src.apps.copo_schema_submission.utils.validator import (
-    SingleCellSchemaValidators,
+    schema_validators,
 )
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     IncorrectValueValidator,
     MandatoryValuesValidator,
 )
@@ -189,11 +189,11 @@ def test_a_service_error_can_be_subclassed_by_an_app():
 
 def validate(validator_class, data, schema, profile_type='fake'):
     with with_fake_hooks(), mock.patch.object(
-        SingleCellSchemaValidators, 'Sample'
+        schema_validators, 'Sample'
     ) as sample, mock.patch.object(
-        SingleCellSchemaValidators, 'Profile'
+        schema_validators, 'Profile'
     ) as profile_da, mock.patch.object(
-        SingleCellSchemaValidators, 'get_public_sample'
+        schema_validators, 'get_public_sample'
     ) as ena:
         sample.return_value.get_all_records_columns.return_value = []
         profile_da.return_value.get_record.return_value = {

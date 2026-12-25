@@ -23,7 +23,7 @@ from src.apps.copo_core.models import AssociatedProfileType, ProfileType, ViewLo
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils.copo_email import Email
-from .utils.Dtol_Bioimage_Submission import BIOIMAGE_ERROR_STATUS
+from .utils.dtol_bioimage_submission import BIOIMAGE_ERROR_STATUS
 
 # Create your views here.
 lg = settings.LOGGER
@@ -278,6 +278,9 @@ def add_sample_to_dtol_submission(request):
             )
 
         if processing_sample_ids:
+            # `save_record` saves fields that are in the submission
+            # schema before the submission becomes pending.
+            Submission().record_submitter(sub['target_id'])
             if Submission().save_record(dict(), **sub):
                 return HttpResponse(status=200)
             else:

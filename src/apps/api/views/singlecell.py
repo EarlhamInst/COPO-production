@@ -4,16 +4,16 @@ from django.http import HttpResponse, JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.views import APIView
 
-import src.apps.copo_schema_submission.utils.copo_single_cell as copo_single_cell_utils
+import src.apps.copo_schema_submission.utils.copo_schema as copo_schema_utils
 import src.apps.copo_schema_submission.views as views
 from common.dal.copo_da import DataFile
 from common.dal.schema_da import SchemaRecords, Schemas
 from common.utils.helpers import get_not_deleted_flag
 from common.utils.logger import logger
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
-    SinglecellschemasSpreadsheet,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
+    DefaultSchemaSpreadsheet,
 )
 
 
@@ -80,7 +80,7 @@ def api_studies(request, profile_id, schema_name):
         checklists = {study["checklist_id"] for study in studies}
 
         for checklist_id in checklists:
-            checklist_result = copo_single_cell_utils.generate_singlecell_record(
+            checklist_result = copo_schema_utils.generate_schema_record(
                 profile_id=profile_id,
                 checklist_id=checklist_id,
                 schema_name=schema_name,
@@ -132,7 +132,7 @@ def api_submit_study(request, profile_id, schema_name, study_id):
     if request.method == 'POST':
         repository = request.GET.get("repository", "ena")
         schema_name = schema_name.upper()
-        result = copo_single_cell_utils.submit_singlecell(
+        result = copo_schema_utils.submit_schema_record(
             profile_id=profile_id,
             study_id=study_id,
             schema_name=schema_name,
@@ -147,7 +147,7 @@ def api_submit_study(request, profile_id, schema_name, study_id):
     elif request.method == 'GET':
         repository = request.GET.get("repository", "ena")
 
-        result = copo_single_cell_utils.query_submit_result(
+        result = copo_schema_utils.query_submit_result(
             profile_id=profile_id,
             study_id=study_id,
             schema_name=schema_name,
@@ -168,7 +168,7 @@ def api_study_accessions(request, profile_id, schema_name, study_id):
         schema_name = schema_name.upper()
         repository = request.GET.get("repository", "")
         return_type = request.GET.get("return_type", "json")
-        accessions = copo_single_cell_utils.get_accession(
+        accessions = copo_schema_utils.get_accession(
             profile_id=profile_id,
             study_id=study_id,
             schema_name=schema_name,
@@ -199,7 +199,7 @@ def api_publish_study(request, profile_id, schema_name, study_id):
         schema_name = schema_name.upper()
         repository = request.GET.get("repository", "ena")
 
-        result = copo_single_cell_utils.publish_singlecell(
+        result = copo_schema_utils.publish_schema_record(
             profile_id=profile_id,
             study_id=study_id,
             schema_name=schema_name,

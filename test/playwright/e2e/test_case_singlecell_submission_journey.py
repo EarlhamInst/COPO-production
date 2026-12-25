@@ -35,7 +35,7 @@ SINGLECELL_MANIFEST = os.path.join(
 )
 # Every file name the manifest's data row puts in a term_type=="file" column
 # across the `file`, `expression_data_file` and `analysis_derived_data` worksheets.
-# submit_singlecell() hard-errors ("missing from storage") if any one of them
+# submit_schema_record() hard-errors ("missing from storage") if any one of them
 # isn't already an object in the profile's bucket, so this list must track
 # the manifest exactly.
 SINGLECELL_DATA_FILES = [
@@ -404,7 +404,7 @@ def _prepare_singlecell_study(page, tmp_path, title):
     page.wait_for_load_state("networkidle")
 
     # Submission gates on the referenced data files actually existing in
-    # the profile's S3/MinIO bucket (copo_single_cell.py's
+    # the profile's S3/MinIO bucket (copo_schema.py's
     # check_s3_bucket_for_files(), matched by literal filename against what
     # the manifest's file/expression_data_file sheets reference) -- saving
     # the manifest only registers a DataFile record, it doesn't upload
@@ -446,7 +446,7 @@ def _prepare_singlecell_study(page, tmp_path, title):
     # table. Must scope the click to the study tab's own button.
     #
     # No manual row click needed: on every `posttablerefresh`, the study
-    # tab's own JS (copo_single_cell.js) auto-selects the first row via a
+    # tab's own JS (copo_schema.js) auto-selects the first row via a
     # synthetic click *if nothing is already selected*
     # (`current_study_id == ''`) -- so with only one study, DataTables'
     # Select state should already show it selected once the table settles.
@@ -526,7 +526,7 @@ def test_singlecell_zenodo_submission_journey(page: Page, tmp_path, ena_dev_sand
     title = "External Zenodo Submission Journey Profile"
     profile_id = _prepare_singlecell_study(page, tmp_path, title)
 
-    # No credentials popup modal will appear here because `copo_single_cell.js`
+    # No credentials popup modal will appear here because `copo_schema.js`
     # only shows it for ENA
     with page.expect_response(lambda r: "copo_forms" in r.url, timeout=30000) as ri:
         _click_singlecell_study_action(page, "submit_singlecell_zenodo")

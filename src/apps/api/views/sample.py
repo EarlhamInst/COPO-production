@@ -33,7 +33,7 @@ from src.apps.api.utils import (
 )
 from src.apps.api.views.mapping import get_mapped_field_by_standard
 from src.apps.copo_dtol_upload.utils.da import ValidationQueue
-from src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet import DtolSpreadsheet
+from src.apps.copo_dtol_upload.utils.dtol_spreadsheet import DtolSpreadsheet
 
 from ..enums import (
     AssociatedProjectEnum,

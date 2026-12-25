@@ -132,7 +132,7 @@ def register(tmp_path, monkeypatch):
             result = helper.register_decoupled_annotation(
                 identifier=IDENTIFIER,
                 component_data_df=pd.DataFrame(rows),
-                singlecell_id='singlecell1',
+                schema_record_id='singlecell1',
                 component_name=COMPONENT,
             )
 
@@ -363,7 +363,7 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
     ) as singlecell_schemas, mock.patch.object(
         ena_submission, 'EnaSubmissionHelper'
     ) as helper_class, mock.patch.object(
-        ena_submission, '_resolve_submitter_credentials'
+        ena_submission, '_resolve_study_credentials'
     ), mock.patch.object(
         ena_submission,
         '_prepare_decoupled_annotation_submission',
@@ -389,11 +389,13 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
 
         ena_submission.process_pending_submission_ena()
 
-    prepare.assert_called_once_with(singlecell=singlecell, component_name=COMPONENT)
+    prepare.assert_called_once_with(
+        schema_record=singlecell, component_name=COMPONENT
+    )
     helper.register_decoupled_annotation.assert_called_once_with(
         identifier=IDENTIFIER,
         component_data_df=prepared[0],
-        singlecell_id='singlecell1',
+        schema_record_id='singlecell1',
         component_name=COMPONENT,
     )
     helper.register_files.assert_not_called()
@@ -411,7 +413,7 @@ def validate_sheet():
     ({file name: content}). It returns (errors, flag).
     '''
     from src.apps.copo_schema_submission.utils.validator import (
-        SingleCellSchemaValidators as validators,
+        schema_validators as validators,
     )
 
     with mock.patch.object(validators, 'S3Connection') as s3_connection:

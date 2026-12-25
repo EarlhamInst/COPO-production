@@ -18,13 +18,13 @@ SHARED = [
     ('common.repositories.ena.submission', 'Assembly', assembly_da.Assembly),
     ('common.repositories.ena.submission', 'SchemaRecords', schema_da.SchemaRecords),
     (
-        'src.apps.copo_assembly_submission.utils.EnaAssembly',
+        'src.apps.copo_assembly_submission.utils.ena_assembly',
         'Assembly',
         assembly_da.Assembly,
     ),
     ('src.apps.copo_core.views', 'SchemaRecords', schema_da.SchemaRecords),
     (
-        'src.apps.copo_schema_submission.utils.copo_single_cell',
+        'src.apps.copo_schema_submission.utils.copo_schema',
         'Schemas',
         schema_da.Schemas,
     ),
@@ -44,12 +44,12 @@ SHARED = [
         webin_cli.run_webin_cli_command,
     ),
     (
-        'src.apps.copo_barcoding_submission.utils.EnaTaggedSequence',
+        'src.apps.copo_barcoding_submission.utils.ena_tagged_sequence',
         'run_webin_cli_command',
         webin_cli.run_webin_cli_command,
     ),
     (
-        'src.apps.copo_assembly_submission.utils.EnaAssembly',
+        'src.apps.copo_assembly_submission.utils.ena_assembly',
         'run_webin_cli_command',
         webin_cli.run_webin_cli_command,
     ),
@@ -64,7 +64,7 @@ SHARED = [
         samples.get_webin_sample,
     ),
     (
-        'src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators',
+        'src.apps.copo_schema_submission.utils.validator.schema_validators',
         'get_public_sample',
         samples.get_public_sample,
     ),
@@ -84,7 +84,7 @@ SHARED = [
         ncbi.entrez_call,
     ),
     (
-        'src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet',
+        'src.apps.copo_dtol_upload.utils.dtol_spreadsheet',
         'query_public_name_service',
         tol_name_service.query_public_name_service,
     ),

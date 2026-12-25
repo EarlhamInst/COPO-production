@@ -21,8 +21,8 @@ from common.schemas.schema_handlers import base, registry
 from common.schemas.schema_handlers.base import SchemaHandler
 from common.schemas.schema_handlers.registry import register_schema_classes
 from common.schemas.schema_handlers.update import update_all_schemas
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
 
 
@@ -148,7 +148,7 @@ def test_worksheet_set_to_none_is_read_as_empty_without_a_warning():
 
 
 def test_single_cell_handler_uses_the_default_worksheet_names():
-    assert SingleCellSchemasHandler.schema_sheets == SchemaHandler.schema_sheets
+    assert DefaultSchemaHandler.schema_sheets == SchemaHandler.schema_sheets
 
 
 # Updating schemas
@@ -180,7 +180,7 @@ def test_each_schema_is_updated_by_its_own_handler(isolated_registry):
         update_all_schemas()
 
     assert calls == [
-        (SingleCellSchemasHandler, 'COPO_SINGLE_CELL', 'single_cell.xlsx', '0.5'),
+        (DefaultSchemaHandler, 'COPO_SINGLE_CELL', 'single_cell.xlsx', '0.5'),
         (OtherHandler, 'OTHER_SCHEMA', 'other.xlsx', '1.0'),
     ]
 

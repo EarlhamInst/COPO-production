@@ -64,12 +64,12 @@ def test_a_failed_request_returns_no_names(name_service, outcome):
 
 
 def test_both_dtol_apps_use_the_shared_name_service():
-    from src.apps.copo_dtol_submission.utils import Dtol_Submission
-    from src.apps.copo_dtol_upload.utils import Dtol_Spreadsheet
+    from src.apps.copo_dtol_submission.utils import dtol_submission
+    from src.apps.copo_dtol_upload.utils import dtol_spreadsheet
 
     shared = tol_name_service.query_public_name_service
-    assert Dtol_Submission.query_public_name_service is shared
-    assert Dtol_Spreadsheet.query_public_name_service is shared
+    assert dtol_submission.query_public_name_service is shared
+    assert dtol_spreadsheet.query_public_name_service is shared
 
 
 # --- NCBI Entrez ---

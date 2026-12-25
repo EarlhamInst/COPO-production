@@ -9,7 +9,7 @@ from unittest import mock
 import pytest
 from django.test import RequestFactory
 
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
 from src.apps.copo_core import record_actions, views
 
 

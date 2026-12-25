@@ -13,9 +13,9 @@ import pandas as pd
 from common.repositories.ena.validators import OntologyValidator
 from common.services import ols
 from src.apps.copo_schema_submission.utils.validator import (
-    SingleCellSchemaValidators,
+    schema_validators,
 )
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     IncorrectValueValidator,
 )
 
@@ -95,12 +95,10 @@ def test_single_cell_manifest_reports_ols_outage_once():
         component='sample',
     )
 
-    with mock.patch.object(
-        SingleCellSchemaValidators, 'Sample'
-    ) as sample, mock.patch.object(
-        SingleCellSchemaValidators, 'check_ontology_term', side_effect=UNAVAILABLE
+    with mock.patch.object(schema_validators, 'Sample') as sample, mock.patch.object(
+        schema_validators, 'check_ontology_term', side_effect=UNAVAILABLE
     ) as check_ontology, mock.patch.object(
-        SingleCellSchemaValidators, 'check_ncbi_taxon_term'
+        schema_validators, 'check_ncbi_taxon_term'
     ) as check_taxon:
         sample.return_value.get_all_records_columns.return_value = []
         errors, _, flag, _ = validator.validate()

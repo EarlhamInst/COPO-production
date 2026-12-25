@@ -2,7 +2,7 @@ from common.utils.logger import logger
 from src.apps.copo_core.tasks import CopoBaseClassForTask
 from src.celery import app
 
-from .utils.copo_single_cell import update_submission_pending
+from .utils.copo_schema import update_submission_pending
 from .utils.ena_submission import (
     poll_asyn_analysis_submission_receipt,
     process_pending_submission_ena,

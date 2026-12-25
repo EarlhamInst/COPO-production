@@ -176,7 +176,7 @@ class ErgaProfile:
             'from common.dal.sample_da import Sample\n'
             'from common.schema_versions.lookup import dtol_lookups as lookup\n'
             'from common.utils.helpers import get_datetime\n'
-            'from src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet import make_species_list\n'
+            'from src.apps.copo_dtol_upload.utils.dtol_spreadsheet import make_species_list\n'
             f'data = pandas.read_excel({manifest_path!r}, keep_default_na=False, na_values=lookup.NA_VALS)\n'
             "data = data.replace(np.nan, '').astype(str).apply(lambda column: column.str.strip())\n"
             'manifest_id = str(uuid.uuid4())\n'

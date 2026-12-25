@@ -2,7 +2,7 @@ from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Fieldset, Layout, Submit
 from django import forms
 
-from src.apps.copo_assembly_submission.utils.EnaAssembly import (
+from src.apps.copo_assembly_submission.utils.ena_assembly import (
     ASSEMBLY_FIELD_EXT_MAP,
     ASSEMBLY_FILE_FIELDS,
 )

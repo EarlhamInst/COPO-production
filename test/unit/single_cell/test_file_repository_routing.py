@@ -278,7 +278,7 @@ def schemas_da():
 
 def test_only_ena_files_are_collected_for_ena(schemas_da):
     files = schemas_da.get_all_files(
-        singlecell=SINGLECELL, schemas=SCHEMAS, repository='ena'
+        schema_record=SINGLECELL, schemas=SCHEMAS, repository='ena'
     )
 
     assert sorted(files) == sorted(ENA_FILE_NAMES)
@@ -286,7 +286,7 @@ def test_only_ena_files_are_collected_for_ena(schemas_da):
 
 def test_only_zenodo_files_are_collected_for_zenodo(schemas_da):
     files = schemas_da.get_all_files(
-        singlecell=SINGLECELL, schemas=SCHEMAS, repository='zenodo'
+        schema_record=SINGLECELL, schemas=SCHEMAS, repository='zenodo'
     )
 
     assert sorted(files) == sorted(ZENODO_FILE_NAMES)
@@ -294,12 +294,12 @@ def test_only_zenodo_files_are_collected_for_zenodo(schemas_da):
 
 def test_ena_and_zenodo_files_do_not_overlap_and_cover_every_file(schemas_da):
     ena_files = schemas_da.get_all_files(
-        singlecell=SINGLECELL, schemas=SCHEMAS, repository='ena'
+        schema_record=SINGLECELL, schemas=SCHEMAS, repository='ena'
     )
     zenodo_files = schemas_da.get_all_files(
-        singlecell=SINGLECELL, schemas=SCHEMAS, repository='zenodo'
+        schema_record=SINGLECELL, schemas=SCHEMAS, repository='zenodo'
     )
-    all_files = schemas_da.get_all_files(singlecell=SINGLECELL, schemas=SCHEMAS)
+    all_files = schemas_da.get_all_files(schema_record=SINGLECELL, schemas=SCHEMAS)
 
     assert not set(ena_files) & set(zenodo_files)
     assert sorted(ena_files + zenodo_files) == sorted(all_files)
@@ -310,7 +310,7 @@ def test_read_1_is_collected_when_a_row_has_no_read_2(schemas_da):
     singlecell = {'components': {'file': [{**FILE_ROW, 'read_2_file': None}]}}
 
     files = schemas_da.get_all_files(
-        singlecell=singlecell, schemas=SCHEMAS, repository='ena'
+        schema_record=singlecell, schemas=SCHEMAS, repository='ena'
     )
 
     assert files == ['sampleA_R1.fastq.gz']
@@ -322,7 +322,7 @@ def test_components_without_a_schema_are_ignored(schemas_da):
     }
 
     files = schemas_da.get_all_files(
-        singlecell=singlecell, schemas=SCHEMAS, repository='ena'
+        schema_record=singlecell, schemas=SCHEMAS, repository='ena'
     )
 
     assert sorted(files) == sorted(ENA_FILE_NAMES)
@@ -480,7 +480,7 @@ def submitted_xml(tmp_path):
                 modify_submission_xml_path='modify.xml',
                 component_df=component_df,
                 identifier_map={'sample': 'sample_id', 'file': 'file_id'},
-                singlecell=SINGLECELL,
+                schema_record=SINGLECELL,
                 file_component_name='file',
                 file_columns=file_columns,
             )
@@ -562,7 +562,7 @@ def test_run_xml_follows_the_file_columns_it_is_given(submitted_xml):
 
 @pytest.fixture
 def pending_check():
-    from src.apps.copo_schema_submission.utils import copo_single_cell
+    from src.apps.copo_schema_submission.utils import copo_schema
 
     def run(transfers, repository='ena', singlecell_record=SINGLECELL):
         submission = mock.MagicMock()
@@ -587,15 +587,15 @@ def pending_check():
         file_transfer.get_all_records_columns.return_value = transfers
 
         with mock.patch.object(
-            copo_single_cell, 'Submission', return_value=submission
+            copo_schema, 'Submission', return_value=submission
         ), mock.patch.object(
-            copo_single_cell, 'SchemaRecords', singlecell_class
+            copo_schema, 'SchemaRecords', singlecell_class
         ), mock.patch.object(
-            copo_single_cell, 'Schemas', return_value=schemas
+            copo_schema, 'Schemas', return_value=schemas
         ), mock.patch.object(
-            copo_single_cell, 'EnaFileTransfer', return_value=file_transfer
+            copo_schema, 'EnaFileTransfer', return_value=file_transfer
         ):
-            copo_single_cell.update_submission_pending()
+            copo_schema.update_submission_pending()
         return submission
 
     return run

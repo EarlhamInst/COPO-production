@@ -16,7 +16,7 @@ from common.dal.schema_da import (
 from common.dal.submission_da import Submission
 from common.repositories.ena.reports import get_run_files_status
 from common.s3.checksum import verify_s3_checksums
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import (
     render_html_list,
     render_repository_files_note,
@@ -29,7 +29,7 @@ from common.utils.helpers import (
 )
 from common.utils.logger import logger
 from common.utils.notifications import notify_submission_status
-from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
+from src.apps.copo_file.utils.copo_files import delete_image_thumbnail
 
 from . import ena_submission, zenodo_submission
 
@@ -108,10 +108,10 @@ def _apply_accession_links(columns):
     return columns
 
 
-def generate_singlecell_record(
+def generate_schema_record(
     profile_id, checklist_id=str(), study_id=str(), schema_name=str()
 ):
-    """Build the complete data structure for the single-cell UI DataTable.
+    """Build the complete data structure for a schema's UI DataTable.
 
     Assembles column definitions, row data, file transfer statuses, and
     per-repository submission statuses for every component (study, sample,
@@ -301,12 +301,12 @@ def generate_singlecell_record(
                 file_df_map[component_name] = file_df.values.tolist()
 
         # Retrieve full component data for the primary study
-        singlecell = SchemaRecords(
+        schema_records = SchemaRecords(
             profile_id=profile_id, schema_name=schema_name
         ).get_all_records_columns(
             filter_by={"checklist_id": checklist_id, "study_id": study_id}
         )
-        if not singlecell or not singlecell[0]["components"].get("study", []):
+        if not schema_records or not schema_records[0]["components"].get("study", []):
             return dict(
                 dataSet=data_set, columns=columns, components=list(columns.keys())
             )
@@ -316,12 +316,14 @@ def generate_singlecell_record(
             # so the UI shows a unified view across studies sharing the same schema
             for study in studies:
                 if study["study_id"] != study_id:
-                    singlecell[0]["components"]["study"].extend(
+                    schema_records[0]["components"]["study"].extend(
                         study["components"].get("study", [])
                     )
 
-        # Collect all filenames referenced in any component of this single-cell record
-        files = Schemas().get_all_files(singlecell=singlecell[0], schemas=schemas)
+        # Collect all filenames referenced in any component of this record
+        files = Schemas().get_all_files(
+            schema_record=schema_records[0], schemas=schemas
+        )
 
         # Query EnaFileTransfer collection for the transfer status of each file
         # Uses regex matching on local_path endings to find matching transfer records
@@ -349,7 +351,7 @@ def generate_singlecell_record(
             {}
         )  # {repository: aggregated_status} — worst-case status across child components
         submission_error = []  # Collected error messages from all child components
-        for component_name, component_data in singlecell[0]["components"].items():
+        for component_name, component_data in schema_records[0]["components"].items():
             if not component_data:
                 continue
 
@@ -457,7 +459,7 @@ def generate_singlecell_record(
     return return_dict
 
 
-def generate_accessions_singlecell(profile_id, study_id):
+def generate_schema_accessions(profile_id, study_id):
     """Build the DataTable data structure for displaying accession numbers.
 
     Fetches all accession data (from all repositories) for a given study
@@ -504,7 +506,7 @@ def generate_accessions_singlecell(profile_id, study_id):
 
 
 def _check_child_component_data(
-    singlecell_data, component_name, identifiers, identifier_map, child_map
+    schema_record, component_name, identifiers, identifier_map, child_map
 ):
     """Recursively check whether any child component records have accession numbers.
 
@@ -514,9 +516,7 @@ def _check_child_component_data(
     or (True, "") if deletion is safe.
     """
     for child_component_name, foreign_key in child_map.get(component_name, {}).items():
-        child_component_data = singlecell_data["components"].get(
-            child_component_name, []
-        )
+        child_component_data = schema_record["components"].get(child_component_name, [])
         child_component_data_df = pd.DataFrame.from_records(child_component_data)
         child_identifier_key = identifier_map.get(child_component_name, "")
 
@@ -546,7 +546,7 @@ def _check_child_component_data(
             # Recurse deeper into grandchild components
             if child_identifier_key:
                 return _check_child_component_data(
-                    singlecell_data,
+                    schema_record,
                     child_component_name,
                     children_df[child_identifier_key].tolist(),
                     identifier_map,
@@ -611,19 +611,17 @@ def _delete_datafile(profile_id, to_be_delete_component_data_df, schema):
 
 
 def _delete_child_component_data(
-    singlecell_data, component_name, identifiers, identifier_map, child_map, schemas
+    schema_record, component_name, identifiers, identifier_map, child_map, schemas
 ):
     """Recursively delete child component data linked to the given parent identifiers.
 
     Walks down the component hierarchy (e.g. study → sample → experiment → run),
-    deleting associated data files and removing rows from the singlecell document's
-    components dict. Mutates singlecell_data in place.
+    deleting associated data files and removing rows from the record's
+    components dict. Mutates schema_record in place.
     """
     for child_component_name, foreign_key in child_map.get(component_name, {}).items():
         child_schema = schemas.get(child_component_name, [])
-        child_component_data = singlecell_data["components"].get(
-            child_component_name, []
-        )
+        child_component_data = schema_record["components"].get(child_component_name, [])
         child_component_data_df = pd.DataFrame.from_records(child_component_data)
         child_component_identifier_key = identifier_map.get(child_component_name, "")
 
@@ -636,7 +634,7 @@ def _delete_child_component_data(
                 # Recurse into grandchildren before deleting this level (depth-first)
                 if child_component_identifier_key:
                     _delete_child_component_data(
-                        singlecell_data,
+                        schema_record,
                         child_component_name,
                         to_be_delete_child_component_data_df[
                             child_component_identifier_key
@@ -647,35 +645,35 @@ def _delete_child_component_data(
                     )
                 # Delete any uploaded files associated with these child rows
                 _delete_datafile(
-                    singlecell_data["profile_id"],
+                    schema_record["profile_id"],
                     to_be_delete_child_component_data_df,
                     child_schema,
                 )
-                # Remove the deleted rows from the DataFrame and update singlecell_data in place
+                # Remove the deleted rows from the DataFrame and update schema_record in place
                 child_component_data_df = child_component_data_df.drop(
                     child_component_data_df[
                         child_component_data_df[foreign_key].isin(identifiers)
                     ].index
                 )
                 if not child_component_data_df.empty:
-                    singlecell_data["components"][child_component_name] = (
+                    schema_record["components"][child_component_name] = (
                         child_component_data_df.to_dict(orient="records")
                     )
                 else:
                     # Remove the component entirely if no rows remain
-                    singlecell_data["components"].pop(child_component_name, None)
+                    schema_record["components"].pop(child_component_name, None)
 
 
-def delete_singlecell_records(
+def delete_schema_records(
     profile_id, checklist_id, target_ids=[], target_id="", study_id="", schema_name=""
 ):
-    """Delete selected single-cell records and all their descendant data.
+    """Delete selected records and all their descendant data.
 
     Handles the full deletion workflow:
     1. Parse target_ids to determine which component and identifiers to delete
     2. Validate that none of the targeted records (or their children) have accession numbers
     3. Recursively delete child component data and associated files
-    4. Update the singlecell MongoDB document, or delete it entirely if empty
+    4. Update the record in MongoDB, or delete it entirely if empty
     5. Reset study-level submission statuses to "pending" after deletion
 
     target_id format: "componentName_studyId_identifier" (e.g. "sample_STUDY123_SAMP001")
@@ -763,7 +761,7 @@ def delete_singlecell_records(
     # Records with accessions have been submitted to repositories and cannot be deleted.
     study_message_map = {}
     for study_id in study_ids:
-        singlecell_data = (
+        schema_record = (
             SchemaRecords(profile_id=profile_id, schema_name=schema_name)
             .get_collection_handle()
             .find_one(
@@ -776,14 +774,14 @@ def delete_singlecell_records(
             )
         )
 
-        if not singlecell_data:
+        if not schema_record:
             message = f"Record not found"
             study_message_map[study_id] = message
             continue
 
         # Check if any of the targeted rows themselves have accession numbers
         component_data_df = pd.DataFrame.from_records(
-            singlecell_data["components"][component_name]
+            schema_record["components"][component_name]
         )
         component_data_has_accession_df = component_data_df.loc[
             component_data_df.apply(
@@ -808,7 +806,7 @@ def delete_singlecell_records(
 
         # Recursively check child components for accession numbers
         result, message = _check_child_component_data(
-            singlecell_data, component_name, identifiers, identifier_map, child_map
+            schema_record, component_name, identifiers, identifier_map, child_map
         )
         if not result:
             study_message_map[study_id] = message
@@ -826,12 +824,12 @@ def delete_singlecell_records(
     for study_id in study_ids:
 
         component_data_df = pd.DataFrame.from_records(
-            singlecell_data["components"][component_name]
+            schema_record["components"][component_name]
         )
 
         # First delete all child/grandchild component data (depth-first recursive)
         _delete_child_component_data(
-            singlecell_data,
+            schema_record,
             component_name,
             identifiers,
             identifier_map,
@@ -844,7 +842,7 @@ def delete_singlecell_records(
             component_data_df[identifier_key].isin(identifiers)
         ]
         _delete_datafile(
-            singlecell_data["profile_id"],
+            schema_record["profile_id"],
             to_be_delete_component_data_df,
             component_schema,
         )
@@ -855,14 +853,14 @@ def delete_singlecell_records(
         )
 
         if not component_data_df.empty:
-            singlecell_data["components"][component_name] = component_data_df.to_dict(
+            schema_record["components"][component_name] = component_data_df.to_dict(
                 orient="records"
             )
         else:
             # Remove the component entirely if no rows remain
-            singlecell_data["components"].pop(component_name, None)
+            schema_record["components"].pop(component_name, None)
 
-        if singlecell_data["components"]:
+        if schema_record["components"]:
             # Reset study-level submission status to "pending" for all repositories,
             # since the data has changed and needs re-submission
             submission_repository_df = Schemas().get_submission_repository(
@@ -875,7 +873,7 @@ def delete_singlecell_records(
             for repository, value in repositories.items():
                 if value:
                     status_column = f"status_{repository}"
-                    singlecell_data["components"]["study"][0][status_column] = "pending"
+                    schema_record["components"]["study"][0][status_column] = "pending"
 
             # Persist the modified components back to MongoDB
             SchemaRecords(
@@ -888,14 +886,14 @@ def delete_singlecell_records(
                 },
                 {
                     "$set": {
-                        "components": singlecell_data["components"],
+                        "components": schema_record["components"],
                         "last_modified": dt,
                         "last_update_by": dt,
                     }
                 },
             )
         else:
-            # If all components are empty, delete the entire singlecell document
+            # If all components are empty, delete the entire record
             SchemaRecords(
                 profile_id=profile_id, schema_name=schema_name
             ).get_collection_handle().delete_one(
@@ -955,10 +953,10 @@ def query_submit_result(profile_id, study_id, schema_name, repository="ena"):
             )
 
 
-def submit_singlecell(
+def submit_schema_record(
     profile_id, study_id, schema_name="", repository="ena", credential_source="user"
 ):
-    """Initiate a single-cell submission to a repository (ENA or Zenodo).
+    """Initiate a study's submission to a repository (ENA or Zenodo).
 
     This is the main submission entry point called from the frontend. It:
     1. Validates the study exists and schema matches
@@ -966,32 +964,32 @@ def submit_singlecell(
     3. Creates a Submission document if one doesn't exist yet
     4. Creates EnaFileTransfer records for all files (with S3 etag verification)
     5. Sets the submission status to "downloading" (triggers the Celery pipeline)
-    6. Updates the singlecell study component status to "processing"
+    6. Updates the study component status to "processing"
 
     The Celery beat task will pick up the "downloading" submission and handle
     the actual file transfer and repository submission asynchronously.
     """
-    singlecell = SchemaRecords.find_record(
+    schema_record = SchemaRecords.find_record(
         {
             "profile_id": profile_id,
             "deleted": get_not_deleted_flag(),
             "study_id": study_id,
         }
     )
-    if not singlecell:
+    if not schema_record:
         return dict(status='error', message="Study not found.")
-    if schema_name and schema_name != singlecell.get("schema_name", ""):
+    if schema_name and schema_name != schema_record.get("schema_name", ""):
         return dict(
             status='error',
             message=f"schema {schema_name} does not match with the study.",
         )
 
-    studies = singlecell.get("components", {}).get("study", [])
+    studies = schema_record.get("components", {}).get("study", [])
     repository_label = settings.REPOSITORY_LABELS.get(repository, repository.upper())
 
     # Get the repository configuration for each component to determine valid submission targets
     submission_repository_df = Schemas().get_submission_repository(
-        schema_name=singlecell["schema_name"]
+        schema_name=schema_record["schema_name"]
     )
     submission_repository_component_map = submission_repository_df.to_dict('index')
 
@@ -1007,7 +1005,7 @@ def submit_singlecell(
             )
 
         component_data_df = pd.DataFrame.from_records(
-            singlecell.get("components", {}).get(component, [])
+            schema_record.get("components", {}).get(component, [])
         )
         if status_column in component_data_df.columns:
             status = (
@@ -1096,14 +1094,14 @@ def submit_singlecell(
         },
     )
 
-    # Prepare file transfer records for all files referenced in the singlecell record
+    # Prepare file transfer records for all files referenced in the study's record
     schemas = Schemas().get_schema(
-        schema_name=singlecell.get("schema_name", singlecell["schema_name"]),
+        schema_name=schema_record.get("schema_name", schema_record["schema_name"]),
         schemas=dict(),
-        target_id=singlecell["checklist_id"],
+        target_id=schema_record["checklist_id"],
     )
     files = Schemas().get_all_files(
-        singlecell=singlecell, schemas=schemas, repository=repository
+        schema_record=schema_record, schemas=schemas, repository=repository
     )
     if files:
         # Pre-flight: verify every file referenced in the manifest is actually
@@ -1193,6 +1191,26 @@ def submit_singlecell(
                 message=f"Failed to create transfer records because of the following errors: {render_html_list(errors)}",
             )
 
+    if repository == 'ena':
+        # The profile's submission record only has its last submitter but, someone else
+        # may submit another study before this one is processed
+        submitter = {
+            'submitter': get_current_user().id,
+            'credential_source': credential_source,
+        }
+        SchemaRecords.for_record_id(
+            schema_record['_id'], profile_id=profile_id
+        ).get_collection_handle().update_one(
+            {'_id': schema_record['_id']}, {'$set': {'ena_submitter': submitter}}
+        )
+        if files:
+            tx.assign_files_to_account(
+                str(submissions[0]['_id']),
+                [file['_id'] for file in datafiles],
+                study=studies[0].get('accession_ena') or '',
+                submitter=submitter,
+            )
+
     # Set submission status to "downloading" — this is the trigger for the Celery beat task
     # (update_submission_pending) to pick up and process this submission
     result = Submission().make_submission_downloading(
@@ -1206,7 +1224,7 @@ def submit_singlecell(
     else:
         # Mark the study component as "processing" so the UI shows the correct state
         SchemaRecords().update_component_status(
-            singlecell["_id"],
+            schema_record["_id"],
             component="study",
             identifier="study_id",
             identifier_value=study_id,
@@ -1266,22 +1284,22 @@ def get_accession(
 
     Returns a list of dicts suitable for DataTable display, or empty list if not found.
     """
-    singlecell = SchemaRecords.find_record(
+    schema_record = SchemaRecords.find_record(
         {
             "profile_id": profile_id,
             "deleted": get_not_deleted_flag(),
             "study_id": study_id,
         }
     )
-    if not singlecell:
+    if not schema_record:
         return []
-    if schema_name and schema_name != singlecell.get("schema_name", ""):
+    if schema_name and schema_name != schema_record.get("schema_name", ""):
         return []
 
-    schema_name = singlecell["schema_name"]
+    schema_name = schema_record["schema_name"]
 
     schemas = Schemas().get_schema(
-        schema_name=schema_name, schemas=dict(), target_id=singlecell["checklist_id"]
+        schema_name=schema_name, schemas=dict(), target_id=schema_record["checklist_id"]
     )
 
     repositories = set()
@@ -1300,7 +1318,7 @@ def get_accession(
     # When filtering for published-only, determine which repositories are actually published
     must_in_repository_if_published = []
     if is_published:
-        study = singlecell.get("components", {}).get("study", [])
+        study = schema_record.get("components", {}).get("study", [])
         repositories = submission_repository.get("study", [])
         for repository in repositories:
             if repository == "ena":
@@ -1316,7 +1334,7 @@ def get_accession(
 
     # Pre-load sample data for joining with other components later
     sample_df = pd.DataFrame.from_records(
-        singlecell.get("components", {}).get("sample", [])
+        schema_record.get("components", {}).get("sample", [])
     )
 
     result = pd.DataFrame()
@@ -1324,9 +1342,9 @@ def get_accession(
     for component, repositories in submission_repository.items():
         if repository and repository not in repositories:
             continue
-        # Load the component's data from the singlecell document
+        # Load the component's data from the record
         component_df = pd.DataFrame.from_records(
-            singlecell.get("components", {}).get(component, [])
+            schema_record.get("components", {}).get(component, [])
         )
         if component_df.empty:
             continue
@@ -1376,7 +1394,7 @@ def get_accession(
         # so we can join with the sample component for a complete view
         if "sample_id" not in component_df_new.columns:
             component_with_parent_df = ena_submission.merge_parent_component(
-                singlecell=singlecell,
+                schema_record=schema_record,
                 schemas=schemas,
                 component_name=component,
                 component_df=component_df,
@@ -1404,27 +1422,27 @@ def get_accession(
     return result.to_dict(orient="records")
 
 
-def publish_singlecell(profile_id, study_id, schema_name, repository="ena"):
+def publish_schema_record(profile_id, study_id, schema_name, repository="ena"):
     """Make a previously submitted (and accepted) study publicly available.
 
     This is a separate step from submission — submission sends data to the repository
     privately, and publishing makes it publicly accessible. Only "accepted" submissions
     can be published. Delegates to repository-specific publish functions.
     """
-    singlecell = SchemaRecords.find_record(
+    schema_record = SchemaRecords.find_record(
         {
             "profile_id": profile_id,
             "deleted": get_not_deleted_flag(),
             "study_id": study_id,
         }
     )
-    if not singlecell:
+    if not schema_record:
         return dict(status='error', message="No record found.")
-    if schema_name and schema_name != singlecell.get("schema_name", ""):
+    if schema_name and schema_name != schema_record.get("schema_name", ""):
         return dict(status='error', message="Schema name does not match the record.")
 
     # Guard: only "accepted" status allows publishing; all others are blocked
-    studies = singlecell.get("components", {}).get("study", [])
+    studies = schema_record.get("components", {}).get("study", [])
     match studies[0].get(f"status_{repository}", ""):
         case "processing":
             return dict(
@@ -1444,14 +1462,14 @@ def publish_singlecell(profile_id, study_id, schema_name, repository="ena"):
     # Dispatch to the appropriate repository's publish function
     if repository == "ena":
         result = ena_submission.release_study(
-            profile_id=profile_id, singlecell=singlecell
+            profile_id=profile_id, schema_record=schema_record
         )
     elif repository == "zenodo":
         accession = studies[0].get(f"accession_{repository}", "")
         if not accession:
             return dict(status='error', message="Please do the submission first!")
         result = zenodo_submission.publish_zendo(
-            profile_id=profile_id, deposition_id=accession, singlecell=singlecell
+            profile_id=profile_id, deposition_id=accession, schema_record=schema_record
         )
 
     return result
@@ -1462,7 +1480,7 @@ def update_submission_pending():
 
     This runs periodically (via Celery beat) and checks all submissions currently in
     "downloading" status. For each submission, it verifies that every file referenced
-    by the singlecell record has a corresponding EnaFileTransfer record with status="complete".
+    by the study's record has a corresponding EnaFileTransfer record with status="complete".
 
     Once ALL files for a submission are confirmed downloaded, the submission status is
     advanced to "pending", which signals the next stage of the pipeline (actual submission
@@ -1478,7 +1496,7 @@ def update_submission_pending():
     for sub in subs:
         all_file_downloaded = True
         for study_id in sub[component]:
-            singlecell = SchemaRecords.find_record(
+            schema_record = SchemaRecords.find_record(
                 {
                     "profile_id": sub["profile_id"],
                     "study_id": study_id,
@@ -1486,7 +1504,7 @@ def update_submission_pending():
                 },
                 {"schema_name": 1, "checklist_id": 1, "components": 1},
             )
-            if not singlecell:
+            if not schema_record:
                 # Study was deleted while submission was in progress — remove it from the submission
                 Submission().remove_component_from_submission(
                     sub_id=str(sub["_id"]), component="study", component_ids=[study_id]
@@ -1495,12 +1513,14 @@ def update_submission_pending():
 
             # Get the files routed to the submission's repository
             schemas = Schemas().get_schema(
-                schema_name=singlecell["schema_name"],
+                schema_name=schema_record["schema_name"],
                 schemas=dict(),
-                target_id=singlecell["checklist_id"],
+                target_id=schema_record["checklist_id"],
             )
             files = Schemas().get_all_files(
-                singlecell=singlecell, schemas=schemas, repository=sub.get("repository")
+                schema_record=schema_record,
+                schemas=schemas,
+                repository=sub.get("repository"),
             )
 
             # Look up the transfer status for each file
@@ -1545,5 +1565,5 @@ def update_submission_pending():
 
 
 def make_snapshot(profile_id, target_ids, target_id, checklist_id, study_id):
-    """Export a singlecell record to a manifest snapshot file. NOT YET IMPLEMENTED."""
+    """Export a study's record to a manifest snapshot file. NOT YET IMPLEMENTED."""
     return {"status": "error", "message": "Not Implemented yet."}

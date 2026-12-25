@@ -17,15 +17,19 @@ from common.dal.assembly_da import Assembly
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
 from common.dal.submission_da import Submission
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena.assembly_files import (
     ASSEMBLY_FIELD_EXT_MAP,
     ASSEMBLY_FILE_FIELDS,
 )
-from common.repositories.ena.reports import get_analysis_files_status_by_project
+from common.repositories.ena.reports import (
+    get_analysis_files_status_by_project,
+    account_login,
+)
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.repositories.ena.validation_messages import MESSAGES
 from common.repositories.ena.webin_cli import run_webin_cli_command
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import html_tags_utils as htags
 from common.utils.helpers import (
@@ -426,8 +430,22 @@ def process_assembly_pending_submission():
             f"{settings.MEDIA_URL}ena_assembly_files/{sub['profile_id']}"
         )
 
+        try:
+            credentials = ena_accounts.resolve(sub)
+        except ena_accounts.EnaAccountError as e:
+            # The submission remains in `sending` so that it is tried again later
+            notify_assembly_status(
+                data={'profile_id': sub['profile_id']},
+                msg=str(e),
+                action='error',
+                html_id='assembly_info',
+            )
+            continue
+
         enaSubmissionHelper = EnaSubmissionHelper(
-            profile_id=sub["profile_id"], submission_id=str(sub["_id"])
+            profile_id=sub["profile_id"],
+            submission_id=str(sub["_id"]),
+            credentials=credentials,
         )
 
         for assembly_id in sub["assemblies"]:
@@ -656,7 +674,9 @@ def generate_additional_columns(profile_id):
             )
             if assembly_accessions:
                 assession_map = get_analysis_files_status_by_project(
-                    project_accessions[0].get("accession"), "SEQUENCE_ASSEMBLY"
+                    project_accessions[0].get("accession"),
+                    "SEQUENCE_ASSEMBLY",
+                    **account_login(submissions[0]),
                 )
                 result = [
                     {

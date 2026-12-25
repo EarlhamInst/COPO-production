@@ -8,11 +8,10 @@ from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.schema_da import SchemaRecords, Schemas
 from common.dal.submission_da import Submission
 from common.repositories.zenodo.deposition import ZenodoDeposition
+from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.utils.helpers import get_not_deleted_flag
 from common.utils.logger import logger
-from common.utils.notifications import notify_singlecell_status
-
-from .SingleCellSchemasHandler import SingleCellSchemasHandler
+from common.utils.notifications import notify_schema_status
 
 
 def process_pending_submission_zendo():
@@ -31,14 +30,14 @@ def process_pending_submission_zendo():
             accession_map[item["study_id"]] = item
 
         for study_id in sub["study"]:
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": sub["profile_id"]},
                 msg=f"Submitting {study_id} to zenodo...",
                 action="info",
                 html_id="submission_info",
             )
 
-            singlecell = SchemaRecords.find_record(
+            schema_record = SchemaRecords.find_record(
                 {
                     "profile_id": sub["profile_id"],
                     "study_id": study_id,
@@ -47,10 +46,10 @@ def process_pending_submission_zendo():
                 {"schema_name": 1, "checklist_id": 1, "components": 1},
             )
             # generate the manifest for submission
-            if not singlecell:
-                msg = f"Missing singlecell for study: {study_id}"
+            if not schema_record:
+                msg = f"Missing record for study: {study_id}"
                 logger.error(msg)
-                notify_singlecell_status(
+                notify_schema_status(
                     data={"profile_id": sub["profile_id"]},
                     msg=msg,
                     action="error",
@@ -61,13 +60,13 @@ def process_pending_submission_zendo():
                 )
                 continue
 
-            singlecell_components = singlecell.get("components", {})
+            schema_components = schema_record.get("components", {})
 
-            studies = singlecell_components.get("study", [])
+            studies = schema_components.get("study", [])
             if not studies:
-                msg = f"Missing study for singlecell: {study_id}"
+                msg = f"Missing study: {study_id}"
                 logger.error(msg)
-                notify_singlecell_status(
+                notify_schema_status(
                     data={"profile_id": sub["profile_id"]},
                     msg=msg,
                     action="error",
@@ -82,24 +81,26 @@ def process_pending_submission_zendo():
             schemas = (
                 Schemas()
                 .get_collection_handle()
-                .find_one({"name": singlecell["schema_name"]})
+                .find_one({"name": schema_record["schema_name"]})
             )
             bytesstring = BytesIO()
             # bytesstring.getvalue()
-            SingleCellSchemasHandler().write_manifest(
-                singlecell_schema=schemas,
-                checklist_id=singlecell["checklist_id"],
-                singlecell=singlecell,
+            get_schema_class(
+                schema_record["schema_name"], SchemaClassType.HANDLER
+            )().write_manifest(
+                schema_definition=schemas,
+                checklist_id=schema_record["checklist_id"],
+                schema_record=schema_record,
                 file_path=bytesstring,
             )
 
             schemas = Schemas().get_schema(
-                schema_name=singlecell["schema_name"],
+                schema_name=schema_record["schema_name"],
                 schemas=dict(),
-                target_id=singlecell["checklist_id"],
+                target_id=schema_record["checklist_id"],
             )
             files = Schemas().get_all_files(
-                singlecell=singlecell, schemas=schemas, repository='zenodo'
+                schema_record=schema_record, schemas=schemas, repository='zenodo'
             )
             local_path = [regex.Regex(f'{x}$') for x in files]
             projection = {
@@ -133,7 +134,7 @@ def process_pending_submission_zendo():
             }
 
             creators = [{"name": "COPO", "affiliation": "EI"}]
-            for person in singlecell_components.get("person", []):
+            for person in schema_components.get("person", []):
                 if person.get("givenName", "") and person.get("familyName", ""):
                     creators.append(
                         {
@@ -175,18 +176,12 @@ def process_pending_submission_zendo():
                     changed_files = list(file_locations_map.values())
 
                 else:
-                    deposition_id = accession["deposition_id"]
-                    deposition = ZenodoDeposition().read(_id=deposition_id)
-
-                    if deposition.get("state", "") == "done":
-                        # The original published deposition is used as the new version
-                        response = ZenodoDeposition().new_version(_id=deposition_id)
-                        deposition_id = (
-                            response['links']['latest_draft']
-                            .rstrip('/')
-                            .rsplit('/', 1)[-1]
-                        )
-                        deposition = ZenodoDeposition().read(_id=deposition_id)
+                    deposition = ZenodoDeposition().open_for_editing(
+                        _id=accession["deposition_id"]
+                    )
+                    deposition_id = deposition["id"]
+                    if str(deposition_id) != str(accession["deposition_id"]):
+                        # The published deposition has a new version to edit
                         Submission().update_component_submission_accession(
                             profile_id=sub["profile_id"],
                             repository="zenodo",
@@ -194,11 +189,9 @@ def process_pending_submission_zendo():
                             identifier="study_id",
                             accession={
                                 "study_id": study_id,
-                                "deposition_id": deposition["id"],
+                                "deposition_id": deposition_id,
                             },
                         )
-                    else:
-                        deposition = ZenodoDeposition().unlock(_id=deposition_id)
                     deposition = ZenodoDeposition().update(
                         _id=deposition_id, deposition=zenodo_data
                     )
@@ -228,7 +221,7 @@ def process_pending_submission_zendo():
             except Exception as e:
                 logger.exception(e)
                 msg = f"Problem submitting {study_id} to Zenodo: {str(e)}"
-                notify_singlecell_status(
+                notify_schema_status(
                     data={"profile_id": sub["profile_id"]},
                     msg=msg,
                     action="error",
@@ -239,7 +232,7 @@ def process_pending_submission_zendo():
                 # the error on the study and setting the status to 'pending'
                 try:
                     SchemaRecords().update_component_status(
-                        id=str(singlecell["_id"]),
+                        id=str(schema_record["_id"]),
                         component="study",
                         identifier="study_id",
                         identifier_value=study_id,
@@ -256,7 +249,7 @@ def process_pending_submission_zendo():
                 continue
 
             SchemaRecords().update_component_status(
-                id=singlecell["_id"],
+                id=schema_record["_id"],
                 component="study",
                 identifier="study_id",
                 identifier_value=study_id,
@@ -273,13 +266,13 @@ def process_pending_submission_zendo():
                 sub_id=str(sub["_id"]), component="study", component_ids=[study_id]
             )
 
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": sub["profile_id"]},
                 msg=f"{study_id} has been submitted to Zenodo.",
                 action="success",
                 html_id="submission_info",
             )
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": sub["profile_id"]},
                 msg="",
                 action="refresh_table",
@@ -291,16 +284,16 @@ def process_pending_submission_zendo():
         )
 
 
-def publish_zendo(profile_id, deposition_id, singlecell):
+def publish_zendo(profile_id, deposition_id, schema_record):
     """
     Publishes a submission to Zenodo.
     :param submission_id: The ID of the submission.
     :param deposition_id: The deposition_id information.
-    :param singlecell: The singlecell data.
+    :param schema_record: The study's record.
     """
-    notify_singlecell_status(
-        data={"profile_id": singlecell["profile_id"]},
-        msg=f"Publishing {singlecell['study_id']} to zenodo...",
+    notify_schema_status(
+        data={"profile_id": schema_record["profile_id"]},
+        msg=f"Publishing {schema_record['study_id']} to zenodo...",
         action="info",
         html_id="submission_info",
     )
@@ -310,9 +303,9 @@ def publish_zendo(profile_id, deposition_id, singlecell):
     try:
         deposition = ZenodoDeposition().read(_id=deposition_id)
         if deposition.get("state", "") == "done":
-            msg = f"{singlecell['study_id']} has been already published to Zenodo."
+            msg = f"{schema_record['study_id']} has been already published to Zenodo."
             logger.log(msg)
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": profile_id},
                 msg=msg,
                 action="info",
@@ -325,10 +318,10 @@ def publish_zendo(profile_id, deposition_id, singlecell):
             }
         deposition = ZenodoDeposition().publish(_id=deposition_id)
         SchemaRecords().update_component_status(
-            id=singlecell["_id"],
+            id=schema_record["_id"],
             component="study",
             identifier="study_id",
-            identifier_value=singlecell["study_id"],
+            identifier_value=schema_record["study_id"],
             repository=repository,
             status_column_value={
                 "status": "published",
@@ -339,7 +332,7 @@ def publish_zendo(profile_id, deposition_id, singlecell):
             },
         )
         new_accession = {
-            "study_id": singlecell["study_id"],
+            "study_id": schema_record["study_id"],
             "deposition_id": deposition["id"],
             "doi": deposition.get("doi", ""),
         }
@@ -352,7 +345,7 @@ def publish_zendo(profile_id, deposition_id, singlecell):
         )
         result = {
             "status": "success",
-            "message": f"{singlecell['study_id']} has been published to Zenodo.",
+            "message": f"{schema_record['study_id']} has been published to Zenodo.",
             "doi": deposition.get("doi", ""),
         }
     except Exception as e:

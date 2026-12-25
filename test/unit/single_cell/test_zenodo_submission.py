@@ -25,6 +25,8 @@ from unittest import mock
 
 import pytest
 
+from common.repositories.zenodo.deposition import ZenodoDeposition
+from common.schemas.schema_handlers.registry import SchemaClassType
 from src.apps.copo_schema_submission.utils import zenodo_submission
 
 PROFILE_ID = 'profile_1'
@@ -94,11 +96,11 @@ def collaborators():
         'Submission',
         'SchemaRecords',
         'Schemas',
-        'SingleCellSchemasHandler',
+        'get_schema_class',
         'EnaFileTransfer',
         'DataFile',
         'ZenodoDeposition',
-        'notify_singlecell_status',
+        'notify_schema_status',
         'logger',
     ]
     with mock.patch.multiple(
@@ -113,6 +115,11 @@ def collaborators():
         mocks['DataFile'].return_value.get_all_records_columns.return_value = [
             {'file_name': 'matrix.h5ad', 'file_hash': FILE_HASH}
         ]
+        # Opened with the real method, which calls the patched ones
+        zenodo = mocks['ZenodoDeposition'].return_value
+        zenodo.open_for_editing.side_effect = (
+            lambda _id: ZenodoDeposition.open_for_editing(zenodo, _id=_id)
+        )
         yield mocks
 
 
@@ -190,6 +197,17 @@ class TestNewStudy:
         zenodo.unlock.assert_not_called()
         zenodo.new_version.assert_not_called()
 
+    def test_writes_the_manifest_with_the_handler_of_the_schema(
+        self, zenodo, collaborators
+    ):
+        get_schema_class = collaborators['get_schema_class']
+        get_schema_class.assert_called_once_with(
+            SINGLECELL['schema_name'], SchemaClassType.HANDLER
+        )
+        handler = get_schema_class.return_value.return_value
+        handler.write_manifest.assert_called_once()
+        assert handler.write_manifest.call_args.kwargs['schema_record'] is SINGLECELL
+
 
 class TestPublishedStudy:
     '''Resubmitting a study whose deposition has already been published.'''
@@ -258,8 +276,9 @@ class TestPublishedStudy:
         self, collaborators, latest_draft
     ):
         zenodo = collaborators['ZenodoDeposition'].return_value
-        zenodo.read.side_effect = None
-        zenodo.read.return_value = deposition(PUBLISHED_ID, state='done')
+        zenodo.read.side_effect = lambda _id: deposition(
+            _id, state='done' if _id == PUBLISHED_ID else 'unsubmitted'
+        )
         zenodo.new_version.return_value = {
             'id': PUBLISHED_ID,
             'links': {'latest_draft': latest_draft},
@@ -281,6 +300,7 @@ class TestDraftStudy:
     def resubmit(self, collaborators, files_on_zenodo):
         zenodo = collaborators['ZenodoDeposition'].return_value
         zenodo.read.return_value = deposition(DRAFT_ID)
+        zenodo.unlock.return_value = deposition(DRAFT_ID)
         zenodo.update.return_value = deposition(DRAFT_ID, files=files_on_zenodo)
         return run(
             collaborators,
@@ -344,7 +364,7 @@ class TestZenodoError:
         return collaborators
 
     def test_is_shown_to_the_user(self, collaborators):
-        notify = collaborators['notify_singlecell_status']
+        notify = collaborators['notify_schema_status']
         assert any(
             c.kwargs['action'] == 'error' and '403 Forbidden' in c.kwargs['msg']
             for c in notify.call_args_list

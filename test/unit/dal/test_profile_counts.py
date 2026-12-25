@@ -244,7 +244,7 @@ def test_get_counts_counts_one_profile(collections, components_of):
 
 @pytest.fixture
 def s3():
-    with mock.patch('common.s3.s3Connection.S3Connection') as S3Connection:
+    with mock.patch('common.s3.s3_connection.S3Connection') as S3Connection:
         s3 = S3Connection.return_value
         s3.s3_client.list_buckets.return_value = {
             'Buckets': [{'Name': 'p1'}, {'Name': 'p2'}]

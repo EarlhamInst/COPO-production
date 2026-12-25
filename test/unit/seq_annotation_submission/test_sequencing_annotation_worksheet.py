@@ -29,7 +29,7 @@ from common.repositories.ena.annotation_files import (
 )
 from common.repositories.ena.validation_messages import MESSAGES
 from common.schemas.utils.data_utils import render_html_list
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     SequencingAnnotationFileValidator,
 )
 
@@ -288,7 +288,7 @@ def register_annotation(tmp_path):
                 analysis_component_data_df=annotation_df,
                 analysis_file_data_df=file_df,
                 parent_map=parent_map,
-                singlecell_id='singlecell1',
+                schema_record_id='singlecell1',
             )
 
             submitted_ids = [

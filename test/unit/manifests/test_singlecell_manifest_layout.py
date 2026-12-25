@@ -7,8 +7,8 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from common.utils.manifest_layout import DATA_START_ROW, SEPARATOR_TEXT
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
 
 CHECKLIST_ID = 'version_test'
@@ -54,7 +54,7 @@ SINGLECELL_SCHEMA = {
 
 def write_workbook(schema=SINGLECELL_SCHEMA):
     file = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    DefaultSchemaHandler().write_manifest(
         schema, checklist_id=CHECKLIST_ID, file_path=file
     )
     file.seek(0)

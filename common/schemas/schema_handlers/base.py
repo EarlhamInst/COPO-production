@@ -31,7 +31,7 @@ from common.utils.manifest_layout import (
     set_column_width,
     transpose_df,
 )
-from common.utils.notifications import notify_singlecell_status
+from common.utils.notifications import notify_schema_status
 from common.validators.validator import Validator
 
 # Hidden sheet in generated manifests that records which
@@ -275,36 +275,36 @@ class SchemaHandler:
             # component_schemas_df = schemas_df[schemas_df['component_name']== c]
             component_schemas_dict[c] = component_schemas_df.to_dict("records")
 
-        singlecell_dict = {}
-        singlecell_dict["schemas"] = component_schemas_dict
-        singlecell_dict["enums"] = enums_dict
-        singlecell_dict["standards"] = standards_df.to_dict("index")
-        singlecell_dict["technologies"] = technology_df.to_dict("index")
-        singlecell_dict["components"] = components_df.to_dict("index")
-        singlecell_dict["checklists"] = checklist_df.to_dict("index")
-        singlecell_dict["checklists_filter"] = checklist_filter_df.to_dict("records")
-        singlecell_dict["term_mapping"] = term_mapping_df.to_dict("index")
-        singlecell_dict["name"] = schema_name
-        singlecell_dict["deleted"] = 0
-        singlecell_dict["date_modified"] = get_datetime()
+        schema_dict = {}
+        schema_dict["schemas"] = component_schemas_dict
+        schema_dict["enums"] = enums_dict
+        schema_dict["standards"] = standards_df.to_dict("index")
+        schema_dict["technologies"] = technology_df.to_dict("index")
+        schema_dict["components"] = components_df.to_dict("index")
+        schema_dict["checklists"] = checklist_df.to_dict("index")
+        schema_dict["checklists_filter"] = checklist_filter_df.to_dict("records")
+        schema_dict["term_mapping"] = term_mapping_df.to_dict("index")
+        schema_dict["name"] = schema_name
+        schema_dict["deleted"] = 0
+        schema_dict["date_modified"] = get_datetime()
 
-        return singlecell_dict
+        return schema_dict
 
     def write_manifest(
         self,
-        singlecell_schema,
+        schema_definition,
         profile_id=None,
         checklist_id=None,
-        singlecell=None,
+        schema_record=None,
         file_path=None,
         format="xlsx",
         request=None,
     ):
 
-        schema_name = singlecell_schema["name"]
-        schemas = singlecell_schema["schemas"]
-        checklists = singlecell_schema["checklists"]
-        # component_names = singlecell_schema["components"]
+        schema_name = schema_definition["name"]
+        schemas = schema_definition["schemas"]
+        checklists = schema_definition["checklists"]
+        # component_names = schema_definition["components"]
 
         version = settings.MANIFEST_VERSION.get(schema_name, str())
         if version:
@@ -346,7 +346,7 @@ class SchemaHandler:
                         component_schema_df["choice"] = component_schema_df[
                             component_schema_df["term_type"] == "enum"
                         ]["term_name"].apply(
-                            lambda x: singlecell_schema.get("enums", []).get(x, [])
+                            lambda x: schema_definition.get("enums", []).get(x, [])
                         )
                         component_schema_df["mandatory"] = component_schema_df[
                             schema_checklist
@@ -375,9 +375,9 @@ class SchemaHandler:
                         )
                         component_data_df = pd.DataFrame()
 
-                        if singlecell is not None:
+                        if schema_record is not None:
                             component_data_df = pd.DataFrame.from_records(
-                                singlecell["components"].get(component_name, [])
+                                schema_record["components"].get(component_name, [])
                             )
                             if not component_data_df.empty:
                                 new_column_name = {
@@ -572,7 +572,7 @@ class SchemaHandler:
             elif format == "jsonld":
 
                 url_prefix = settings.COPO_URL.get(settings.ENVIRONMENT_TYPE, "local")
-                singlecell_dict = {}
+                jsonld_data = {}
 
                 context = []
 
@@ -593,9 +593,9 @@ class SchemaHandler:
                     if not schema:
                         continue
 
-                    if singlecell is not None:
+                    if schema_record is not None:
                         component_data_df = pd.DataFrame.from_records(
-                            singlecell["components"].get(component_name, [])
+                            schema_record["components"].get(component_name, [])
                         )
 
                         if not component_data_df.empty:
@@ -610,7 +610,7 @@ class SchemaHandler:
                                     + reverse(
                                         self.term_url_name,
                                         args=[
-                                            singlecell_schema["name"],
+                                            schema_definition["name"],
                                             field["term_name"],
                                         ],
                                     )
@@ -637,13 +637,13 @@ class SchemaHandler:
                             )
                             component_data_df["@type"] = url_prefix + reverse(
                                 self.term_url_name,
-                                args=[singlecell_schema["name"], component_name],
+                                args=[schema_definition["name"], component_name],
                             )
-                            singlecell_dict[
+                            jsonld_data[
                                 url_prefix
                                 + reverse(
                                     self.term_url_name,
-                                    args=[singlecell_schema["name"], component_name],
+                                    args=[schema_definition["name"], component_name],
                                 )
                             ] = component_data_df.to_dict("records")
 
@@ -651,7 +651,7 @@ class SchemaHandler:
                     unified_context_path = f"media/assets/manifests/{schema_name}_{checklist}_context{version}.jsonld"
                     build_unified_context(context, unified_context_path)
                     compacted = jsonld.compact(
-                        singlecell_dict, f'{url_prefix}/{unified_context_path}'
+                        jsonld_data, f'{url_prefix}/{unified_context_path}'
                     )
                 except Exception as e:
                     logger.error(
@@ -668,30 +668,29 @@ class SchemaHandler:
                 output_file.write(bytes(json.dumps(compacted), 'utf-8'))
 
     def update_schema(self, schema_name, url, version=''):
-        '''Load one schema spreadsheet, save it and write its blank manifests.'''
+        # Load one schema spreadsheet, save it and write its blank manifests
         xls = self._load_schemas(url)
-        singlecell_schema = self._parse_schemas(schema_name, xls)
-        singlecell_schema["version"] = version
+        schema_definition = self._parse_schemas(schema_name, xls)
+        schema_definition["version"] = version
         self.schema_da_class().get_collection_handle().find_one_and_update(
-            {"name": singlecell_schema["name"]},
-            {"$set": singlecell_schema},
+            {"name": schema_definition["name"]},
+            {"$set": schema_definition},
             upsert=True,
         )
-        self.write_manifest(singlecell_schema)
-        self.generate_jsonld(singlecell_schema, None)
+        self.write_manifest(schema_definition)
+        self.generate_jsonld(schema_definition, None)
 
-    def generate_jsonld(self, singlecell_schema, checklist_id=None):
+    def generate_jsonld(self, schema_definition, checklist_id=None):
         """
-        Generate JSON-LD for a single cell study.
-        The JSON-LD will be generated based on the schema and the single cell schema.
+        Generate the JSON-LD context of each component of a schema.
         """
         # schemas = self.schema_da_class().get_schema(schema_name=schema_name, target_id=checklist_id)
-        # singlecell_schemas = self.schema_da_class().get_collection_handle().find_one({"name":schema_name})
+        # schema_definition = self.schema_da_class().get_collection_handle().find_one({"name":schema_name})
 
         url_prefix = settings.COPO_URL.get(settings.ENVIRONMENT_TYPE, "local")
-        checklists = singlecell_schema.get("checklists", {})
+        checklists = schema_definition.get("checklists", {})
 
-        schema_name = singlecell_schema.get("name", "COPO_SINGLE_CELL")
+        schema_name = schema_definition["name"]
         version = settings.MANIFEST_VERSION.get(schema_name, str())
         if version:
             version = "_v" + version
@@ -700,7 +699,7 @@ class SchemaHandler:
             if checklist_id and id != checklist_id:
                 continue
 
-            schemas = singlecell_schema.get("schemas", {})
+            schemas = schema_definition.get("schemas", {})
 
             for component_name, schema in schemas.items():
                 component_schema_df = pd.DataFrame.from_records(schema)
@@ -723,7 +722,7 @@ class SchemaHandler:
                     "@id": url_prefix
                     + reverse(
                         self.term_url_name,
-                        args=[singlecell_schema["name"], component_name],
+                        args=[schema_definition["name"], component_name],
                     ),
                     "@container": "@set",
                 }
@@ -738,7 +737,7 @@ class SchemaHandler:
                     elif not term_reference or term_type == "ontology":
                         term_reference = url_prefix + reverse(
                             self.term_url_name,
-                            args=[singlecell_schema["name"], term_name],
+                            args=[schema_definition["name"], term_name],
                         )
                     else:
                         continue
@@ -764,10 +763,10 @@ class SchemaHandler:
         return identifier_map.get('sample', '')
 
     def carry_over_existing_rows(
-        self, profile_id, schemas, existing_record, singlecell_record
+        self, profile_id, schemas, existing_record, schema_record
     ):
         # Retain existing spreadsheet rows that newly uploaded manifests usually
-        # leave out by adding them to `singlecell_record`. By default, a manifest
+        # leave out by adding them to `schema_record`. By default, a manifest
         # upload replaces the existing rows so nothing is kept.
         pass
 
@@ -821,6 +820,10 @@ class SchemaSpreadsheet:
     required_validators_module = None
     overall_validators_module = None
 
+    # ID of the element in the page's upload modal
+    # that messages are shown in
+    info_html_id = 'schema_info'
+
     # Messages shown to users. A subclass can replace them with its own
     messages = {
         'incorrect_manifest': (
@@ -839,7 +842,6 @@ class SchemaSpreadsheet:
         self.data = {}
         self.new_data = {}
         self.component = component
-        self.component_info = f"{self.component}_info"
         self.component_table = f"{self.component}_table"
         self.required_validators = []
         self.overall_validators = []
@@ -872,15 +874,15 @@ class SchemaSpreadsheet:
             ):
                 self.overall_validators.append(element)
 
-        singlecell = (
+        schema_definition = (
             self.schema_da_class()
             .get_collection_handle()
             .find_one(
                 {"name": self.schema_name}, {"schemas": 1, "enums": 1, "components": 1}
             )
         )
-        self.schemas = singlecell["schemas"]
-        self.schema_components = singlecell.get("components", {})
+        self.schemas = schema_definition["schemas"]
+        self.schema_components = schema_definition.get("components", {})
 
         if self.schemas:
             for component in list(self.schemas.keys()):
@@ -896,7 +898,7 @@ class SchemaSpreadsheet:
                 component_schema_df = component_schema_df.astype(object).fillna("")
                 component_schema_df["choice"] = component_schema_df[
                     component_schema_df["term_type"] == "enum"
-                ]["term_name"].apply(lambda x: singlecell["enums"].get(x, []))
+                ]["term_name"].apply(lambda x: schema_definition["enums"].get(x, []))
                 component_schema_df["mandatory"] = component_schema_df[
                     self.checklist_id
                 ]
@@ -987,11 +989,11 @@ class SchemaSpreadsheet:
     def load_manifest(self, m_format):
 
         if self.profile_id is not None:
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": self.profile_id},
                 msg="Loading...",
                 action="info",
-                html_id=self.component_info,
+                html_id=self.info_html_id,
                 checklist_id=self.checklist_id,
             )
 
@@ -1044,8 +1046,6 @@ class SchemaSpreadsheet:
 
                 # if self.data.empty:
                 #    raise Exception("Empty file")
-                # profile = Profile().get_record(self.profile_id)
-                # schema_name = profile.get("schema_name", "COPO_SINGLE_CELL")
 
                 for key, df in self.data.items():
                     # Zeros in the first two columns are read as blank.
@@ -1072,20 +1072,20 @@ class SchemaSpreadsheet:
                 # Remove worksheets that are empty after cleaning
                 self.data = {k: v for k, v in self.data.items() if not v.empty}
 
-                singlecell = (
+                schema_definition = (
                     self.schema_da_class()
                     .get_collection_handle()
                     .find_one({"name": self.schema_name}, {"schemas": 1, "enums": 1})
                 )
 
                 # Retrieve the name of the checklist based on the checklist ID
-                singlecell_checklists = self.schema_da_class().get_checklists(
+                checklists = self.schema_da_class().get_checklists(
                     self.schema_name, checklist_id=self.checklist_id
                 )
-                checklist_name = singlecell_checklists.get(self.checklist_id, {}).get(
+                checklist_name = checklists.get(self.checklist_id, {}).get(
                     'name'
                 )
-                self.schemas = singlecell["schemas"]
+                self.schemas = schema_definition["schemas"]
 
                 if self.schemas:
                     for component in list(self.schemas.keys()):
@@ -1105,7 +1105,7 @@ class SchemaSpreadsheet:
                         )
                         component_schema_df["choice"] = component_schema_df[
                             component_schema_df["term_type"] == "enum"
-                        ]["term_name"].apply(lambda x: singlecell["enums"].get(x, []))
+                        ]["term_name"].apply(lambda x: schema_definition["enums"].get(x, []))
                         component_schema_df["mandatory"] = component_schema_df[
                             self.checklist_id
                         ]
@@ -1167,11 +1167,11 @@ class SchemaSpreadsheet:
             except Exception as e:
                 # if error notify via web socket
                 logger.exception(e)
-                notify_singlecell_status(
+                notify_schema_status(
                     data={"profile_id": self.profile_id},
                     msg="Unable to load file. " + str(e),
                     action="error",
-                    html_id=self.component_info,
+                    html_id=self.info_html_id,
                     checklist_id=self.checklist_id,
                 )
                 return False
@@ -1241,7 +1241,7 @@ class SchemaSpreadsheet:
         # send warnings
         if warnings:
             logger.log(",".join(warnings))
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": self.profile_id},
                 msg="<br>".join(warnings),
                 action="warning",
@@ -1253,7 +1253,7 @@ class SchemaSpreadsheet:
             errors = list(map(lambda x: "<li>" + x + "</li>", errors))
             errors = "".join(errors)
             logger.log(errors)
-            notify_singlecell_status(
+            notify_schema_status(
                 data={"profile_id": self.profile_id},
                 msg="<h4>"
                 + self.file.name
@@ -1261,7 +1261,7 @@ class SchemaSpreadsheet:
                 + errors
                 + "</ol>",
                 action="error",
-                html_id=self.component_info,
+                html_id=self.info_html_id,
                 checklist_id=self.checklist_id,
             )
             return False, errors
@@ -1274,36 +1274,36 @@ class SchemaSpreadsheet:
                     )
 
         # if we get here we have a valid spreadsheet
-        # notify_singlecell_status(data={"profile_id": self.profile_id}, msg="Spreadsheet is valid. Please click <b>Finish</b> to complete the upload.",
-        #   action="success", html_id=self.component_info)
+        # notify_schema_status(data={"profile_id": self.profile_id}, msg="Spreadsheet is valid. Please click <b>Finish</b> to complete the upload.",
+        #   action="success", html_id=self.info_html_id)
 
         return True, errors
 
     def collect(self):
         # create table data to show to the frontend from parsed manifest
-        singlecell_data = {}
+        manifest_data = {}
 
         for component, df in self.data.items():
             # df = df.iloc[3:]  # remove the first 3 rows
-            singlecell_data[component] = []
+            manifest_data[component] = []
             headers = list()
             for col in list(df.columns):
                 headers.append(col)
-            singlecell_data[component].append(headers)
+            manifest_data[component].append(headers)
             for index, row in df.iterrows():
                 r = list(row)
                 for idx, x in enumerate(r):
                     if x is math.nan:
                         r[idx] = ""
-                singlecell_data[component].append(r)
+                manifest_data[component].append(r)
         # store sample data in the session to be used to create mongo objects
-        self.req.session[f"{self.component}_data"] = singlecell_data
+        self.req.session[f"{self.component}_data"] = manifest_data
         self.req.session["checklist_id"] = self.checklist_id
         self.req.session["filename_map"] = self.filename_map
 
-        notify_singlecell_status(
+        notify_schema_status(
             data={"profile_id": self.profile_id, "components": list(self.data.keys())},
-            msg=singlecell_data,
+            msg=manifest_data,
             action="make_table",
             html_id=f"{self.component}_parse_table",
             checklist_id=self.checklist_id,

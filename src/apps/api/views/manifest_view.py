@@ -31,7 +31,7 @@ from src.apps.copo_core.templatetags.web_tags import (
     get_blank_tol_manifest_url,
     get_sop_url,
 )
-from src.apps.copo_schema_submission.utils.copo_single_cell import (
+from src.apps.copo_schema_submission.utils.copo_schema import (
     Schemas,
 )
 

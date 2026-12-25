@@ -1,6 +1,6 @@
 '''Unit tests for the schema quality checks.
 
-The `SingleCellSchemasHandler` class logs a warning when issues like
+The `DefaultSchemaHandler` class logs a warning when issues like
 unknown repositories, stray whitespace, misspellings, examples that
 fail their rules and malformed term names are found in a schema
 spreadsheet when it is loaded.
@@ -12,10 +12,10 @@ import pandas as pd
 import pytest
 
 from src.apps.copo_schema_submission.utils import schema_checks
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
     logger as handler_logger,
 )
 
@@ -297,7 +297,7 @@ def test_valid_term_names_are_accepted(name):
     assert schema_checks.check_term_names({'data': data_sheet(term(name))}) == []
 
 
-# SingleCellSchemasHandler: warnings are logged, and loading continues
+# DefaultSchemaHandler: warnings are logged, and loading continues
 
 
 def test_schema_warnings_are_logged_without_stopping_the_load():
@@ -310,9 +310,7 @@ def test_schema_warnings_are_logged_without_stopping_the_load():
     with mock.patch.object(
         pd, 'read_excel', side_effect=lambda _xls, sheet, **kwargs: sheets[sheet]
     ), mock.patch.object(handler_logger, 'log') as log:
-        warnings = SingleCellSchemasHandler()._log_schema_warnings(
-            'COPO_SINGLE_CELL', xls
-        )
+        warnings = DefaultSchemaHandler()._log_schema_warnings('COPO_SINGLE_CELL', xls)
 
     assert len(warnings) == 1
     logged = [call.args[0] for call in log.call_args_list]
@@ -328,7 +326,7 @@ def test_clean_schema_logs_nothing():
     with mock.patch.object(
         pd, 'read_excel', side_effect=lambda _xls, sheet, **kwargs: sheets[sheet]
     ), mock.patch.object(handler_logger, 'log') as log:
-        SingleCellSchemasHandler()._log_schema_warnings('COPO_SINGLE_CELL', xls)
+        DefaultSchemaHandler()._log_schema_warnings('COPO_SINGLE_CELL', xls)
 
     log.assert_not_called()
 

@@ -16,8 +16,8 @@ import pandas as pd
 import pytest
 from bson import ObjectId
 
-from src.apps.copo_dtol_upload.utils import Dtol_Spreadsheet as dtol_module
-from src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet import DtolSpreadsheet
+from src.apps.copo_dtol_upload.utils import dtol_spreadsheet as dtol_module
+from src.apps.copo_dtol_upload.utils.dtol_spreadsheet import DtolSpreadsheet
 
 PROFILE_ID = 'profile1'
 SPECIMENS = ['SPEC1', 'SPEC2']

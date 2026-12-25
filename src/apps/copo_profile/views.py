@@ -14,6 +14,7 @@ from rest_framework import status
 from common.dal.mongo_util import cursor_to_list_str2
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.reports import get_study_status
 from common.repositories.ena.submission import build_release_xml
@@ -263,6 +264,14 @@ def release_study(request, profile_id):
     ena_service = get_env('ENA_SERVICE')
     pass_word = get_env('WEBIN_USER_PASSWORD')
     user_token = get_env('WEBIN_USER').split("@")[0]
+
+    # Only the account that registered the study can release it
+    try:
+        credentials = ena_accounts.resolve(submission)
+    except ena_accounts.EnaAccountError as e:
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=str(e))
+    if credentials:
+        user_token, pass_word = credentials['user_token'], credentials['password']
 
     # get study accession
     prj = submission.get('accessions', dict()).get('project', [{}])

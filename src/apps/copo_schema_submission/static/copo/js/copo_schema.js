@@ -285,7 +285,7 @@ $(document).on('document_ready', function () {
         table.columns.adjust().draw();
       });
 
-      //$('#singlecell_info').hide();
+      //$('#schema_info').hide();
       //$('#singlecell-tabs').fadeIn();
       $('#table_div').fadeIn(1000);
       $('#ena_finish_button').fadeIn();
@@ -419,7 +419,7 @@ $(document).on('document_ready', function () {
       .find('#export_error_button')
       .off('click')
       .on('click', function (event) {
-        doDL($('#singlecell_info').html());
+        doDL($('#schema_info').html());
       });
 
     modal

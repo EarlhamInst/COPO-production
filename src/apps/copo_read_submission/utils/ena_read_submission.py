@@ -16,7 +16,7 @@ from lxml import etree
 import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import EnaChecklist, EnaFileTransfer
 from common.dal.sample_da import Sample
-from common.dal.submission_da import Submission
+from common.dal.submission_da import ACCOUNT_FIELDS, Submission
 from common.lookup.copo_enums import Loglvl
 from common.lookup.lookup import (
     SRA_EXPERIMENT_TEMPLATE,
@@ -26,6 +26,7 @@ from common.lookup.lookup import (
     SRA_SETTINGS,
     SRA_SUBMISSION_TEMPLATE,
 )
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.reports import get_study_status
 from common.repositories.ena.submission import EnaSubmissionHelper, build_release_xml
@@ -68,6 +69,9 @@ TRANSFER_REFRESH_THRESHOLD = 10 * 3600
 
 
 class EnaReads:
+    # The Webin credentials in use or None for COPO's credentials
+    credentials = None
+
     def __init__(self, submission_id=str()):
         self.submission_id = submission_id
         self.project_alias = self.submission_id
@@ -85,6 +89,15 @@ class EnaReads:
         self.tmp_folder = None
         self.remote_location = None
         self.project_id = None
+
+    def _use_account(self, submission_record):
+        # Switches to the Webin account that the submission has to be sent
+        self.credentials = ena_accounts.resolve(submission_record or dict())
+        if self.credentials:
+            self.user_token = self.credentials['user_token']
+            self.pass_word = self.credentials['password']
+            self.webin_user = self.credentials['webin_user']
+            self.webin_domain = self.credentials['webin_domain']
 
     def process_queue(self):
         """
@@ -207,7 +220,12 @@ class EnaReads:
         # check status of submission record
         submission_record = collection_handle.find_one(
             {"_id": ObjectId(self.submission_id)},
-            {"profile_id": 1, "complete": 1, "manifest_submission": 1},
+            {
+                "profile_id": 1,
+                "complete": 1,
+                "manifest_submission": 1,
+                **ACCOUNT_FIELDS,
+            },
         )
 
         if not submission_record:
@@ -223,8 +241,24 @@ class EnaReads:
             return dict(status=True, message=message)
 
         self.profile_id = submission_record.get("profile_id", str())
+        
+        try:
+            self._use_account(submission_record)
+        except ena_accounts.EnaAccountError as e:
+            notify_read_status(
+                data={'profile_id': self.profile_id},
+                msg=str(e),
+                action='error',
+                html_id='sample_info',
+            )
+            update_submission_status(
+                status='error', message=str(e), submission_id=self.submission_id
+            )
+            return dict(status=False, message=str(e))
         enaSubmissionHelper = EnaSubmissionHelper(
-            profile_id=self.profile_id, submission_id=self.submission_id
+            profile_id=self.profile_id,
+            submission_id=self.submission_id,
+            credentials=self.credentials,
         )
 
         notify_read_status(
@@ -235,7 +269,9 @@ class EnaReads:
         )
 
         # instantiate helper object - performs most auxiliary tasks associated with the submission
-        self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
+        self.submission_helper = EnaSubmissionHelper(
+            submission_id=self.submission_id, credentials=self.credentials
+        )
 
         logger.submission('Initiating submission...', self.submission_id)
 
@@ -550,6 +586,12 @@ class EnaReads:
                 {"_id": ObjectId(str(submission_record.pop('_id')))},
                 {'$set': submission_record},
             )
+            ena_accounts.remember(
+                collection_handle,
+                ObjectId(self.submission_id),
+                project_accessions[0]['accession'] if project_accessions else None,
+                self.credentials,
+            )
 
             # update submission status
             status_message = "Project successfully registered, and accessions saved."
@@ -847,6 +889,12 @@ class EnaReads:
                     {"_id": ObjectId(str(submission_record.pop('_id')))},
                     {'$set': submission_record},
                 )
+                ena_accounts.remember(
+                    collection_handle,
+                    ObjectId(self.submission_id),
+                    ena_accounts.SAMPLES,
+                    self.credentials,
+                )
 
                 # update submission status
                 status_message = "Samples successfully registered, accessions saved."
@@ -874,6 +922,17 @@ class EnaReads:
         dt = get_datetime()
 
         self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
+        
+        try:
+            self._use_account(
+                self.submission_helper.collection_handle.find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'profile_id': 1, **ACCOUNT_FIELDS},
+                )
+            )
+        except ena_accounts.EnaAccountError as e:
+            logger.submission(str(e), self.submission_id, level=Loglvl.ERROR)
+            return dict(status=False, value='', message=str(e))
 
         context = dict(status=True, value='', message='')
 
@@ -1076,6 +1135,7 @@ class EnaReads:
         enaSubmissionHelper = EnaSubmissionHelper(
             submission_id=self.submission_id,
             profile_id=self.profile_id,
+            credentials=self.credentials,
         )
         # read in datafiles
         try:
@@ -1249,8 +1309,8 @@ class EnaReads:
 
         kwargs = dict(submission_id=self.submission_id)
         is_file_transferred = tx.transfer_to_ena(
-            # webin_user=self.webin_user,
-            # pass_word=self.pass_word,
+            webin_user=self.webin_user,
+            webin_password=self.pass_word,
             remote_path=self.remote_location,
             file_paths=mock_file_names,
             **kwargs,
@@ -1898,6 +1958,17 @@ class EnaReads:
         dt = get_datetime()
         # instantiate helper object - performs most auxiliary tasks associated with the submission
         self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
+        
+        try:
+            self._use_account(
+                self.submission_helper.collection_handle.find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'profile_id': 1, **ACCOUNT_FIELDS},
+                )
+            )
+        except ena_accounts.EnaAccountError as e:
+            logger.submission(str(e), self.submission_id, level=Loglvl.ERROR)
+            return dict(status=False, value='', message=str(e))
 
         # clear any existing submission error
         update_submission_status(submission_id=self.submission_id)

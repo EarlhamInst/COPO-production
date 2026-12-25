@@ -1,4 +1,5 @@
 # Read-only lookups against ENA's Webin reporting API (ENA_ENDPOINT_REPORT)
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import webin_requests as ena_requests
 from common.utils.helpers import get_env
 from common.utils.logger import logger
@@ -9,6 +10,21 @@ FILE_STATUS_UNAVAILABLE = 'Cannot get file processing result from ENA'
 def _default_credentials():
     webin_user = get_env('WEBIN_USER')
     return webin_user.split('@')[0], get_env('WEBIN_USER_PASSWORD')
+
+
+def account_login(submission):
+    # Return the login of a submission's Webin account as keyword arguments for the
+    # functions below or {} (COPO's login) if it is COPO's, not known or not available.
+    try:
+        credentials = ena_accounts.resolve(submission, look_up=False)
+    except Exception as e:
+        logger.exception(e)
+        return dict()
+    if not credentials:
+        return dict()
+    return dict(
+        user_token=credentials['user_token'], pass_word=credentials['password']
+    )
 
 
 def _report_url(path):

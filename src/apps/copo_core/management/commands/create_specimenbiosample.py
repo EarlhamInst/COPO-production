@@ -1,7 +1,7 @@
 from django.core.management import BaseCommand
 
 from common.dal.sample_da import Sample, Source
-from src.apps.copo_dtol_submission.utils.Dtol_Submission import (
+from src.apps.copo_dtol_submission.utils.dtol_submission import (
     build_specimen_sample_xml,
     build_submission_xml,
     populate_source_fields,

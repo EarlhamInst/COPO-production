@@ -111,9 +111,7 @@ def read(path):
 
 
 def test_template_renders_the_description_only_when_there_is_one():
-    template = read(
-        'src/apps/copo_schema_submission/templates/copo/copo_single_cell.html'
-    )
+    template = read('src/apps/copo_schema_submission/templates/copo/copo_schema.html')
 
     assert '{% if component_description %}' in template
     assert '{{ component_description|safe }}' in template

@@ -99,7 +99,7 @@ def test_process_project_rejects_study_instead_of_crashing(
             root=None,
             submission_xml_path='submission.xml',
             study=study,
-            singlecell_id='sc1',
+            schema_record_id='sc1',
         )
 
     assert result['status'] is False

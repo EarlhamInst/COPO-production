@@ -9,7 +9,7 @@ import common.dal.sample_da as da
 from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
 from common.utils import helpers
-from src.apps.copo_dtol_submission.utils.Dtol_Submission import (
+from src.apps.copo_dtol_submission.utils.dtol_submission import (
     build_bundle_sample_xml,
     build_specimen_sample_xml,
     update_bundle_sample_xml,

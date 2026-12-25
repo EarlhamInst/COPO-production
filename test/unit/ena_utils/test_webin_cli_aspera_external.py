@@ -122,7 +122,7 @@ def test_webin_cli_submits_with_aspera_upload(
     ).stdout.splitlines()
     print(f'\nascp on PATH: {shutil.which("ascp")}\n' + '\n'.join(ascp_version[:2]))
 
-    # Same 'title_id' form as EnaAnnotation, so the upload folder is
+    # Same 'title_id' form as ena_annotation, so the upload folder is
     # COPO_external_test_copo_test_aspera_<hex>, like the annotation test's
     name = f'COPO external test_copo_test_aspera_{uuid.uuid4().hex[:12]}'
     manifest = write_manifest(tmp_path, name)

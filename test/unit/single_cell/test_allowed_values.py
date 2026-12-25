@@ -7,8 +7,8 @@ as missing values and dropped. Only empty cells are left out.
 
 import pandas as pd
 
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
 
 CHECKLIST = 'version_tissue'
@@ -42,7 +42,7 @@ def write_schema(path, allowed_values):
 def read_enums(tmp_path, allowed_values):
     path = tmp_path / 'schema.xlsx'
     write_schema(path, allowed_values)
-    handler = SingleCellSchemasHandler()
+    handler = DefaultSchemaHandler()
     return handler._parse_schemas('TEST_SCHEMA', handler._load_schemas(path))['enums']
 
 

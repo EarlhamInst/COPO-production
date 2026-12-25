@@ -6,6 +6,16 @@ MESSAGES = {
         'could not be validated due to an unexpected error. Please try again later or contact support if the issue persists.'
     ),
     'duplicate_file_error': "File <strong>{file_name}</strong> has been specified multiple times in the form. Each file should be unique.",
+    'ena_account_check_failed': (
+        'The ENA Webin account that registered <strong>{accession}</strong> could not be verified so, '
+        'nothing was sent to ENA. Please try again later.'
+    ),
+    'ena_account_login_missing': (
+        'This was registered at ENA from the Webin account <strong>{webin_user}</strong> so, only that '
+        'account can submit to it but, COPO does not have a login for it any more. Nothing was sent to ENA. '
+        'Please ask the owner of the account to save it again under <strong>Submission repository '
+        'credentials</strong> on their user information page then, try again.'
+    ),
     'form_validation_error': "Some information is missing or incorrect. Please check the top of the form for a summary of errors.",
     'invalid_column_value_with_list': (
         'Invalid value <strong>{invalid_value}</strong> in column <strong>{column_name}</strong> at row <strong>{row}</strong>.<br>'
@@ -73,5 +83,10 @@ MESSAGES = {
         "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
         "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request an "
         'informal placeholder species name. Please also refer to the ASG/DTOL/ERGA SOP.'
+    ),
+    'validation_msg_webin_login_unavailable': (
+        "The submitter's Webin login could not be read so, nothing was sent to ENA. "
+        'Please save it again under <strong>Submission repository credentials</strong> on the user '
+        'information page then, try again.'
     ),
 }

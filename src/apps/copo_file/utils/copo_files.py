@@ -11,7 +11,7 @@ from common.utils.logger import logger
 
 def generate_files_record(profile_id=str()):
     from common.s3.checksum import get_s3_object_md5s
-    from common.s3.s3Connection import S3Connection as s3
+    from common.s3.s3_connection import S3Connection as s3
 
     label = [
         'file_name',

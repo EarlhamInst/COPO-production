@@ -12,9 +12,9 @@ import pytest
 from bson import ObjectId
 
 from common.repositories.ena import receipts
-from src.apps.copo_dtol_submission.utils import Dtol_Submission as dtol
+from src.apps.copo_dtol_submission.utils import dtol_submission as dtol
 from src.apps.copo_schema_submission.utils import ena_submission as analysis
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation as annotation
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation as annotation
 
 HREF = 'https://ena.example.org/submit/poll/1'
 RECEIPT = '<RECEIPT success="true"/>'
@@ -278,7 +278,7 @@ def analysis_poll(ena_poll):
         'analysis_submission': [{'href': HREF, 'id': 'ena-sub-1'}],
     }
     with mock.patch.object(analysis, 'Submission') as submission_da, mock.patch.object(
-        analysis, '_resolve_submitter_credentials', return_value=None
+        analysis.ena_accounts, 'resolve', return_value=None
     ) as credentials, mock.patch.object(
         analysis, 'EnaSubmissionHelper'
     ) as helper, mock.patch.object(

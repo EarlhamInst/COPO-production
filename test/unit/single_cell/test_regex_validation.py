@@ -11,9 +11,9 @@ import pandas as pd
 import pytest
 
 from src.apps.copo_schema_submission.utils.validator import (
-    SingleCellSchemaValidators,
+    schema_validators,
 )
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     IncorrectValueValidator,
 )
 
@@ -40,7 +40,7 @@ def validate(term_regex, value=DESCRIPTION):
         component='study',
     )
     # No samples in the profile so, no database is needed
-    with mock.patch.object(SingleCellSchemaValidators, 'Sample') as sample:
+    with mock.patch.object(schema_validators, 'Sample') as sample:
         sample.return_value.get_all_records_columns.return_value = []
         return validator.validate()
 

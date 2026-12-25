@@ -87,7 +87,7 @@ def upload_data_files(profile_id, files):
     # Put {file name: content in bytes} straight into the profile's S3 bucket,
     # for tests that need data files but are not concerned about uploading them.
     run_django_shell(
-        'from common.s3.s3Connection import S3Connection\n'
+        'from common.s3.s3_connection import S3Connection\n'
         's3 = S3Connection()\n'
         f'if not s3.check_for_s3_bucket({profile_id!r}):\n'
         f'    s3.make_s3_bucket(bucket_name={profile_id!r})\n'
@@ -101,7 +101,7 @@ def delete_data_files(profile_id):
     # and leaves the bucket behind when the profile is deleted so 
     # they must be cleaned up manually.
     run_django_shell(
-        'from common.s3.s3Connection import S3Connection\n'
+        'from common.s3.s3_connection import S3Connection\n'
         'client = S3Connection().s3_client\n'
         f"if any(b['Name'] == {profile_id!r} for b in client.list_buckets()['Buckets']):\n"
         f"    for item in client.list_objects_v2(Bucket={profile_id!r}).get('Contents', []):\n"

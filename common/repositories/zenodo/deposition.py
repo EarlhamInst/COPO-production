@@ -58,3 +58,17 @@ class ZenodoDeposition:
         return ZenodoClient().do_post(
             method=f"/deposit/depositions/{_id}/actions/newversion"
         )
+
+    def open_for_editing(self, _id):
+        # Return a deposition that can be edited.
+        # A published deposition cannot be be edited so, a new 
+        # version of it is made and returned which has its own ID
+        deposition = self.read(_id=_id)
+        if deposition.get('state', '') != 'done':
+            return self.unlock(_id=_id)
+
+        # The response is the published deposition. Only its
+        # `latest_draft` link has the ID of the new version
+        response = self.new_version(_id=_id)
+        draft_id = response['links']['latest_draft'].rstrip('/').rsplit('/', 1)[-1]
+        return self.read(_id=draft_id)

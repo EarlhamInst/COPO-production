@@ -15,16 +15,20 @@ from pymongo import ReturnDocument
 import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.submission_da import Submission
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import receipts as ena_receipts
 from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.annotation_files import (
     SEQUENCE_ANNOTATION_TYPES_MAP,
 )
-from common.repositories.ena.reports import get_analysis_files_status_by_project
+from common.repositories.ena.reports import (
+    get_analysis_files_status_by_project,
+    account_login,
+)
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.repositories.ena.validation_messages import MESSAGES
 from common.repositories.ena.webin_cli import submit_decoupled_annotation_with_webin_cli
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import html_tags_utils as htags
 from common.utils.helpers import (
@@ -294,6 +298,7 @@ def validate_annotation(form_data, formset, profile_id, seq_annotation_id=None):
             "table_data": table_data,
             "component": "seqannotation",
         }
+    tx.assign_files_to_account(sub_id, file_ids)
     return {
         "success": "Annotation submission has been scheduled, you will be notified when it is complete",
         "table_data": table_data,
@@ -382,7 +387,17 @@ def reset_seq_annotation_submission_status(sub_id):
     )
 
 
-def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
+def webin_login(credentials):
+    # The (user token, password) of the credentials or
+    # COPO's credentials if they are None
+    if credentials:
+        return credentials["user_token"], credentials["password"]
+    return user_token, pass_word
+
+
+def submit_ena_dtol_v2(
+    submission_dom, analysis_dom, sub, seq_annotation_ids, credentials=None
+):
     webin = ET.Element("WEBIN")
     webin.append(submission_dom)
     webin.append(analysis_dom)
@@ -391,14 +406,14 @@ def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
 
     try:
         response = ena_requests.post_webin_xml(
-            ena_v2_service_async, user_token, pass_word, xml_str
+            ena_v2_service_async, *webin_login(credentials), xml_str
         )
         receipt = response.text
         logger.log("ENA RECEIPT " + receipt)
         print(receipt)
         if response.status_code == requests.codes.ok:
             # receipt = subprocess.check_output(curl_cmd, shell=True)
-            return handle_async_receipt(receipt, sub, seq_annotation_ids)
+            return handle_async_receipt(receipt, sub, seq_annotation_ids, credentials)
         else:
             logger.error(f"General Error {response.status_code} {response.text}")
             message = (
@@ -445,7 +460,7 @@ def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
         return False
 
 
-def submit_decoupled_annotation(seq_annotation, sub):
+def submit_decoupled_annotation(seq_annotation, sub, credentials=None):
     # Validate and submit a GFF3 annotation with Webin-CLI (-context annotation).
     # NB: Both annotations from Sequence annotation forms and from reads manifests
     # under Biodata profiles use the same function.
@@ -453,7 +468,9 @@ def submit_decoupled_annotation(seq_annotation, sub):
     annotation_id = str(seq_annotation['_id'])
     gff3_file = DataFile().get_record(seq_annotation['files'][0])
 
-    helper = EnaSubmissionHelper(profile_id=profile_id, submission_id=str(sub['_id']))
+    helper = EnaSubmissionHelper(
+        profile_id=profile_id, submission_id=str(sub['_id']), credentials=credentials
+    )
     notify_annotation_status(
         data={'profile_id': profile_id},
         msg='Validating GFF3 annotation',
@@ -501,13 +518,14 @@ def submit_decoupled_annotation(seq_annotation, sub):
     )
 
 
-def handle_async_receipt(receipt, sub, seq_annotation_ids):
+def handle_async_receipt(receipt, sub, seq_annotation_ids, credentials=None):
     async_receipt = ena_receipts.parse_async_receipt(receipt)
     return Submission().update_seq_annotation_submission_async(
         sub["_id"],
         async_receipt.poll_href,
         seq_annotation_ids,
         async_receipt.submission_id,
+        ena_account=ena_accounts.account_of(credentials),
     )
 
 
@@ -525,6 +543,18 @@ def process_seq_annotation_pending_submission():
             action="info",
             html_id="annotation_info",
         )
+        try:
+            credentials = ena_accounts.resolve(sub)
+        except ena_accounts.EnaAccountError as e:
+            # The submission remains in `sending` so that it is tried again later
+            notify_annotation_status(
+                data={"profile_id": sub["profile_id"]},
+                msg=str(e),
+                action="error",
+                html_id="annotation_info",
+            )
+            continue
+
         # sub_ids.append(sub["_id"])
         analysis_set_dom_new = ET.Element("ANALYSIS_SET")
         analysis_set_dom_edit = ET.Element("ANALYSIS_SET")
@@ -552,7 +582,7 @@ def process_seq_annotation_pending_submission():
             if (
                 seq_annotation.get('annotation_type') or 'sequence_annotation'
             ) == 'decoupled_annotation':
-                submit_decoupled_annotation(seq_annotation, sub)
+                submit_decoupled_annotation(seq_annotation, sub, credentials)
                 continue
 
             # Build the analysis DOM for sequence annotation types
@@ -567,12 +597,20 @@ def process_seq_annotation_pending_submission():
         if len(seq_annotation_id_new) > 0:
             submission_dom = build_submission_dom(is_new=True)
             submit_ena_dtol_v2(
-                submission_dom, analysis_set_dom_new, sub, seq_annotation_id_new
+                submission_dom,
+                analysis_set_dom_new,
+                sub,
+                seq_annotation_id_new,
+                credentials,
             )
         if len(seq_annotation_id_edit) > 0:
             submission_dom = build_submission_dom(is_new=False)
             submit_ena_dtol_v2(
-                submission_dom, analysis_set_dom_edit, sub, seq_annotation_id_edit
+                submission_dom,
+                analysis_set_dom_edit,
+                sub,
+                seq_annotation_id_edit,
+                credentials,
             )
 
 
@@ -590,10 +628,17 @@ def poll_asyn_seq_annotation_submission_receipt():
             )
 
         for seq_annotation_sub in submission["seq_annotation_submission"]:
+            try:
+                login = webin_login(
+                    ena_accounts.credentials_for(seq_annotation_sub.get("ena_account"))
+                )
+            except ena_accounts.EnaAccountError as e:
+                logger.error(f"{seq_annotation_sub['href']} was not polled: {e}")
+                continue
+
             finished, accessions = ena_receipts.poll_receipt(
                 seq_annotation_sub["href"],
-                user_token,
-                pass_word,
+                *login,
                 on_receipt=lambda tree: handle_submit_receipt(
                     submission, tree, seq_annotation_sub["id"]
                 ),
@@ -784,14 +829,17 @@ def submit_seq_annotation(profile_id, target_ids, target_id):
         )
         if submissions and len(submissions) > 0:
             sub_id = str(submissions[0]["_id"])
+            target_ids = target_ids or ([target_id] if target_id else [])
             if target_ids:
-                return Submission().make_seq_annotation_submission_uploading(
+                result = Submission().make_seq_annotation_submission_uploading(
                     sub_id, target_ids
                 )
-            elif target_id:
-                return Submission().make_seq_annotation_submission_uploading(
-                    sub_id, [target_id]
-                )
+                if result['status'] == 'success':
+                    annotations = SequenceAnnotation().get_records(target_ids)
+                    tx.assign_files_to_account(
+                        sub_id, [f for a in annotations for f in a.get('files', [])]
+                    )
+                return result
 
     return dict(
         status='error',
@@ -854,7 +902,9 @@ def generate_additional_columns(profile_id):
             )
             if seq_annotation_accessions:
                 assession_map = get_analysis_files_status_by_project(
-                    project_accessions[0].get("accession"), "SEQUENCE_ANNOTATION"
+                    project_accessions[0].get("accession"),
+                    "SEQUENCE_ANNOTATION",
+                    **account_login(submissions[0]),
                 )
                 result = [
                     {

@@ -17,7 +17,7 @@ from common.repositories.ena.assembly_files import (
 from common.repositories.ena.file_types import READ_FILE_TYPE_EXTS
 from common.repositories.ena.samples import get_public_sample
 from common.repositories.ena.validation_messages import MESSAGES as ena_msg
-from common.s3.s3Connection import S3Connection
+from common.s3.s3_connection import S3Connection
 from common.services.ols import (
     OntologyLookupUnavailable,
     check_ncbi_taxon_term,
@@ -447,7 +447,7 @@ class AssemblyFileValidator(Validator):
 
 class SequencingAnnotationFileValidator(Validator):
     # Check whether each file in the `sequencing_annotation_file` worksheet of a
-    # single-cell manifest matches its file type,
+    # manifest matches its file type,
     # e.g. a 'gff' file must end in .gff or .gff.gz
 
     def validate(self):

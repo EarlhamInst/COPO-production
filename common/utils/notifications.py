@@ -143,7 +143,7 @@ def notify_ena_object_status(
     return True
 
 
-def notify_singlecell_status(
+def notify_schema_status(
     action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
 ):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py

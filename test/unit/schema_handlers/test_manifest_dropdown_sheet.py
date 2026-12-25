@@ -17,8 +17,8 @@ import pytest
 from openpyxl import load_workbook
 
 from common.utils.manifest_layout import DATA_VALUES_WORKSHEET_NAME
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
 from test.unit.manifests.test_singlecell_manifest_layout import (
     CHECKLIST_ID,
@@ -44,7 +44,7 @@ def written_manifest(long_lists):
         },
     }
     file = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    DefaultSchemaHandler().write_manifest(
         schema, checklist_id=CHECKLIST_ID, file_path=file
     )
     file.seek(0)

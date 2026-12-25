@@ -3,10 +3,8 @@
 from django.conf import settings
 from django.urls import resolve, reverse
 
-JS_PATH = 'src/apps/copo_schema_submission/static/copo/js/copo_single_cell.js'
-TEMPLATE_PATH = (
-    'src/apps/copo_schema_submission/templates/copo/copo_single_cell.html'
-)
+JS_PATH = 'src/apps/copo_schema_submission/static/copo/js/copo_schema.js'
+TEMPLATE_PATH = 'src/apps/copo_schema_submission/templates/copo/copo_schema.html'
 VIEWS_PATH = 'src/apps/copo_schema_submission/views.py'
 
 

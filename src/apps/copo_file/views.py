@@ -10,13 +10,13 @@ from django.shortcuts import render
 from common.dal.copo_da import DataFile, DataFileChecksum
 from common.dal.profile_da import Profile
 from common.s3.checksum import md5_of_uploaded_file, normalise_checksum
-from common.s3.s3Connection import S3Connection
+from common.s3.s3_connection import S3Connection
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.json_encoder import JsonEncoder
 from common.utils.notifications import notify_frontend
 
-from .utils.CopoFiles import create_image_thumbnail, generate_files_record
+from .utils.copo_files import create_image_thumbnail, generate_files_record
 
 
 @login_required

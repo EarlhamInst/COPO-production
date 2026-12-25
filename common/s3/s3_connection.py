@@ -12,7 +12,7 @@ from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import get_env
 from common.utils.logger import logger
 from common.utils.notifications import notify_read_status
-from src.apps.copo_file.utils.CopoFiles import delete_image_thumbnail
+from src.apps.copo_file.utils.copo_files import delete_image_thumbnail
 
 
 class S3Connection:

@@ -21,9 +21,9 @@ from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
 from common.dal.schema_da import SchemaRecords
 from common.dal.submission_da import Submission
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
 from common.repositories import base as repo_credentials
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schema_versions.lookup.dtol_lookups import (
     SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES,
 )

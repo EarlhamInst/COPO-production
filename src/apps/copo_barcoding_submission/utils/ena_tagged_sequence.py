@@ -19,6 +19,7 @@ from rest_framework import status
 from common.dal.copo_da import EnaChecklist
 from common.dal.submission_da import Submission
 from common.lookup.lookup import SRA_PROJECT_TEMPLATE, SRA_SETTINGS
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.checklists import EnaChecklistSpreadsheet
 from common.repositories.ena.submission import EnaSubmissionHelper
@@ -45,6 +46,9 @@ class EnaTaggedSequence:
     submission_helper = None
     submission_path = os.path.join(Path(settings.MEDIA_ROOT), "ena_tagged_seq_files")
     the_submission = None
+    
+    # The Webin credentials in use or `None` for COPO's credentials
+    credentials = None
 
     @method_decorator(login_required, name='dispatch')
     def parse_ena_taggedseq_spreadsheet(self, request):
@@ -236,12 +240,28 @@ class EnaTaggedSequence:
                 html_id="tagged_seq_info",
             )
 
-            enaSubmissionHelper = EnaSubmissionHelper(
-                submission_id=str(sub["_id"]), profile_id=sub["profile_id"]
-            )
-            self.submission_helper = enaSubmissionHelper
+            try:
+                credentials = ena_accounts.resolve(sub)
+            except ena_accounts.EnaAccountError as e:
+                # The submission remains in `sending` so that it is tried again later
+                notify_tagged_seq_status(
+                    data={'profile_id': sub['profile_id']},
+                    msg=str(e),
+                    action='error',
+                    html_id='tagged_seq_info',
+                )
+                continue
+
             self.the_submission = os.path.join(self.submission_path, sub["profile_id"])
             try:
+                self._use_login(credentials)
+                enaSubmissionHelper = EnaSubmissionHelper(
+                    submission_id=str(sub['_id']),
+                    profile_id=sub['profile_id'],
+                    credentials=credentials,
+                )
+                self.submission_helper = enaSubmissionHelper
+
                 if not os.path.exists(self.the_submission):
                     os.makedirs(self.the_submission)
 
@@ -353,6 +373,15 @@ class EnaTaggedSequence:
                 Submission().get_collection_handle().update_one(
                     {"_id": sub["_id"]}, {'$set': {'tagged_seq_status': 'pending'}}
                 )
+
+    def _use_login(self, credentials):
+        # Several submissions are processed in one run so, return to COPO's login
+        # (on the class) for those that use COPO's account
+        self.credentials = credentials
+        copo = type(self)
+        credentials = credentials or dict()
+        self.user_token = credentials.get('user_token', copo.user_token)
+        self.pass_word = credentials.get('password', copo.pass_word)
 
     def _remove_accessed_tagged_seqs(self, submission_id, accessed_tagged_seqs):
         dt = get_datetime()
@@ -561,6 +590,12 @@ class EnaTaggedSequence:
 
             collection_handle.update_one(
                 {"_id": submission_record.pop('_id')}, {'$set': submission_record}
+            )
+            ena_accounts.remember(
+                collection_handle,
+                ObjectId(submission_id),
+                project_accessions[0]['accession'],
+                self.credentials,
             )
 
             # update submission status
