@@ -5,6 +5,9 @@ a blank manifest is downloaded from it.
 The result of an upload is sent to the page through a web socket. 
 Pages used to close it in `beforeunload` which runs when a file is 
 downloaded but they now  use `pagehide` instead.
+
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_manifest_download.py
+Add `--headed` to run them live i.e. see the tests live.
 '''
 
 import pytest

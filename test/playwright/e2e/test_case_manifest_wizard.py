@@ -1,5 +1,8 @@
-# Test the common fields dropdown menu in the the manifest wizard
+''' Test the common fields dropdown menu in the the manifest wizard
 
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_manifest_wizard.py
+Add `--headed` to run them live i.e. see the tests live.
+'''
 import pytest
 from playwright.sync_api import Page, expect
 

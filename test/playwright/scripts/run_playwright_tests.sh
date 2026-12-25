@@ -16,7 +16,9 @@
 #   export COPO_LOCAL_COMPOSE_FILE_NAME="compose.yaml"
 #
 # Usage:
-#   test/playwright/scripts/run_playwright_tests.sh                     # whole suite
+#   test/playwright/scripts/run_playwright_tests.sh                     # whole suite, headless
+#   test/playwright/scripts/run_playwright_tests.sh --headed            # whole suite, live
+#   test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_login.py --headed
 #   test/playwright/scripts/run_playwright_tests.sh -t test/playwright/e2e/test_case_login.py
 #   test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_login.py --tracing=on -v
 #   test/playwright/scripts/run_playwright_tests.sh -e test/playwright/e2e/test_case_singlecell_submission_journey.py::test_singlecell_zenodo_submission_journey
@@ -28,9 +30,12 @@
 # "external" (real calls to ENA's dev sandbox / the Zenodo sandbox) — these
 # are excluded by default (-m "not external") since they're slow and hit
 # real third-party services. Both flags are stripped before the rest of the
-# arguments are passed straight through to pytest. With no other arguments,
-# the whole test/playwright/ suite runs (a bare `pytest` would run test/unit
-# instead, per pytest.ini's testpaths). Traces land in
+# arguments are passed straight through to pytest.
+#
+# Tests run headless unless --headed is given, which runs them live: watch 
+# them by connecting TigerVNC to  localhost:5901. Without a test path, 
+# the whole test/playwright/ suite runs (a bare `pytest` would run
+# test/unit instead, per pytest.ini's testpaths). Traces land in
 # test-results/<test-name>/trace.zip — see docs/testing/PLAYWRIGHT.md.
 set -euo pipefail
 
@@ -93,7 +98,9 @@ fi
 
 TRACE=0
 INCLUDE_EXTERNAL=0
+HAS_TEST_PATH=0
 REMAINING_ARGS=()
+
 for arg in "$@"; do
   if [ "$arg" = "-t" ]; then
     TRACE=1
@@ -101,6 +108,10 @@ for arg in "$@"; do
     INCLUDE_EXTERNAL=1
   else
     REMAINING_ARGS+=("$arg")
+    case "$arg" in
+      -*) ;;
+      *test/*) HAS_TEST_PATH=1 ;;
+    esac
   fi
 done
 
@@ -108,15 +119,19 @@ done
 # array throws "unbound variable" under `set -u`, unlike bash 4.4+. Guard
 # with a length check instead of expanding REMAINING_ARGS directly.
 PYTEST_ARGS=()
+
 if [ ${#REMAINING_ARGS[@]} -gt 0 ]; then
   PYTEST_ARGS=("${REMAINING_ARGS[@]}")
 fi
-if [ ${#PYTEST_ARGS[@]} -eq 0 ]; then
-  PYTEST_ARGS=("test/playwright")
+
+if [ "$HAS_TEST_PATH" -eq 0 ]; then
+  PYTEST_ARGS+=("test/playwright")
 fi
+
 if [ "$TRACE" -eq 1 ]; then
   PYTEST_ARGS+=("--tracing=on" "-v")
 fi
+
 if [ "$INCLUDE_EXTERNAL" -eq 0 ]; then
   PYTEST_ARGS+=("-m" "not external")
 fi

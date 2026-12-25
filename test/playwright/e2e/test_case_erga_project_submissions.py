@@ -10,6 +10,10 @@ marked as `external` will submit to ENA's test service.
 Apart from the sample manifest type used and the permit files,
 this test case applies to ASG and DTOL submission workflows as well.
 They were excluded to avoid duplication of individual tests.
+
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py
+Add `--headed` to run them live i.e. see the tests live.
+Add `-e` to include the tests marked `external`.
 '''
 
 import gzip

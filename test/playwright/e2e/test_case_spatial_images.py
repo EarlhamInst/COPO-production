@@ -4,6 +4,9 @@ can be downloaded, amended and uploaded again.
 
 These manifests have one long dropdown list (i.e. one column) 
 in their hidden `data_values` worksheet.
+
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_spatial_images.py
+Add `--headed` to run them live i.e. see the tests live.
 '''
 
 import openpyxl
