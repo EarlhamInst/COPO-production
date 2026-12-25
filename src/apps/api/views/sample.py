@@ -21,7 +21,7 @@ from common.dal.submission_da import Submission
 from common.lookup.lookup import API_ERRORS
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.services.local_contexts_hub import query_local_contexts_hub
-from common.utils.helpers import get_tol_profile_types
+from common.utils.helpers import get_datetime, get_tol_profile_types
 from common.utils.logger import logger
 from src.apps.api.utils import (
     extract_to_template,
@@ -703,7 +703,7 @@ def get_all(request):
 
 class APIValidateManifest(APIView):
 
-    def sample_spreadsheet(request, report_id=''):
+    def sample_spreadsheet(self, request, report_id=''):
         file = request.FILES['file']
         name = file.name
         if 'profile_id' in request.POST:
@@ -738,10 +738,11 @@ class APIValidateManifest(APIView):
                     'schema_validation_status': 'pending',
                     'taxon_validation_status': 'pending',
                     'err_msg': [],
-                    'time_added': datetime.utcnow(),
+                    'time_added': get_datetime(),
                     'file_name': name,
                     'isupdate': False,
                     'report_id': report_id,
+                    'user_id': request.user.id,
                 }
             }
             ValidationQueue().get_collection_handle().update_one(
@@ -759,7 +760,7 @@ class APIValidateManifest(APIView):
                     'profile_id': request.POST['profile_id'],
                     'status': 'pending',
                     'content': '',
-                    'submitted': datetime.datetime.utcnow(),
+                    'submitted': get_datetime(),
                     'user_id': request.user.id,
                 }
             )
