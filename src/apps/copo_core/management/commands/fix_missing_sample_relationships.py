@@ -5,9 +5,8 @@ from Bio import Entrez
 from django.conf import settings
 from django.core.management import BaseCommand
 
-import common.dal.copo_da as da
 from common.dal.mongo_util import cursor_to_list
-from common.dal.sample_da import Sample
+from common.dal.sample_da import Sample, Source
 from common.repositories.ena import portal as ena_portal
 from src.apps.copo_core.management.commands import update_samplefield
 
@@ -90,7 +89,7 @@ class Command(BaseCommand):
         for sample in samples_in_db:
             specimen_id = sample['SPECIMEN_ID']
             # Get source object based on the field, "specimen_ID"
-            source_object = da.Source().get_by_specimen(specimen_id)
+            source_object = Source().get_by_specimen(specimen_id)
             # Sources should only result in one object
             assert len(source_object) == 1
             # Instantiate the Command() before using it
@@ -117,10 +116,16 @@ class Command(BaseCommand):
                     in error_to_parse
                 ):
                     # Catch alias and accession
-                    pattern_accession = "ERS\d{7}"
+                    pattern_accession = r"ERS\d{7}"
                     sraAccession = re.search(pattern_accession, error_to_parse).group()
 
                     accession = self.retrieve_accession_from_ena(sraAccession)
+                    if not accession:
+                        print(
+                            f"No biosample accession found in ENA for {sraAccession} "
+                            "so, its source and sample were not updated"
+                        )
+                        continue
 
                     """ Update the "SourceCollection" with values for the fields:
                      "biosampleAccession", "sraAccession", "submissionAccession" and "error1" """
@@ -129,16 +134,16 @@ class Command(BaseCommand):
                         is entered as the default value in order for it to be consistent with an
                         actual value for the "submissionAccession" """
 
-                    da.Source().update_field(
+                    Source().update_field(
                         "biosampleAccession", accession, source_object[0]["_id"]
                     )
-                    da.Source().update_field(
+                    Source().update_field(
                         "sraAccession", sraAccession, source_object[0]["_id"]
                     )
-                    da.Source().update_field(
+                    Source().update_field(
                         "submissionAccession", "ERA000000", source_object[0]["_id"]
                     )
-                    da.Source().update_field(
+                    Source().update_field(
                         "error1",
                         "Wrong submission accession entered manually for db consistency",
                         source_object[0]["_id"],
@@ -149,14 +154,14 @@ class Command(BaseCommand):
                     """ Insert a note/comment field in the "SourcesCollection" and "SampleCollection" 
                         as a record to convey that the sample was updated with the script 
                     """
-                    da.Source().update_field(
+                    Source().update_field(
                         "copo_admin_note",
                         "Source was updated with the script, "
                         "\"fix_missing_sample_relationships.py\"",
                         source_object[0]["_id"],
                     )
 
-                    da.Sample().update_field(
+                    Sample().update_field(
                         "copo_admin_note",
                         "Sample was updated with the script, "
                         "\"fix_missing_sample_relationships.py\"",

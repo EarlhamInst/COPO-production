@@ -5,7 +5,6 @@ from django.contrib.auth.models import User
 
 from common.dal.copo_base_da import DAComponent
 from common.dal.profile_da import Profile
-from common.dal.submission_da import Submission
 from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.utils import helpers
 from common.utils import html_tags_utils as htags
@@ -175,16 +174,6 @@ class BrokerDA:
 
     """  need to move to copo_read_submission
     """
-
-    def do_lift_submission_embargo(self):
-        '''
-        function brokers the release of a submission
-        :return:
-        '''
-
-        return Submission().lift_embargo(
-            submission_id=self.param_dict.get("target_id", str())
-        )
 
     def do_form(self):
         target_id = self.param_dict.get("target_id")

@@ -289,7 +289,6 @@ def copo_forms(request):
         component_record=broker_da.do_component_record,
         component_form_record=broker_da.component_form_record,
         # create_rename_description_bundle=broker_da.create_rename_description_bundle,
-        lift_submission_embargo=broker_da.do_lift_submission_embargo,
         submit_assembly=broker_da.do_submit_assembly,
         submit_annotation=broker_da.do_submit_annotation,
         submit_read=broker_da.do_submit_read,

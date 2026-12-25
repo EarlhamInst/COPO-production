@@ -303,6 +303,15 @@ function do_crud_action_feedback(meta) {
   displayAlert(alertType, meta.message);
 }
 
+function boldQuotedText(message) {
+  // 'Text in single quotes' becomes <strong>Text in single quotes</strong>.
+  // NB: Apostrophes (e.g. profile's, can't, samples') are left alone.
+  return String(message ?? '').replace(
+    /(?<!\w)'([^'\n]+?)'(?!\w)/g,
+    '<strong>$1</strong>'
+  );
+}
+
 function format_feedback_message(message, messageClass, messageTitle) {
   let feedback =
     '<div class="ui small ' +
