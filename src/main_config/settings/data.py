@@ -267,10 +267,6 @@ COPO_SCHEMA_URL = {
 # e.g. '/copo/schemas/<component>/<profile_id>/'
 SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
 
-# Older URL prefix is still routed so that existing links
-# and JSON-LD term URIs work
-SCHEMA_SUBMISSION_LEGACY_URL_PREFIX = 'copo/copo_single_cell/'
-
 
 # -- Data files and housekeeping --
 
