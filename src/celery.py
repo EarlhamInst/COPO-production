@@ -152,10 +152,7 @@ def debug_task(self):
 
 @inspect_command()
 def holds_browser_test_emails(state, **kwargs):
-    """Tell the Playwright tests that this worker does not send their emails.
-
-    See `common/utils/browser_test_email.py`.
-    """
+    # Tell the Playwright tests that this worker does not send their emails
     from django.conf import settings
 
     return settings.IS_TEST_ENVIRONMENT

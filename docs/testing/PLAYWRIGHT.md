@@ -137,8 +137,7 @@ test/playwright/scripts/run_playwright_tests.sh -t test/playwright/e2e/test_case
 
 ### Emails
 
-COPO does not send the emails that the tests cause. They are recorded instead
-and the end of the test output lists them:
+Emails are not sent live for emails that the tests cause. They are recorded instead and the end of the test output lists them:
 
 ```text
 2 emails would have been sent live

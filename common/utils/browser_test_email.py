@@ -21,7 +21,6 @@ def is_browser_test_profile(profile):
     if not settings.IS_TEST_ENVIRONMENT or not profile or not profile.get('user_id'):
         return False
 
-    # Imported here because `common` is also imported before Django's apps are ready
     from django.contrib.auth.models import User
 
     from src.apps.copo_core.management.commands.create_test_user import (

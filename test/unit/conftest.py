@@ -45,13 +45,11 @@ def no_network():
 
 @pytest.fixture(autouse=True)
 def no_email():
-    """Fail loudly if a unit test tries to send an email.
+    '''Fail if a unit test tries to send an email.
 
-    Without this, a test that forgot to patch the email step would email real
-    people wherever COPO's mail login is set. Code that sends emails often
-    catches errors so that a failed email does not stop its task. The attempt
-    is therefore also recorded and the test fails once it has finished.
-    """
+    Without this, a test that forgot to patch the email step 
+    would email actual users wherever an email login is set.
+    '''
     attempts = []
 
     def refuse(self, host='localhost', port=0, *args, **kwargs):

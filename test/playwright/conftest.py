@@ -44,7 +44,7 @@ def _one_run_at_a_time():
 @pytest.fixture(scope='session', autouse=True)
 def no_email(_one_run_at_a_time, pytestconfig):
     '''
-    Check that COPO will not send the emails that the tests cause and list them.
+    Check that the system does not send the emails that the tests cause and list them.
 
     The web server and the Celery workers send the emails, not the tests. They
     record those about the test user's profiles instead of sending them. The

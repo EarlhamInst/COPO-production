@@ -1,7 +1,7 @@
 '''Record the emails that COPO holds back during a test run.
 
 These functions need Django so, `conftest.py` runs them in COPO's shell. See
-`common/utils/browser_test_email.py` for how COPO holds the emails back.
+`common/utils/browser_test_email.py` for how emails are held back.
 '''
 
 from django.conf import settings
