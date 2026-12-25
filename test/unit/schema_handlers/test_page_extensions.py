@@ -23,7 +23,7 @@ from src.apps.copo_schema_submission import views
 from src.apps.copo_schema_submission.utils.default_schema_classes import (
     DefaultSchemaHandler,
 )
-from test.unit.single_cell.test_component_descriptions import undecorated_view
+from test.unit.schema_submission.test_component_descriptions import undecorated_view
 
 
 class OwnPageHandler(DefaultSchemaHandler):

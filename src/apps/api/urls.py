@@ -4,9 +4,9 @@ from django.views.generic import TemplateView
 
 # from web.apps.web_copo import ajax_handlers
 # from .annotate_views import search_all, post_annotations, handle_upload
-from .views import audit, file, general, manifest_view, mapping, person, profile
+from .views import audit, file, general, manifest_view, mapping, person, profile, schema
 from .views import sample as s
-from .views import singlecell, stats
+from .views import stats
 from .views.sample import (
     APIGetManifestValidationReport,
     APIGetUserValidations,
@@ -176,8 +176,8 @@ dtol_api_patterns = [
     ),
     re_path(
         r'profiles/schema/(?P<schema_name>\w+)/checklists$',
-        singlecell.get_current_supported_checklists,
-        name='singlecells_checklist',
+        schema.get_current_supported_checklists,
+        name='schema_checklist',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/files/presignedurls',
@@ -191,28 +191,28 @@ dtol_api_patterns = [
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/submit$',
-        singlecell.api_submit_study,
-        name='singlecells_submit_study',
+        schema.api_submit_study,
+        name='schema_submit_study',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/accession$',
-        singlecell.api_study_accessions,
-        name='singlecells_study_accession',
+        schema.api_study_accessions,
+        name='schema_study_accession',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)/action/publish$',
-        singlecell.api_publish_study,
-        name='singlecells_publish_study',
+        schema.api_publish_study,
+        name='schema_publish_study',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies/(?P<study_id>[a-zA-Z0-9]+)$',
-        singlecell.api_download_study,
-        name='singlecells_download_study',
+        schema.api_download_study,
+        name='schema_download_study',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)/schema/(?P<schema_name>\w+)/studies$',
-        singlecell.api_studies,
-        name='singlecells_studies',
+        schema.api_studies,
+        name='schema_studies',
     ),
     re_path(
         r'profiles/(?P<profile_id>[a-z0-9]+)',

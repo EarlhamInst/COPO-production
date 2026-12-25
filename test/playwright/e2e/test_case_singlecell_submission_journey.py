@@ -255,7 +255,7 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
     page.wait_for_timeout(1000)
 
     with page.expect_response(
-        lambda r: "parse_singlecell_spreadsheet" in r.url, timeout=60000
+        lambda r: "parse_schema_spreadsheet" in r.url, timeout=60000
     ) as response_info:
         upload_manifest(page, SINGLECELL_MANIFEST)
     response = response_info.value

@@ -12,7 +12,7 @@ to the updated path based on the `upload_folder`field name.
 
 MongoDB is mocked and moving files on disk uses a temporary directory.
 
-To execute these tests, run: $ pytest test/unit/single_cell/test_biodata_upload_folders.py
+To execute these tests, run: $ pytest test/unit/schema_submission/test_biodata_upload_folders.py
 '''
 
 from unittest import mock

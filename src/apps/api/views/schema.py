@@ -101,7 +101,7 @@ def api_studies(request, profile_id, schema_name):
 
     elif request.method == 'POST':
         schema_name = schema_name.upper()
-        response = views.parse_singlecell_spreadsheet(request, profile_id, schema_name)
+        response = views.parse_schema_spreadsheet(request, profile_id, schema_name)
         if response.status_code != 200:
             return JsonResponse(
                 {"status": "error", "message": response.content.decode()},
@@ -112,7 +112,7 @@ def api_studies(request, profile_id, schema_name):
                 {"status": "error", "message": response.content.decode()}, status=400
             )
 
-        response = views.save_singlecell_records(request, profile_id, schema_name)
+        response = views.save_schema_records(request, profile_id, schema_name)
         if response.status_code != 200:
             return JsonResponse(
                 {"status": "error", "message": response.content.decode()},

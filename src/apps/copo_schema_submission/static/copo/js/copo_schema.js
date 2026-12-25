@@ -694,7 +694,7 @@ function upload_spreadsheet(file) {
     .ajax({
       url:
         $('#schema_url_prefix').val() +
-        'parse_singlecell_spreadsheet/' +
+        'parse_schema_spreadsheet/' +
         $('#profile_id').val() +
         '/' +
         $('#schema_name').val() +
@@ -764,7 +764,7 @@ function save_singlecell_data() {
   $.ajax({
     url:
       $('#schema_url_prefix').val() +
-      'save_singlecell_records/' +
+      'save_schema_records/' +
       $('#profile_id').val() +
       '/' +
       $('#schema_name').val() +

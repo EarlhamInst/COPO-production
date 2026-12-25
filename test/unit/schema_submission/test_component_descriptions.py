@@ -64,11 +64,11 @@ def test_setup_profile_types_warns_about_a_missing_component():
 def undecorated_view():
     # `web_page_access_checker` does not use functools.wraps, so take the
     # view function from its closure
-    access_checker = inspect.unwrap(views.copo_singlecell)
+    access_checker = inspect.unwrap(views.copo_schema)
     [view] = [
         cell.cell_contents
         for cell in access_checker.__closure__
-        if getattr(cell.cell_contents, '__name__', '') == 'copo_singlecell'
+        if getattr(cell.cell_contents, '__name__', '') == 'copo_schema'
     ]
     return view
 

@@ -1,7 +1,8 @@
 # Tests for the URL prefix shared by each schema's pages and endpoints
 
+import pytest
 from django.conf import settings
-from django.urls import resolve, reverse
+from django.urls import Resolver404, resolve, reverse
 
 JS_PATH = 'src/apps/copo_schema_submission/static/copo/js/copo_schema.js'
 TEMPLATE_PATH = 'src/apps/copo_schema_submission/templates/copo/copo_schema.html'
@@ -15,12 +16,12 @@ def _read(path):
 
 def test_prefix_settings():
     assert settings.SCHEMA_SUBMISSION_URL_PREFIX == 'copo/schemas/'
-    assert settings.SCHEMA_SUBMISSION_LEGACY_URL_PREFIX == 'copo/copo_single_cell/'
+    assert not hasattr(settings, 'SCHEMA_SUBMISSION_LEGACY_URL_PREFIX')
 
 
 def test_reverse_uses_the_new_prefix():
     url = reverse(
-        'copo_schema_submission:copo_singlecell',
+        'copo_schema_submission:copo_schema',
         kwargs={
             'profile_id': 'abc123',
             'schema_name': 'COPO_READ',
@@ -36,21 +37,35 @@ def test_reverse_uses_the_new_prefix():
     assert term_url == '/copo/schemas/term/COPO_SINGLE_CELL/sex'
 
 
-def test_new_and_old_prefixes_resolve_to_the_same_view():
-    for path in (
-        '/copo/schemas/save_singlecell_records/abc123/COPO_SINGLE_CELL/',
-        '/copo/copo_single_cell/save_singlecell_records/abc123/COPO_SINGLE_CELL/',
-    ):
-        match = resolve(path)
-        assert match.url_name == 'save_singlecell_records'
-        assert match.kwargs == {
-            'profile_id': 'abc123',
-            'schema_name': 'COPO_SINGLE_CELL',
-        }
+def test_the_new_prefix_resolves_to_the_schema_views():
+    match = resolve('/copo/schemas/save_schema_records/abc123/COPO_SINGLE_CELL/')
+    assert match.url_name == 'save_schema_records'
+    assert match.kwargs == {
+        'profile_id': 'abc123',
+        'schema_name': 'COPO_SINGLE_CELL',
+    }
 
-    old_term = resolve('/copo/copo_single_cell/term/COPO_SINGLE_CELL/sex')
-    assert old_term.url_name == 'display_term'
-    assert old_term.namespace == 'copo_schema_submission_legacy'
+
+def test_the_old_prefix_no_longer_serves_the_schema_pages():
+    with pytest.raises(Resolver404):
+        resolve('/copo/copo_single_cell/save_schema_records/abc123/COPO_SINGLE_CELL/')
+
+
+@pytest.mark.parametrize(
+    ('schema_name', 'term'),
+    [
+        ('COPO_SINGLE_CELL', 'sex'),
+        ('COPO_READ', 'library_strategy'),
+        ('COPO_IMAGE_REMBI', 'rembi_annotations'),
+    ],
+)
+def test_an_old_term_uri_permanently_redirects_to_the_new_prefix(
+    client, schema_name, term
+):
+    response = client.get(f'/copo/copo_single_cell/term/{schema_name}/{term}')
+
+    assert response.status_code == 301
+    assert response['Location'] == f'/copo/schemas/term/{schema_name}/{term}'
 
 
 def test_page_passes_the_prefix_to_the_javascript():
@@ -68,8 +83,8 @@ def test_javascript_does_not_hard_code_the_prefix():
     assert '/copo/copo_single_cell/' not in js
     for endpoint in (
         'download_manifest/',
-        'parse_singlecell_spreadsheet/',
-        'save_singlecell_records/',
+        'parse_schema_spreadsheet/',
+        'save_schema_records/',
     ):
         assert f"$('#schema_url_prefix').val() +\n" in js
         assert f"'{endpoint}' +" in js

@@ -39,7 +39,7 @@ from .utils.upload_paths import (
 
 @login_required
 @web_page_access_checker
-def parse_singlecell_spreadsheet(request, profile_id, schema_name):
+def parse_schema_spreadsheet(request, profile_id, schema_name):
     # profile_id = request.session["profile_id"]
     spreadsheet_class = get_schema_class(schema_name, SchemaClassType.SPREADSHEET)
     notify_schema_status(
@@ -266,7 +266,7 @@ def is_image_file(filename):
 
 @login_required
 @web_page_access_checker
-def save_singlecell_records(request, profile_id, schema_name):
+def save_schema_records(request, profile_id, schema_name):
     # create mongo sample objects from info parsed from manifest and saved to session variable
     singlecell_data = request.session.get("singlecell_data")
     filename_map = request.session.get("filename_map")
@@ -738,7 +738,7 @@ def copo_schema_component(request, ui_component, profile_id):
 
 @login_required
 @web_page_access_checker
-def copo_singlecell(request, schema_name, profile_id, ui_component):
+def copo_schema(request, schema_name, profile_id, ui_component):
     # Older URL that gives the schema name. It is kept so that existing links work
     return render_schema_page(request, schema_name, profile_id, ui_component)
 

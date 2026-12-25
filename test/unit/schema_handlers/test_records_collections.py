@@ -160,7 +160,7 @@ def test_a_schema_based_components_page_url_names_the_component():
 def test_the_older_page_url_with_the_schema_name_still_works():
     match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/rembi')
 
-    assert match.view_name == 'copo_schema_submission:copo_singlecell'
+    assert match.view_name == 'copo_schema_submission:copo_schema'
 
 
 # -- Moving schemas and records into their collections --
