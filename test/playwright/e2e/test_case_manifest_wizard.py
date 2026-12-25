@@ -20,8 +20,15 @@ def wizard(page: Page):
     page.wait_for_load_state('networkidle')
     page.click('#tolSamplesManifestDropdownBtn')
     page.locator('.dropdown.open li a', has_text='(DTOL)').first.click()
+    # Choosing a manifest rebuilds its download menu after an AJAX request,
+    # so wait for the rebuilt DTOL option or the click lands on the old
+    # option while it is replaced
+    wizard_option = page.locator(
+        '#tolSamplesDownloadOptions .prefilled-template-option[title*="DTOL"]'
+    )
+    wizard_option.wait_for(state='attached')
     page.click('#tolSamplesDownloadBtn')
-    page.locator('.dropdown.open a', has_text='Wizard').click()
+    wizard_option.click()
     get_option(page, 'LIFESTAGE').wait_for(state='attached')
     return page
 

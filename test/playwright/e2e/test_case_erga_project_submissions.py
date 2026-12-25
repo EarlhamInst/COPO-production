@@ -221,11 +221,18 @@ def sample_rows(page, manifest):
 def select_all_samples(page, manifest):
     count = len(manifest.specimen_ids)
     expect(sample_rows(page, manifest)).to_have_count(count, timeout=30000)
-    # Clicking a profile reloads its samples more than once, which clears the
-    # selection. Wait for that to end before selecting them.
+    # Clicking a profile reloads its samples more than once and each reload
+    # clears the selection. `networkidle` can be reached between two reloads
+    # when the server is slow so, select them again if a reload cleared them.
     page.wait_for_load_state('networkidle')
-    page.click('.select-all')
     checked = sample_rows(page, manifest).locator('.form-check-input:checked')
+    for _ in range(3):
+        page.click('.select-all')
+        try:
+            expect(checked).to_have_count(count, timeout=5000)
+            return
+        except AssertionError:
+            page.wait_for_load_state('networkidle')
     expect(checked).to_have_count(count)
 
 
