@@ -2,13 +2,13 @@
 # MongoDB, Redis, object stores), repositories
 # (like ENA, Zenodo), manifests and schemas
 
-# from django.conf import settings
-from . import base
 from pymongo import MongoClient
 from common.utils.helpers import get_env
 import sys
 import os
 from urllib.parse import urlsplit
+
+from . import base
 
 # -- Environment --
 
@@ -31,6 +31,21 @@ if ENVIRONMENT_TYPE == '':
 # same allowlist create_test_user.py uses for its own guard.
 if ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES:
     base.ALLOWED_HOSTS.append('copo-web')
+
+# Local, demo and dev instances of COPO are regarded as test environments
+IS_TEST_ENVIRONMENT = ENVIRONMENT_TYPE in DEV_ENVIRONMENT_TYPES
+
+# Number of days to retain records of test submissions in MongoDB database.
+# The `RECORD_RETENTION_DAYS` environment variable is set as `1` if it is
+# not set and can be set to 'never' to keep the records.
+# It is never used on the production environment where it is `None` so
+# that nothing is deleted.
+RECORD_RETENTION_DAYS = None
+if IS_TEST_ENVIRONMENT:
+    _record_retention = get_env('RECORD_RETENTION_DAYS') or '1'
+    RECORD_RETENTION_DAYS = (
+        None if _record_retention.lower() == 'never' else int(_record_retention)
+    )
 
 
 # -- Services --
@@ -114,9 +129,8 @@ SAMPLE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'samples.h5'
 DATAFILE_OBJECT_STORE = os.path.join(base.MEDIA_ROOT, 'object_store', 'datafiles.h5')
 SAMPLE_OBJECT_PREFIX = 'samples_'
 DATAFILE_OBJECT_PREFIX = 'datafiles_'
-DESCRIPTION_GRACE_PERIOD = (
-    10  # Number of days after which pending descriptions are deleted
-)
+# Number of days after which pending descriptions are deleted
+DESCRIPTION_GRACE_PERIOD = 10
 
 # ECS i.e. MinIO
 ECS_ACCESS_KEY_ID = get_env('ECS_ACCESS_KEY_ID')
@@ -277,10 +291,6 @@ COPO_SCHEMA_TEMPLATE_URL = {
 # e.g. '/copo/schemas/<component>/<profile_id>/'
 SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
 
-# Older URL prefix is still routed so that existing links
-# and JSON-LD term URIs work
-SCHEMA_SUBMISSION_LEGACY_URL_PREFIX = 'copo/copo_single_cell/'
-
 
 # -- Data files and housekeeping --
 
@@ -288,3 +298,7 @@ IMAGE_FILE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.tiff', '.bmp']
 
 # Number of days to retain local data file uploads before deleting them
 LOCAL_UPLOAD_HOUSEKEEPING_DAYS = 3
+
+# Number of hours to retain data files uploaded to repositories
+# on local, demo, and dev instances of COPO
+REPOSITORY_UPLOAD_RETENTION_HOURS = 24

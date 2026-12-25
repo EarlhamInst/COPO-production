@@ -1,0 +1,92 @@
+{% if banner %}
+    <div class="global-warning-banner" title="{{ banner.body }}">
+        <div class="global-warning-banner-box">
+            <h1>{{ banner.header }}</h1>
+            {% if banner.dismissible %}
+                <button type="button" class="global-warning-banner-dismiss"
+                        aria-label="Hide this reminder"
+                        title="Hide this reminder until this browser tab is closed">&times;</button>
+            {% endif %}
+        </div>
+    </div>
+    <script>
+        (function () {
+            var storageKey = 'copo-test-instance-banner-hidden';
+            var banner = document.currentScript.previousElementSibling;
+            var nav = banner.closest('nav');
+            var root = document.documentElement;
+            var heading = banner.querySelector('h1');
+            var observer = null;
+
+            function lineCount() {
+                var lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
+                return Math.round(heading.getBoundingClientRect().height / lineHeight);
+            }
+
+            // Ensure that the banner is on at most two lines
+            function placeBanner() {
+                if (!banner.isConnected) {
+                    return;
+                }
+                nav.classList.remove('banner-own-row');
+                if (lineCount() > 2) {
+                    nav.classList.add('banner-own-row');
+                }
+                updateNavbarHeight();
+            }
+
+            // Wrap text within the banner
+            function updateNavbarHeight() {
+                if (!banner.isConnected) {
+                    return;
+                }
+                root.style.setProperty('--navbar-height', nav.offsetHeight + 'px');
+            }
+
+            function removeBanner() {
+                if (observer) {
+                    observer.disconnect();
+                }
+                nav.classList.remove('navbar-with-banner', 'banner-own-row');
+                document.body.classList.remove('has-banner');
+                root.style.removeProperty('--navbar-height');
+                banner.remove();
+            }
+
+            {% if banner.dismissible %}
+                function isHidden() {
+                    try {
+                        return sessionStorage.getItem(storageKey) === 'true';
+                    } catch (e) {
+                        return false;
+                    }
+                }
+
+                if (isHidden()) {
+                    removeBanner();
+                    return;
+                }
+                banner.querySelector('.global-warning-banner-dismiss')
+                    .addEventListener('click', function () {
+                        try {
+                            sessionStorage.setItem(storageKey, 'true');
+                        } catch (e) {
+                        }
+                        removeBanner();
+                    });
+            {% endif %}
+
+            //  Place the banner again once fonts and styles have loaded
+            document.addEventListener('DOMContentLoaded', placeBanner);
+            window.addEventListener('load', placeBanner);
+            window.addEventListener('resize', placeBanner);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(placeBanner);
+            }
+            if (window.ResizeObserver) {
+                observer = new ResizeObserver(updateNavbarHeight);
+                observer.observe(nav);
+            }
+        })();
+    </script>
+{% endif %}

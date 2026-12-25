@@ -18,8 +18,9 @@ from common.dal.sample_da import Sample
 from common.lookup import lookup as lk
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.schemas.utils.data_utils import get_compliant_fields, json_to_pytype
-from common.utils.helpers import map_to_dict, notify_frontend
-from common.utils.logger import Logger
+from common.utils.helpers import map_to_dict
+from common.utils.logger import logger
+from common.utils.notifications import notify_frontend
 from common.validators.validator import Validator
 
 from .da import ValidationQueue
@@ -109,15 +110,6 @@ class ProcessValidationQueue:
             else:
                 self.type = "DTOL"
             self.current_schema_version = settings.MANIFEST_VERSION.get(self.type, "")
-            """
-            try:
-                self.data = pandas.read_excel(self.sample_data, keep_default_na=False, na_values=lookup.NA_VALS)
-                #self.data = self.data.dropna(how='all')
-            except:
-                notify_frontend(data={"profile_id": self.profile_id}, msg="Failed to load manifest", action="info",
-                                html_id="sample_info")
-                return False
-            """
             notify_frontend(
                 data={"profile_id": self.profile_id},
                 msg="Loading",
@@ -127,11 +119,6 @@ class ProcessValidationQueue:
             )
 
             try:
-                # self.data = self.data.loc[:, ~self.data.columns.str.contains('^Unnamed')]
-                '''
-                for column in self.allowed_empty:
-                    self.data[column] = self.data[column].fillna("")
-                '''
                 # self.data = self.data.apply(lambda x: x.astype(str))
                 # self.data = self.data.apply(lambda x: x.str.strip())
 
@@ -168,10 +155,10 @@ class ProcessValidationQueue:
                         action="error",
                         html_id="sample_info",
                     )
-                    Logger().error(msg)
+                    logger.error(msg)
                     return False
             except Exception as e:
-                Logger().exception(e)
+                logger.exception(e)
                 # if error notify via web socket
                 notify_frontend(
                     data={"profile_id": self.profile_id},
@@ -179,7 +166,7 @@ class ProcessValidationQueue:
                     action="info",
                     html_id="sample_info",
                 )
-                Logger().exception(e)
+                logger.exception(e)
                 return False
 
             """
@@ -237,7 +224,7 @@ class ProcessValidationQueue:
                     ValidationQueue().set_taxon_validation_complete(qm["_id"])
 
             except HTTPError as e:
-                Logger().exception(e)
+                logger.exception(e)
                 error_message = str(e).replace("<", "").replace(">", "")
                 msg = "Service Error - The NCBI Taxonomy service may be down, please try again later."
                 notify_frontend(
@@ -249,7 +236,7 @@ class ProcessValidationQueue:
                 ValidationQueue().set_taxon_validation_error(qm["_id"], err=msg)
                 return False
             except Exception as e:
-                Logger().exception(e)
+                logger.exception(e)
                 error_message = str(e).replace("<", "").replace(">", "")
                 msg = "Server Error - " + error_message
                 notify_frontend(
@@ -259,7 +246,7 @@ class ProcessValidationQueue:
                     html_id="sample_info",
                 )
                 ValidationQueue().set_taxon_validation_error(qm["_id"], err=msg)
-                Logger().exception(e)
+                logger.exception(e)
                 if not qm["report_id"] == "":
                     APIValidationReport().set_failed(qm["report_id"], msg=msg)
                 return False
@@ -361,7 +348,7 @@ class ProcessValidationQueue:
                     return False
 
             except Exception as e:
-                Logger().exception(e)
+                logger.exception(e)
                 error_message = str(e).replace("<", "").replace(">", "")
                 msg = ("Server Error - " + error_message,)
                 notify_frontend(
@@ -371,7 +358,7 @@ class ProcessValidationQueue:
                     html_id="sample_info",
                 )
                 ValidationQueue().set_schema_validation_error(qm["_id"], err=msg)
-                Logger().exception(e)
+                logger.exception(e)
                 if not qm["report_id"] == "":
                     APIValidationReport().set_failed(qm["report_id"], msg=msg)
                 return False

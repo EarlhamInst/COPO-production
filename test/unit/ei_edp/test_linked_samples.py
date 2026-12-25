@@ -477,7 +477,7 @@ def write_lims_manifest(profile, lims_samples):
             schema,
             profile_id=PROFILE_ID,
             checklist_id='version_tissue',
-            singlecell={'components': {'sample': []}},
+            schema_record={'components': {'sample': []}},
             file_path=output,
             request=request,
         )

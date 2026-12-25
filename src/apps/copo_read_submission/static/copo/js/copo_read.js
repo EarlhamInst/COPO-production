@@ -197,7 +197,7 @@ $(document).on('document_ready', function () {
       var args_dict = {};
       args_dict['sample_checklist_id'] = get_checklist_id();
       args_dict['profile_id'] = profile_id;
-        load_records(componentMeta, args_dict, columnDefs); // call to load component records
+      load_records(componentMeta, args_dict, columnDefs); // call to load component records
     } else if (d.action === 'file_processing_status') {
       // Background updates can arrive before the data table is rendered or after it is
       // destroyed during a checklist change. Initialising `DataTable()` at this point
@@ -243,7 +243,9 @@ $(document).on('document_ready', function () {
           */
     }
   };
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     s3socket.close();
   });
 
@@ -284,7 +286,7 @@ $(document).on('document_ready', function () {
   });
 
   // Close the alert message once the close button is clicked
-  // since the boostrap event is strangely not registered to do so
+  // since the bootstrap event is strangely not registered to do so
   $(document).on('click', '#page_alert_panel .alert .close', function () {
     $(this).closest('.alert').remove();
   });

@@ -669,12 +669,12 @@ function initCommonValueDropdown(commonField, commonValueDiv) {
 
 function disableSelectedOption(commonField) {
   // Disable the selected option in dropdown list
-  $('#commonFields option:contains(' + commonField + ')').attr(
+  $(`#commonFields option[value="${commonField}"]`).attr(
     'disabled',
     'disabled'
   );
   // Revert to the default option after selected option has been disabled in the dropdown list
-  $('select').prop('selectedIndex', 0);
+  $('#commonFields').prop('selectedIndex', 0);
 }
 
 function insertFormDiv(commonField) {
@@ -768,7 +768,7 @@ function removeFormDiv(div) {
   let commonField = $(div).closest('div .form-group').find('.cfID').text();
 
   // Enable the common field name that is disabled in the dropdown list by removing the disable attribute
-  $('#commonFields option:contains(' + commonField + ')').removeAttr(
+  $(`#commonFields option[value="${commonField}"]`).removeAttr(
     'disabled'
   );
   $(div).closest('div').remove(); // Remove the div from the form

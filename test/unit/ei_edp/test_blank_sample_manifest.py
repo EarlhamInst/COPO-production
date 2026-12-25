@@ -14,7 +14,7 @@ import openpyxl
 import pandas as pd
 import pytest
 
-from common.ena_utils.EnaChecklistHandler import write_manifest
+from common.repositories.ena.checklists import write_manifest
 from common.utils.manifest_layout import DATA_START_ROW
 from src.apps.copo_core import broker_da as broker_module
 from src.apps.ei_edp.utils import edp_utils, validators

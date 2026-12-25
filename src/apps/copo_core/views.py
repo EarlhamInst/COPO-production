@@ -6,47 +6,43 @@ from allauth.socialaccount.models import SocialAccount
 from bson import ObjectId
 from bson import json_util as j
 from bson.errors import InvalidId
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
-from jsonpickle import encode
 from rest_framework import status
 
+from common.dal.assembly_da import Assembly
 from common.dal.copo_base_da import DAComponent
-from common.dal.copo_da import CopoGroup, DataFile, MetadataTemplate
+from common.dal.copo_da import CopoGroup, DataFile
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
+from common.dal.schema_da import SchemaRecords
 from common.dal.submission_da import Submission
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
-from common.lookup.lookup import REPO_NAME_LOOKUP
-from common.repositories import credentials as repo_credentials
-from common.s3.s3Connection import S3Connection as s3
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
+from common.repositories import base as repo_credentials
+from common.s3.s3_connection import S3Connection as s3
 from common.schema_versions.lookup.dtol_lookups import (
     SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES,
 )
-from common.schemas.utils import data_utils
 from common.utils.copo_lookup_service import COPOLookup
 from common.utils.helpers import (
     get_current_user,
     get_group_membership_as_string,
 )
+from common.utils.json_encoder import JsonEncoder
+from common.utils.logger import logger
 from src.apps.api.views.general import *
-from src.apps.copo_assembly_submission.utils.da import Assembly
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_core.record_actions import get_record_action
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
 
 from .broker_da import BrokerDA, BrokerVisuals
-from .models import Banner, Component, TourProgress
-
-LOGGER = settings.LOGGER
+from .models import Component, StatusMessage, TourProgress
 
 da_dict = dict(
     profile=Profile,
@@ -58,28 +54,6 @@ da_dict = dict(
     read=Sample,
     singlecell=SchemaRecords,
 )
-"""
-@login_required
-def index(request):
-    print(get_env("MEDIA_ROOT"))
-    banner = Banner.objects.filter(active=True)
-    if len(banner) > 0:
-        context = {'user': request.user, "banner": banner[0]}
-    else:
-        context = {'user': request.user}
-    groups = get_group_membership_as_string()
-    context['groups'] = groups
-    return render(request, 'copo/index.html', context)
-
-
-def login(request):
-    context = {
-        'login_form': LoginForm(),
-    }
-    return render(request, 'copo/auth/login.html', context)
-"""
-
-
 def web_page_access_checker(func):
     # Custom decorator to check if the current web page should be
     # viewed/accessed by the current web page viewer
@@ -178,44 +152,10 @@ def error_page(request):
 
 
 @login_required
-def forward_to_info(request):
-    message = request.GET['message']
-    control = request.GET['control']
-    return render(
-        request, 'copo/info_page.html', {'message': message, 'control': control}
-    )
-
-
-@login_required
 def get_profile_counts(request):
     profile_id = request.session["profile_id"]
     counts = ProfileInfo(profile_id).get_counts()
-    return HttpResponse(encode(counts))
-
-
-@login_required
-def view_templates(request, profile_id):
-    request.session["profile_id"] = profile_id
-    profile = Profile().get_record(profile_id)
-
-    return render(
-        request,
-        'copo/metadata_templates.html',
-        {'profile_id': profile_id, 'profile': profile},
-    )
-
-
-@login_required
-def author_template(request, template_id):
-    record = MetadataTemplate().get_by_id(template_id)
-    context = {"template_name": record["template_name"], "template_id": template_id}
-    return render(request, "copo/author_metadata_template.html", context)
-
-
-@login_required
-def copo_repositories(request):
-    user = request.user.id
-    return render(request, 'copo/my_repositories.html')
+    return JsonResponse(counts, encoder=JsonEncoder)
 
 
 @login_required
@@ -286,29 +226,19 @@ def _core_visualize(request):
         table_data=broker_visuals.do_table_data,
         server_side_table_data=broker_visuals.do_server_side_table_data,
         profiles_counts=broker_visuals.do_profiles_counts,
-        # wizard_messages=broker_visuals.do_wizard_messages,  deprecated
-        # metadata_ratings=broker_visuals.do_metadata_ratings,
-        # description_summary=broker_visuals.do_description_summary,
-        # un_describe=broker_visuals.do_un_describe,
         attributes_display=broker_visuals.do_attributes_display,
-        help_messages=broker_visuals.get_component_help_messages,
         update_quick_tour_flag=broker_visuals.do_update_quick_tour_flag,
         get_component_info=broker_visuals.do_get_component_info,
         get_profile_info=broker_visuals.do_get_profile_info,
         get_submission_accessions=broker_visuals.do_get_submission_accessions,
         get_submission_datafiles=broker_visuals.do_get_submission_datafiles,
-        # get_destination_repo=broker_visuals.do_get_destination_repo,
-        # get_repo_stats=broker_visuals.do_get_repo_stats,
-        # managed_repositories=broker_visuals.do_managed_repositories,
-        # get_submission_meta_repo=broker_visuals.do_get_submission_meta_repo,
         view_submission_remote=broker_visuals.do_view_submission_remote,
     )
 
     if task in task_dict:
         context = task_dict[task]()
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -333,7 +263,6 @@ def copo_forms(request):
         profile_id=profile_id,
         component=request.POST.get("component", str()),
         referenced_field=request.POST.get("referenced_field", str()),
-        referenced_type=request.POST.get("referenced_type", str()),
         target_id=request.POST.get("target_id", str()),
         target_ids=json.loads(request.POST.get("target_ids", "[]")),
         datafile_ids=json.loads(request.POST.get("datafile_ids", "[]")),
@@ -351,22 +280,15 @@ def copo_forms(request):
     )
 
     task_dict = dict(
-        resources=broker_da.do_form_control_schemas,
         save=broker_da.do_save_edit,
         edit=broker_da.do_save_edit,
         delete=broker_da.do_delete,
         validate_and_delete=broker_da.validate_and_delete,
         form=broker_da.do_form,
-        # form_and_component_records=broker_da.do_form_and_component_records,
-        # doi=broker_da.do_doi,
-        # initiate_submission=broker_da.do_initiate_submission,
         user_email=broker_da.do_user_email,
         component_record=broker_da.do_component_record,
         component_form_record=broker_da.component_form_record,
-        # sanitise_submissions=broker_da.do_sanitise_submissions,
         # create_rename_description_bundle=broker_da.create_rename_description_bundle,
-        # clone_description_bundle=broker_da.do_clone_description_bundle,
-        lift_submission_embargo=broker_da.do_lift_submission_embargo,
         submit_assembly=broker_da.do_submit_assembly,
         submit_annotation=broker_da.do_submit_annotation,
         submit_read=broker_da.do_submit_read,
@@ -398,50 +320,7 @@ def copo_forms(request):
                 "message": f"The form could not be built. {error}",
             }
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    status = context.get("action_feedback", dict()).get("status", "success")
-    if status == "success" or status == "warning":
-        return HttpResponse(status=200, content=out, content_type='application/json')
-
-    return HttpResponse(out, content_type='application/json')
-
-
-"""
-@login_required
-def delete_profile(request):
-    context = dict()
-    task = request.POST.get("task", str())
-
-    x = 0
-    profile_ids = []
-    while request.POST.get("target_id[" + str(x) + "][record_id]", ""):
-        profile_ids.append(request.POST.get("target_id[" + str(x) + "][record_id]", ""))
-        x += 1
-
-    response = HttpResponse(content_type="application/json")
-    response.status_code = 200
-    profiles_undeleted = []
-    if not profile_ids:
-        response.status_code = 405
-    else:
-        for profile in profile_ids:
-            if not Profile().validate_and_delete(profile):
-                profiles_undeleted.append(profile)
-                response.status_code = 405
-    undeleted_json = json.dumps({"undeleted": profiles_undeleted})
-    response.write(undeleted_json)
-    return response
-"""
-
-
-@login_required
-@staff_member_required
-def copo_admin(request):
-    context = dict()
-    task = request.POST.get("task", str())
-
-    out = jsonpickle.encode(context)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -457,57 +336,12 @@ def copo_submissions(request, profile_id):
 
 
 @login_required
-def copo_get_submission_table_data(request):
-    profile_id = request.POST.get('profile_id')
-    submission = Submission(profile_id=profile_id).get_all_records(
-        sort_by="date_created", sort_direction="-1"
-    )
-    for s in submission:
-        s['date_created'] = s['date_created'].strftime('%d %b %Y - %I:%M %p')
-        s['date_modified'] = s['date_modified'].strftime('%d %b %Y - %I:%M %p')
-        s['display_name'] = REPO_NAME_LOOKUP[s['repository']]
-        if s['complete'] == 'false' or s['complete'] == False:
-            s['status'] = 'Pending'
-        else:
-            s['status'] = 'Submitted'
-
-    out = j.dumps(submission)
-    return HttpResponse(out)
-
-
-@login_required
 def goto_error(request, message="Something went wrong, but we're not sure what!"):
     try:
-        LOGGER.log(message)
+        logger.log(message)
     finally:
         context = {'message': message}
         return render(request, 'copo/error_page.html', context)
-
-
-"""
-def copo_logout(request):
-    logout(request)
-    return render(request, 'copo/auth/logout.html', {})
-
-def copo_register(request):
-    if request.method == 'GET':
-        return render(request, 'copo/register.html')
-    else:
-        # create user and return to auth page
-        firstname = request.POST['frm_register_firstname']
-        lastname = request.POST['frm_register_lastname']
-        email = request.POST['frm_register_email']
-        username = request.POST['frm_register_username']
-        password = request.POST['frm_register_password']
-
-        user = User.objects.create_user(username, email, password)
-        user.set_password(password)
-        user.last_name = lastname
-        user.first_name = firstname
-        user.save()
-
-        return render(request, 'copo/templates/account/auth.html')
-"""
 
 
 @login_required
@@ -681,14 +515,6 @@ def view_groups(request):
 
     group_list = cursor_to_list(CopoGroup().get_by_owner(request.user.id))
 
-    '''
-    # Get a list of uppercase manifest types
-    manifest_types_lst = list(map(str.upper, get_tol_profile_types()))
-
-    # Separate uppercase profile types by commas
-    manifest_types_str = ' or '.join([', '.join(
-        manifest_types_lst[:-1]), manifest_types_lst[-1]] if len(manifest_types_lst) > 2 else manifest_types_lst)
-    '''
     return render(
         request,
         'copo/copo_group.html',
@@ -699,31 +525,6 @@ def view_groups(request):
             'group_list': group_list,
         },
     )
-
-
-"""
-# @login_required
-@user_is_staff
-def administer_repos(request):
-    return render(request, 'copo/copo_repository.html', {'request': request})
-
-
-@user_is_staff
-def copo_repositories_admin(request):
-    return render(request, 'copo/copo_repository_admin.html', {'request': request})
-
-
-def manage_repos(request):
-    return render(request, 'copo/copo_repo_management.html', {'request': request})
-
-
-def manage_repositories(request):
-    return render(request, 'copo/copo_repository_manage.html', {'request': request})
-"""
-
-
-def handler404(request, exception):
-    return error_page(request)
 
 
 def handler500(request):
@@ -744,16 +545,10 @@ def handler403(request, message="You lack permission to view this resource."):
         )
 
     try:
-        LOGGER.log(message)
+        logger.log(message)
     finally:
         context = {'message': message}
         return render(request, 'copo/unauthorised_page.html', context)
-
-
-def get_source_count(self):
-    profile_id = data_utils.get_current_request().session['profile_id']
-    num_sources = ProfileInfo(profile_id).source_count()
-    return HttpResponse(encode({'num_sources': num_sources}))
 
 
 @login_required
@@ -768,23 +563,20 @@ def search_copo_components(request, data_source):
     search_term = request.GET.get("q", str())
     accession = request.GET.get("accession", str())
     profile_id = request.GET.get("profile_id", str())
-    referenced_field = request.GET.get("referenced_field", str())
 
     if request.method == 'POST':
         search_term = request.POST.get("q", str())
         accession = request.POST.get("accession", str())
         profile_id = request.POST.get("profile_id", str())
-        referenced_field = request.POST.get("referenced_field", str())
 
     data = COPOLookup(
         search_term=search_term,
         accession=accession,
         data_source=data_source,
         profile_id=profile_id,
-        referenced_field=referenced_field,
     ).broker_component_search()
 
-    return HttpResponse(jsonpickle.encode(data), content_type='application/json')
+    return JsonResponse(data, encoder=JsonEncoder)
 
 
 @login_required
@@ -1059,4 +851,26 @@ def reset_tour_progress(request):
         request.session.modified = True
     return JsonResponse(
         {'status': 'success', 'message': f'Cleared {deleted_count} tour records.'}
+    )
+
+
+@login_required
+@web_page_access_checker
+def get_transfer_milestones(request, profile_id):
+    # The latest data file transfer milestones of a 
+    # profile are displayed with the oldest shown first
+    milestones = StatusMessage.objects.filter(
+        profile_id=profile_id, event__isnull=False
+    ).order_by('-created')[:50]
+    return JsonResponse(
+        {
+            'milestones': [
+                {
+                    'label': m.get_event_display(),
+                    'message': m.message,
+                    'created': m.created.isoformat(),
+                }
+                for m in reversed(milestones)
+            ]
+        }
     )

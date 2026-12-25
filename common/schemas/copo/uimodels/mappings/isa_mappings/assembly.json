@@ -25,7 +25,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -47,7 +47,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -69,7 +69,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -91,7 +91,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -113,7 +113,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": false
+      "ena_assembly_submission": false
     },
     {
       "help_tip": "",
@@ -135,7 +135,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -157,7 +157,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -179,7 +179,7 @@
       "required": "true",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -201,7 +201,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -223,7 +223,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -245,7 +245,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -267,7 +267,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -289,7 +289,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -311,7 +311,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -333,7 +333,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -355,7 +355,7 @@
       "required": "false",
       "show_in_table": true,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -491,7 +491,7 @@
       "required": "false",
       "show_in_table": false,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },
     {
       "help_tip": "",
@@ -513,7 +513,7 @@
       "required": "false",
       "show_in_table": false,
       "control": "text",
-      "ena_assembly_submisison": true
+      "ena_assembly_submission": true
     },    
     {
       "help_tip": "",

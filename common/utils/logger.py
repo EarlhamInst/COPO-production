@@ -1,11 +1,13 @@
 import os
+import re
 import traceback
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from django.utils.html import strip_tags
 
-from common.exceptions import CopoRuntimeError
-from common.lookup.copo_enums import Loglvl, Logtype, bcolors
+from common.lookup.copo_enums import Loglvl, Logtype
 
 
 class Logger:
@@ -17,29 +19,7 @@ class Logger:
         self.log_type = log_type
         self.logfile_path = logfile_path
 
-    def log(self, msg, level=Loglvl.INFO, type=Logtype.FILE):
-        return self._log_to_file(msg, level)
-
-    def debug(self, msg):
-        return self._log_to_file(msg, Loglvl.DEBUG)
-
-    def exception(self, e):
-        self.error(e)
-        self.error(traceback.format_exc())
-
-    def error(self, msg):
-        return self._log_to_file(msg, Loglvl.ERROR)
-
-    def _log_to_console(self, msg, lvl=Loglvl.ERROR):
-        # log to console in colour
-        msg = str(msg)
-        if lvl.value == Loglvl.ERROR.value:
-            print(str(bcolors.FAIL.value + msg + bcolors.ENDC.value))
-            raise CopoRuntimeError(message="Whoops! - Something went wrong.")
-        elif lvl.value == Loglvl.WARNING.value:
-            print(str(bcolors.WARNING.value + msg + bcolors.ENDC.value))
-        elif lvl.value == Loglvl.INFO.value:
-            print(str(bcolors.OKGREEN.value + msg + bcolors.ENDC.value))
+    # -- Private helpers --
 
     def _log_to_file(self, msg, lvl=Loglvl.WARNING):
         msg = str(msg)
@@ -56,15 +36,40 @@ class Logger:
                 # time = str(time.hour) + "-" + str(time.minute) + "-" + str(time.second)
                 file.write(lvl.name + " - [" + str(time) + "]: " + msg + "\n")
 
-    def housekeeping_logfile(self):
+    def _to_plain_text(self, msg):
+        # Convert HTML formatting into plain text
+        msg = re.sub(r'<br\s*/?>|</li>', '; ', str(msg))
+        return strip_tags(msg).strip('; ')
+
+    # --- Logging ---
+
+    def log(self, msg, level=Loglvl.INFO, type=Logtype.FILE):
+        return self._log_to_file(msg, level)
+
+    def debug(self, msg):
+        return self._log_to_file(msg, Loglvl.DEBUG)
+
+    def exception(self, e):
+        self.error(e)
+        self.error(traceback.format_exc())
+
+    def error(self, msg):
+        return self._log_to_file(msg, Loglvl.ERROR)
+
+    # --- Logging to files ---
+    def housekeep_log_files(self):
         housekeep_timestamp = datetime.timestamp(datetime.now() + timedelta(days=-7))
         with os.scandir(os.path.join(settings.BASE_DIR, self.logfile_path)) as ls:
             for logFile in ls:
                 if os.path.getctime(logFile) < housekeep_timestamp:
                     os.remove(logFile)
 
-    '''
-    def get_copo_exception(key):
-        messages = json_to_pytype(MESSAGES_LKUPS["exception_messages"])["properties"]
-        return messages.get(key, str())
-    '''
+    # --- Logging submissions ---
+    def submission(self, msg, submission_id, level=Loglvl.INFO):
+        self._log_to_file(
+            f'[Submission: {submission_id}] {self._to_plain_text(msg)}', level
+        )
+
+
+# Shared default instance
+logger = Logger()

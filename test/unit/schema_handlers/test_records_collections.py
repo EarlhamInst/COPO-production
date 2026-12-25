@@ -5,25 +5,26 @@ stored in the collection of the records component that the schema registers,
 or in `SingleCellCollection` by default. `SchemaRecords` uses the schema's
 collection when the schema is known and searches every schema's collection
 when only a study or record ID is known.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_records_collections.py
 '''
 
 from unittest import mock
 
 import pytest
 from bson import ObjectId
+from django.urls import resolve, reverse
 
+from common.dal import schema_da as da
 from common.dal.collections import COMPONENT_COLLECTIONS
+from common.dal.schema_da import SchemaRecords
 from common.schemas.schema_handlers import registry
 from common.schemas.schema_handlers.registry import (
     get_all_records_components,
     get_records_component,
     register_schema_classes,
 )
-from django.urls import resolve, reverse
-
-from src.apps.copo_core.management.commands import migrate_schema_collections
-from src.apps.copo_schema_submission.utils import da
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
+from src.apps.copo_core.management.commands import migrate_collections
 
 RECORD_ID = ObjectId()
 
@@ -49,7 +50,7 @@ def collections(other_schema):
         yield handles
 
 
-# --- Registry ---
+# -- Registry --
 
 
 def test_schemas_store_their_records_in_the_single_cell_collection_by_default():
@@ -82,7 +83,7 @@ def test_schemas_of_every_submission_are_stored_in_the_schemas_collection():
     assert COMPONENT_COLLECTIONS['schemas'] == 'SchemasCollection'
 
 
-# --- Records ---
+# -- Records --
 
 
 def test_a_schemas_records_are_read_from_its_collection(collections, other_schema):
@@ -116,7 +117,9 @@ def test_studies_are_listed_from_every_collection(collections):
     for name, handle in collections.items():
         handle.find.return_value.sort.return_value = [{'study_id': name}]
 
-    studies = SchemaRecords.find_records(profile_id='p1', filter_by={'checklist_id': 'C1'})
+    studies = SchemaRecords.find_records(
+        profile_id='p1', filter_by={'checklist_id': 'C1'}
+    )
 
     assert sorted(study['study_id'] for study in studies) == [
         'other_records',
@@ -127,7 +130,9 @@ def test_studies_are_listed_from_every_collection(collections):
 def test_a_status_is_saved_in_the_collection_that_has_the_record(collections):
     other = collections['other_records']
     other.find_one.side_effect = lambda query, projection=None: (
-        {'_id': RECORD_ID, 'profile_id': 'p1'} if query.get('_id') == RECORD_ID else None
+        {'_id': RECORD_ID, 'profile_id': 'p1'}
+        if query.get('_id') == RECORD_ID
+        else None
     )
 
     with mock.patch.object(da, 'ThreadLocal'):
@@ -141,7 +146,7 @@ def test_a_status_is_saved_in_the_collection_that_has_the_record(collections):
     collections['singlecell'].update_one.assert_not_called()
 
 
-# --- Component pages ---
+# -- Component pages --
 
 
 def test_a_schema_based_components_page_url_names_the_component():
@@ -157,10 +162,10 @@ def test_a_schema_based_components_page_url_names_the_component():
 def test_the_older_page_url_with_the_schema_name_still_works():
     match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/rembi')
 
-    assert match.view_name == 'copo_schema_submission:copo_singlecell'
+    assert match.view_name == 'copo_schema_submission:copo_schema'
 
 
-# --- Moving schemas and records into their collections ---
+# -- Moving schemas and records into their collections --
 
 
 def migrate(names, new_count=0, records=(), **options):
@@ -181,9 +186,9 @@ def migrate(names, new_count=0, records=(), **options):
         record for record in records if record['schema_name'] == query['schema_name']
     ]
     with mock.patch.object(
-        migrate_schema_collections.settings, 'MONGO_CLIENT', database, create=True
+        migrate_collections.settings, 'MONGO_CLIENT', database, create=True
     ):
-        command = migrate_schema_collections.Command()
+        command = migrate_collections.Command()
         command.stdout = mock.MagicMock()
         command.handle(**{'dry_run': False, 'drop_old': False, **options})
     return collection
@@ -236,3 +241,85 @@ def test_a_dry_run_changes_nothing():
     collection('SingleCellSchemasCollection').rename.assert_not_called()
     collection('ImageCollection').replace_one.assert_not_called()
     collection('SingleCellCollection').delete_one.assert_not_called()
+
+
+# -- Moving the records of renamed collections --
+
+
+def migrate_renamed(names, old_records, copied=None, **options):
+    # `copied` is how many of the old records the new collection then has
+    collections = {}
+
+    def collection(name):
+        if name not in collections:
+            collections[name] = mock.MagicMock(name=name)
+            collections[name].find.return_value = old_records.get(name, [])
+            collections[name].count_documents.side_effect = lambda query: (
+                len(query['_id']['$in']) if copied is None else copied
+            )
+        return collections[name]
+
+    database = mock.MagicMock()
+    database.list_collection_names.return_value = names
+    database.__getitem__.side_effect = collection
+    command = migrate_collections.Command()
+    command.stdout, command.stderr = mock.MagicMock(), mock.MagicMock()
+    command.prefix = '[dry run] ' if options.get('dry_run') else ''
+    command.move_renamed_collections(database, {'dry_run': False, **options})
+    return collection
+
+
+def test_renamed_collections_move_into_the_collections_their_components_use():
+    assert {
+        old: migrate_collections.COMPONENT_COLLECTIONS[component]
+        for old, component in migrate_collections.RENAMED_COLLECTIONS.items()
+    } == {
+        'SeqAnnotationCollection': 'AnnotationCollection',
+        'TagSequenceCollection': 'BarcodeCollection',
+    }
+
+
+def test_records_are_copied_then_the_old_collection_is_dropped():
+    records = [{'_id': 1, 'name': 'a'}, {'_id': 2, 'name': 'b'}]
+
+    collection = migrate_renamed(
+        ['TagSequenceCollection', 'BarcodeCollection'],
+        {'TagSequenceCollection': records},
+    )
+
+    collection('BarcodeCollection').replace_one.assert_has_calls(
+        [
+            mock.call({'_id': 1}, records[0], upsert=True),
+            mock.call({'_id': 2}, records[1], upsert=True),
+        ]
+    )
+    collection('TagSequenceCollection').drop.assert_called_once()
+    # The other renamed collection does not exist, so nothing happens to it
+    collection('SeqAnnotationCollection').drop.assert_not_called()
+
+
+def test_the_old_collection_is_kept_if_not_every_record_was_copied():
+    collection = migrate_renamed(
+        ['SeqAnnotationCollection'],
+        {'SeqAnnotationCollection': [{'_id': 1}, {'_id': 2}]},
+        copied=1,
+    )
+
+    collection('SeqAnnotationCollection').drop.assert_not_called()
+
+
+def test_a_dry_run_copies_and_drops_nothing():
+    collection = migrate_renamed(
+        ['TagSequenceCollection'],
+        {'TagSequenceCollection': [{'_id': 1}]},
+        dry_run=True,
+    )
+
+    collection('BarcodeCollection').replace_one.assert_not_called()
+    collection('TagSequenceCollection').drop.assert_not_called()
+
+
+def test_an_empty_old_collection_is_dropped():
+    collection = migrate_renamed(['TagSequenceCollection'], {})
+
+    collection('TagSequenceCollection').drop.assert_called_once()

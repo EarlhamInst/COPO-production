@@ -5,6 +5,8 @@ so any mail to them can never be delivered. The Playwright
 tests share EDP profiles with 'copo-playwright@example.invalid' but Office 365
 refused that address and the error broke every EDP profile save in the tests.
 The tests now drop reserved addresses before connecting to the mail server.
+
+To execute these tests, run: $ pytest test/unit/utils/test_copo_email.py
 '''
 
 from unittest import mock
@@ -54,7 +56,7 @@ def smtp():
     with override_settings(
         MAIL_SERVER='smtp.earlham.test', MAIL_SERVER_PORT='587'
     ), mock.patch.object(copo_email.smtplib, 'SMTP') as smtp, mock.patch.object(
-        copo_email, 'l'
+        copo_email, 'logger'
     ):
         yield smtp
 
@@ -93,7 +95,7 @@ def test_email_is_set_up_when_there_is_a_mail_server(mail_server, configured):
 def test_skips_sending_when_email_is_not_set_up():
     with override_settings(MAIL_SERVER=''), mock.patch.object(
         copo_email.smtplib, 'SMTP'
-    ) as smtp, mock.patch.object(copo_email, 'l'):
+    ) as smtp, mock.patch.object(copo_email, 'logger'):
         sent = CopoEmail().send(
             to=['team@earlham.ac.uk'], sub='Subject', content='Body'
         )

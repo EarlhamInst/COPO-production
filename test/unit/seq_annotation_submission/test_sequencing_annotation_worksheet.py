@@ -23,13 +23,13 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from common.ena_utils import ena_helper
-from common.schemas.utils.data_utils import render_html_list
-from common.validators.ena_validators.validation_messages import MESSAGES
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+from common.repositories.ena import submission
+from common.repositories.ena.annotation_files import (
     get_sequence_annotation_file_error,
 )
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from common.repositories.ena.validation_messages import MESSAGES
+from common.schemas.utils.data_utils import render_html_list
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     SequencingAnnotationFileValidator,
 )
 
@@ -224,13 +224,13 @@ def register_annotation(tmp_path):
     download_dir.mkdir()
 
     with mock.patch.object(
-        ena_helper, 'EnaFileTransfer'
+        submission, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'DataFile'
+        submission, 'DataFile'
     ) as data_file, mock.patch.object(
-        ena_helper, 'SchemaRecords'
+        submission, 'SchemaRecords'
     ) as singlecell:
-        helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+        helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID
         helper.submission_id = 'sub1'
         helper.logging_info = mock.Mock()
@@ -288,7 +288,7 @@ def register_annotation(tmp_path):
                 analysis_component_data_df=annotation_df,
                 analysis_file_data_df=file_df,
                 parent_map=parent_map,
-                singlecell_id='singlecell1',
+                schema_record_id='singlecell1',
             )
 
             submitted_ids = [

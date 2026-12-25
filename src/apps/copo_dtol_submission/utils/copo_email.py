@@ -9,10 +9,8 @@ from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.utils.copo_email import CopoEmail
 from common.utils.helpers import get_base_url
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre, User
-
-logger = Logger()
 
 
 class Email:
@@ -20,27 +18,6 @@ class Email:
         # Message content for 'accepted samples' email notifications
 
         sample_accepted_msg_content = "Dear {greeting},<br><br>We have now accepted your manifest submission of <b>{title}</b> in Collaborative OPen Omics (COPO).<br><br><br>If you have any questions, please do not hesitate to get in touch.<br><br><br>Best regards,<br>Collaborative OPen Omics (COPO) Project Team"
-        """
-        sample_accepted_msg_content = "Dear {},"
-        sample_accepted_msg_content += "<br><br>We have now accepted your manifest submission of <b>{}</b> in Collaborative OPen Omics (COPO).<br>"
-        sample_accepted_msg_content += "<ul>"
-        sample_accepted_msg_content += '<li>In case you have not provided barcoding, biobanking and voucher information yet, with the submitted manifest, please provide it as soon as available, by uploading a new manifest updating solely the respective fields.'
-        sample_accepted_msg_content += "<br>This information is required to be displayed with the Sample data in ENA and will be part of the Genome note.</li>"
-        sample_accepted_msg_content += "</li>"
-        sample_accepted_msg_content += "<br><li>If you have not done it yet, please complete the two Material Transfer Agreement (MTAs) documents. After completing your part of the documents, please send them to Thomas Marcussen [<a href='mailto:thomarc@ibv.uio.no'>thomarc@ibv.uio.no</a>] and Rita Monteiro [<a href='mailto:r.monteiro@leibniz-lib.de'>r.monteiro@leibniz-lib.de</a>]."
-        sample_accepted_msg_content += "<ul>"
-        sample_accepted_msg_content += "<br><li>MTA1 - Material Transfer Agreement for PROVISION OF MATERIAL, with no change in ownership (between Sample Provider and Sequencing Centre): <a href='https://eu.twk.pm/jsmsel4ird'>https://eu.twk.pm/jsmsel4ird</a></li>"
-        sample_accepted_msg_content += "<br><li>MTA2 - Material Transfer Agreement for RECEIPT OF MATERIAL, with change in ownership (between Sample Provider and LIB Biobank): <a href='https://eu.twk.pm/h3nyix8dk9'>https://eu.twk.pm/h3nyix8dk9</a></li>"
-        sample_accepted_msg_content += "</ul>"
-        sample_accepted_msg_content += "</li>"
-        sample_accepted_msg_content += "<br><li>Please proceed to sample shipping with {}. The contact person is in cc.</li>"
-        sample_accepted_msg_content += "<br><li>Please <b>do not</b> ship the samples before the MTAs have been signed or without prior agreement with the Sequencing Centre.</li>"
-        sample_accepted_msg_content += "</ul>"
-        sample_accepted_msg_content += "<br><br>If you have any questions, please do not hesitate to get in touch."
-        sample_accepted_msg_content += "<br><br><br>Best regards,"
-        sample_accepted_msg_content += "<br>Collaborative OPen Omics (COPO) Project Team"
-        """
-
         # Messages for email notifications
         self.messages = {
             "sample_accepted": sample_accepted_msg_content,
@@ -70,7 +47,7 @@ class Email:
             )
             if not apt_objs:
                 logger.debug(
-                    f"No acceptance notificaion email required for the associated profile types {apts}. Skipping email notification."
+                    f"No acceptance notification email required for the associated profile types {apts}. Skipping email notification."
                 )
                 return
 

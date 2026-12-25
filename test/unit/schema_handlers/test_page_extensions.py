@@ -5,6 +5,8 @@
   manifest (`requires_data_files`).
 - A profile type's hooks can add JavaScript files to the Work profiles page
   (`get_profile_page_scripts`).
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_page_extensions.py
 '''
 
 from unittest import mock
@@ -20,13 +22,13 @@ from src.apps.copo_core.profile_type_hooks import (
     register_profile_type_hooks,
 )
 from src.apps.copo_schema_submission import views
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
-from test.unit.single_cell.test_component_descriptions import undecorated_view
+from test.unit.schema_submission.test_component_descriptions import undecorated_view
 
 
-class OwnPageHandler(SingleCellSchemasHandler):
+class OwnPageHandler(DefaultSchemaHandler):
     page_scripts = ('copo/js/my_schema.js',)
     requires_data_files = False
 
@@ -53,7 +55,7 @@ def test_a_schemas_page_has_no_scripts_of_its_own_and_asks_for_data_files_by_def
     assert SchemaHandler.page_scripts == ()
     assert SchemaHandler.requires_data_files is True
 
-    context = page_context(SingleCellSchemasHandler)
+    context = page_context(DefaultSchemaHandler)
 
     assert context['page_scripts'] == []
     assert context['requires_data_files'] is True
@@ -68,7 +70,7 @@ def test_a_schema_can_add_scripts_to_its_page_and_not_ask_for_data_files():
 
 @pytest.mark.parametrize(
     'template',
-    ['copo/copo_single_cell.html', 'copo/profile/copo_profile_index.html'],
+    ['copo/copo_schema.html', 'copo/profile/copo_profile_index.html'],
 )
 def test_the_pages_templates_still_compile(template):
     get_template(template)

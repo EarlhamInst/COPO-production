@@ -2,7 +2,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 import src.apps.copo_core.views as views
 from src.apps.copo_landing_page import views as landing_views
@@ -34,21 +34,14 @@ urlpatterns = [
             namespace='copo_schema_submission',
         ),
     ),
-    # The app's old namespace, so that `Component.reverse_url` values saved
-    # before the app was renamed still reverse. Re-running `setup_profile_types`
-    # saves the new namespace
-    path(
-        settings.SCHEMA_SUBMISSION_URL_PREFIX,
-        include(
-            'src.apps.copo_schema_submission.urls',
-            namespace='copo_single_cell_submission',
-        ),
-    ),
-    path(
-        settings.SCHEMA_SUBMISSION_LEGACY_URL_PREFIX,
-        include(
-            'src.apps.copo_schema_submission.urls',
-            namespace='copo_schema_submission_legacy',
+    # JSON-LD term URIs published before the schema pages moved
+    # to `SCHEMA_SUBMISSION_URL_PREFIX` permanently redirect to the
+    # same term of any schema at the new prefix
+    re_path(
+        r'^copo/copo_single_cell/term/(?P<schema_name>\w+)/(?P<term>\w+)',
+        RedirectView.as_view(
+            pattern_name='copo_schema_submission:display_term',
+            permanent=True,
         ),
     ),
     path(
@@ -129,11 +122,9 @@ urlpatterns = [
     path('tinymce/', include('tinymce.urls')),
 ]
 
-# handler404 = views.handler404
 handler500 = views.handler500
 handler403 = views.handler403
 
-# if settings.DEBUG is False:  # if DEBUG is True it will be served automatically
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

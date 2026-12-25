@@ -38,19 +38,6 @@ class DataSchemas:
             {"schemaName": schema, "schemaType": "UI"}
         )
 
-    """
-    @classmethod
-    def get_ui_template(cls):
-        try:
-            doc = cls.Schemas_Collection_Handler.find_one({"schemaName": cls.Schema, "schemaType": "UI"})
-            doc = doc["data"]
-        except Exception as e:
-            exception_message = "Couldn't retrieve component schema. " + str(e)
-            print(exception_message)
-            raise
-        return doc
-    """
-
     @classmethod
     def get_ui_template_node(cls, schema, identifier):
         doc = cls.get_ui_template(schema)
@@ -135,7 +122,6 @@ class DAComponent:
             source="copo.source",
             profile="copo.profile",
             submission="copo.submission",
-            repository="copo.repository",
             annotation="copo.annotation",
             assembly="copo.assembly",
             seqannotation="copo.seqannotation",
@@ -159,7 +145,7 @@ class DAComponent:
 
     def validate_record(self, auto_fields=dict(), validation_result=dict(), **kwargs):
         """
-        validates record, could be overriden by sub-classes to perform component
+        validates record, could be overridden by sub-classes to perform component
         specific validation of a record before saving
         :param auto_fields:
         :param validation_result:

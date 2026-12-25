@@ -4,6 +4,8 @@ Deleting an EDP profile in COPO also deletes its Sapio project, via the
 profile type's post-delete action. When that failed, the action's warning was
 discarded, so the user saw "Profile deleted!" while the Sapio project was left
 behind with nothing in COPO pointing to it. The warning now reaches the page.
+
+To execute these tests, run: $ pytest test/unit/dal/test_profile_delete.py
 '''
 
 from unittest import mock

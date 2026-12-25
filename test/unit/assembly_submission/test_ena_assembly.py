@@ -37,13 +37,26 @@ import pytest
 from botocore.exceptions import ClientError
 from django.test import override_settings
 
-from common.ena_utils import ena_helper
+from common.repositories.ena import assembly_files as assembly_utils
+from common.repositories.ena import submission
+from common.repositories.ena.validation_messages import MESSAGES
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.helpers import get_file_header
-from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_assembly_submission import forms
-from src.apps.copo_assembly_submission.utils import EnaAssembly, assembly_utils
+from src.apps.copo_assembly_submission.utils import ena_assembly
+
+# Helpers that submission.py imports from common.utils.helpers (DB handles and
+# submission status updates); patched together so tests never touch MongoDB.
+SUBMISSION_HELPERS = (
+    'get_datafiles_handle',
+    'get_person_handle',
+    'get_samples_handle',
+    'get_sources_handle',
+    'get_study_status',
+    'get_submission_handle',
+    'update_submission_status',
+)
 
 # The assembly fields COPO knows about. In the app these are loaded into
 # MongoDB from this file, so the unit tests read the file directly.
@@ -63,10 +76,10 @@ BZIP2_SIGNATURE = b'BZh'
 
 @pytest.fixture(autouse=True)
 def silent_assembly_logger():
-    # EnaAssembly and get_file_header log through Logger, which writes logs/<date>.log into the repo
-    with mock.patch.object(EnaAssembly, 'l', mock.MagicMock()), mock.patch.object(
-        EnaAssembly, 'Logger', mock.MagicMock()
-    ), mock.patch.object(helpers, 'l', mock.MagicMock()):
+    # ena_assembly and get_file_header log through Logger, which writes logs/<date>.log into the repo
+    with mock.patch.object(ena_assembly, 'logger', mock.MagicMock()), mock.patch.object(
+        ena_assembly, 'logger', mock.MagicMock()
+    ), mock.patch.object(helpers, 'logger', mock.MagicMock()):
         yield
 
 
@@ -86,7 +99,7 @@ def make_s3obj(content=None, error=None):
 
 def make_form(**files):
     form = {'assemblyname': 'my assembly'}
-    form.update({field: '' for field in EnaAssembly.ASSEMBLY_FILE_FIELDS})
+    form.update({field: '' for field in ena_assembly.ASSEMBLY_FILE_FIELDS})
     form.update(files)
     return form
 
@@ -95,8 +108,8 @@ def make_form(**files):
 
 
 def test_agp_is_not_an_assembly_file_field():
-    assert 'agp' not in EnaAssembly.ASSEMBLY_FILE_FIELDS
-    assert 'agp' not in EnaAssembly.ASSEMBLY_FIELD_EXT_MAP
+    assert 'agp' not in ena_assembly.ASSEMBLY_FILE_FIELDS
+    assert 'agp' not in ena_assembly.ASSEMBLY_FIELD_EXT_MAP
 
 
 def test_assembly_form_has_no_agp_field():
@@ -125,7 +138,7 @@ def test_assembly_schema_has_no_agp_field():
 )
 def test_valid_extensions_are_accepted(field, file_name):
     assert any(
-        file_name.endswith(ext) for ext in EnaAssembly.ASSEMBLY_FIELD_EXT_MAP[field]
+        file_name.endswith(ext) for ext in ena_assembly.ASSEMBLY_FIELD_EXT_MAP[field]
     )
 
 
@@ -147,7 +160,7 @@ def test_valid_extensions_are_accepted(field, file_name):
 )
 def test_invalid_extensions_are_rejected(field, file_name):
     assert not any(
-        file_name.endswith(ext) for ext in EnaAssembly.ASSEMBLY_FIELD_EXT_MAP[field]
+        file_name.endswith(ext) for ext in ena_assembly.ASSEMBLY_FIELD_EXT_MAP[field]
     )
 
 
@@ -155,11 +168,11 @@ def test_invalid_extensions_are_rejected(field, file_name):
 def validate_mocks(tmp_path):
     '''Mock everything validate_assembly touches before and during the file checks.'''
     with override_settings(MEDIA_ROOT=str(tmp_path)), mock.patch.object(
-        EnaAssembly, 'Assembly'
+        ena_assembly, 'Assembly'
     ) as assembly, mock.patch.object(
-        EnaAssembly, 'Submission'
+        ena_assembly, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAssembly, 's3'
+        ena_assembly, 's3'
     ) as s3:
         assembly.return_value.execute_query.return_value = (
             []
@@ -179,12 +192,12 @@ def validate_mocks(tmp_path):
     ],
 )
 def test_validate_assembly_reports_invalid_extension(validate_mocks, field, file_name):
-    result = EnaAssembly.validate_assembly(
+    result = ena_assembly.validate_assembly(
         make_form(**{field: file_name}), PROFILE_ID, None
     )
 
     assert result['error'].startswith(f'Invalid file <strong>{file_name}</strong>')
-    for ext in EnaAssembly.ASSEMBLY_FIELD_EXT_MAP[field]:
+    for ext in ena_assembly.ASSEMBLY_FIELD_EXT_MAP[field]:
         assert f'<li>{ext}</li>' in result['error']
     validate_mocks.check_for_s3_bucket.assert_not_called()  # Rejected before S3 is checked
 
@@ -260,7 +273,9 @@ def test_validate_assembly_reports_file_not_really_compressed(
             {'Error': {'Code': 'InvalidRange'}}, 'GetObject'
         )
 
-    result = EnaAssembly.validate_assembly(make_form(fasta=file_name), PROFILE_ID, None)
+    result = ena_assembly.validate_assembly(
+        make_form(fasta=file_name), PROFILE_ID, None
+    )
 
     assert result == {
         'error': MESSAGES['invalid_compressed_file'].format(
@@ -284,13 +299,13 @@ def pending_submission(tmp_path):
 
     with override_settings(
         MEDIA_ROOT=str(tmp_path), MEDIA_URL='/media/'
-    ), mock.patch.object(EnaAssembly, 'Assembly') as assembly, mock.patch.object(
-        EnaAssembly, 'Submission'
+    ), mock.patch.object(ena_assembly, 'Assembly') as assembly, mock.patch.object(
+        ena_assembly, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAssembly, 'EnaSubmissionHelper'
+        ena_assembly, 'EnaSubmissionHelper'
     ) as helper, mock.patch.object(
-        EnaAssembly, 'ghlper'
-    ) as ghlper:
+        ena_assembly, 'notify_assembly_status'
+    ) as notify_assembly_status:
         assembly.return_value.get_schema.return_value = ASSEMBLY_SCHEMA
         submission.return_value.get_assembly_pending_submission.return_value = [
             {'_id': 'sub1', 'profile_id': PROFILE_ID, 'assemblies': ['assembly1']}
@@ -303,13 +318,13 @@ def pending_submission(tmp_path):
                 # ENA Webin-CLI writes its validation errors next to the manifest
                 (assembly_dir / 'manifest.txt.report').write_text(report)
 
-            EnaAssembly.process_assembly_pending_submission()
+            ena_assembly.process_assembly_pending_submission()
 
             return mock.Mock(
                 manifest=(assembly_dir / 'manifest.txt').read_text(),
                 assembly=assembly.return_value,
                 helper=helper.return_value,
-                ghlper=ghlper,
+                notify_assembly_status=notify_assembly_status,
             )
 
         yield run
@@ -353,7 +368,7 @@ def test_ena_validation_error_is_shown_to_the_user(pending_submission, ena_error
     result.assembly.update_assembly_error.assert_called_once_with(
         assembly_ids=['assembly1'], msg=expected_error
     )
-    result.ghlper.notify_assembly_status.assert_any_call(
+    result.notify_assembly_status.assert_any_call(
         data={'profile_id': PROFILE_ID},
         msg=expected_error,
         action='error',
@@ -420,7 +435,7 @@ def test_worksheet_assembly_file_with_invalid_extension_is_rejected(
 
 
 def run_assembly_file_validator(rows, component='assembly_file'):
-    from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+    from src.apps.copo_schema_submission.utils.validator.schema_validators import (
         AssemblyFileValidator,
     )
 
@@ -525,20 +540,20 @@ def register_assembly(tmp_path):
     download_dir = tmp_path / 'downloads'
     download_dir.mkdir()
 
-    with mock.patch.object(ena_helper, 'Assembly') as assembly, mock.patch.object(
-        ena_helper, 'EnaFileTransfer'
+    with mock.patch.object(submission, 'Assembly') as assembly, mock.patch.object(
+        submission, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'SchemaRecords'
-    ) as singlecell, mock.patch.object(
-        ena_helper, 'ghlper'
+        submission, 'SchemaRecords'
+    ) as singlecell, mock.patch.multiple(
+        submission, **dict.fromkeys(SUBMISSION_HELPERS, mock.DEFAULT)
     ), mock.patch.object(
-        ena_helper, 'notify_submission_status'
+        submission, 'notify_submission_status'
     ), mock.patch.object(
-        ena_helper.tempfile, 'gettempdir', return_value=str(tmp_path)
+        submission.tempfile, 'gettempdir', return_value=str(tmp_path)
     ):
         assembly.return_value.get_schema.return_value = ASSEMBLY_SCHEMA
 
-        helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+        helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID
         helper.submission_id = 'sub1'
         # Fail ENA Webin-CLI validation so the test stops after the manifest is written
@@ -577,7 +592,7 @@ def register_assembly(tmp_path):
                 assembly_component_data_df=assembly_df,
                 assembly_file_data_df=file_df,
                 parent_map={'assembly_file': {'assembly': 'assembly_id'}},
-                singlecell_id='singlecell1',
+                schema_record_id='singlecell1',
             )
 
             manifest_path = (
@@ -731,13 +746,13 @@ def uploading_submission():
         'assembly1': {'_id': 'assembly1', 'files': ['file1']},
         'assembly2': {'_id': 'assembly2', 'files': ['file2']},
     }
-    with mock.patch.object(EnaAssembly, 'Submission') as submission, mock.patch.object(
-        EnaAssembly, 'Assembly'
+    with mock.patch.object(ena_assembly, 'Submission') as submission, mock.patch.object(
+        ena_assembly, 'Assembly'
     ) as assembly, mock.patch.object(
-        EnaAssembly, 'EnaFileTransfer'
+        ena_assembly, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        EnaAssembly, 'ghlper'
-    ) as ghlper:
+        ena_assembly, 'notify_assembly_status'
+    ) as notify_assembly_status:
         submission.return_value.get_assembly_file_uploading.return_value = [
             {
                 '_id': 'sub1',
@@ -764,12 +779,12 @@ def uploading_submission():
                 r for r in records if r['file_id'] in query['file_id']['$in']
             ]
 
-            EnaAssembly.update_assembly_submission_pending()
+            ena_assembly.update_assembly_submission_pending()
 
             return mock.Mock(
                 submission=submission.return_value,
                 assembly=assembly.return_value,
-                ghlper=ghlper,
+                notify_assembly_status=notify_assembly_status,
             )
 
         yield run
@@ -812,7 +827,7 @@ def test_assembly_with_a_failed_download_is_removed_and_the_other_submitted(
     error = run.assembly.update_assembly_error.call_args.kwargs['msg']
     assert '<strong>a1.fasta.gz</strong>' in error
     assert 'Please upload them to COPO again' in error
-    run.ghlper.notify_assembly_status.assert_called_once_with(
+    run.notify_assembly_status.assert_called_once_with(
         data={'profile_id': PROFILE_ID},
         msg=error,
         action='error',
@@ -836,7 +851,7 @@ def test_validate_assembly_reports_missing_s3_bucket(validate_mocks):
     # No bucket means no files have been uploaded to COPO for the profile
     validate_mocks.check_for_s3_bucket.return_value = False
 
-    result = EnaAssembly.validate_assembly(
+    result = ena_assembly.validate_assembly(
         make_form(fasta='genome.fasta.gz'), PROFILE_ID, None
     )
 

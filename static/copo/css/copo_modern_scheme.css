@@ -50,7 +50,7 @@
   --co-edp: #c0392b;
 
   /* Standardised component button size */
-  --co-btn-w: 120px;
+  --co-btn-w: 165px;
   --co-btn-h: 30px;
 }
 
@@ -104,7 +104,7 @@ body {
 #authNavbar.navbar.navbar-default .navbar-text,
 #authNavbar.navbar.navbar-default .navbar-brand {
   color: #ffffff !important;
-  font-size: .82rem !important;
+  font-size: 1rem !important;
   font-weight: 500 !important;
   padding: 16px 11px !important;
   transition: color .15s, background .15s !important;

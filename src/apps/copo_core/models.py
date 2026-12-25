@@ -1,8 +1,7 @@
 import importlib
 import pkgutil
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-import pytz
 from asgiref.sync import sync_to_async
 from django.apps import apps
 from django.conf import settings
@@ -118,10 +117,23 @@ class Repository(models.Model):
 
 
 class StatusMessage(models.Model):
+    # Data file transfer milestones shown in the
+    # notifications popover and on the submission page
+    class Event(models.TextChoices):
+        STARTED = 'started', 'Started'
+        RESUMED = 'resumed', 'Resumed'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
     message_owner = models.ForeignKey(User, on_delete=models.CASCADE)
     created = models.DateTimeField(auto_now_add=True)
     message = models.TextField(
-        max_length=500, blank=False, default="All Tasks Complete"
+        max_length=500, blank=False, default="All tasks have been completed"
+    )
+    profile_id = models.CharField(max_length=24, null=True, blank=True, db_index=True)
+    submission_id = models.CharField(max_length=24, null=True, blank=True)
+    event = models.CharField(
+        max_length=10, choices=Event.choices, null=True, blank=True
     )
 
     class Meta:
@@ -180,7 +192,7 @@ class ViewLock(models.Model):
         # method will throw error if lock already exists for url
         self.url = url
         self.user = get_current_user()
-        self.timeLocked = datetime.utcnow()
+        self.timeLocked = timezone.now()
         try:
             self.save()
             return True
@@ -190,14 +202,6 @@ class ViewLock(models.Model):
     def delete_self(self):
         self.delete()
         return True
-
-    def unlock_view(self, url):
-        lock = ViewLock.objects.get(url=url)
-        if lock:
-            lock.delete()
-            return True
-        else:
-            return False
 
     def is_view_locked_create(self, url):
         # if this view is locked return True, if not, create lock and return False
@@ -209,14 +213,11 @@ class ViewLock(models.Model):
             return False
         if lock.user == get_current_user():
             # lock is owned by page requester, update timeLocked
-            lock.timeLocked = datetime.utcnow()
+            lock.timeLocked = timezone.now()
             lock.save()
             return False
         else:
-            if (
-                datetime.utcnow().replace(tzinfo=pytz.utc) - lock.timeLocked
-                > self.timeout
-            ):
+            if timezone.now() - lock.timeLocked > self.timeout:
                 # lock has expired
                 lock.delete()
                 self.lock_view(url=url)
@@ -338,10 +339,6 @@ class TitleButton(models.Model):
         TitleButton.objects.all().delete()
         return True
 
-    def get_title_buttons(self):
-        return TitleButton.objects.all()
-
-
 class RecordActionButton(models.Model):
     class action_types(models.TextChoices):
         SINGLE = 'single', _("Single")
@@ -412,59 +409,6 @@ class RecordActionButton(models.Model):
         RecordActionButton.objects.all().delete()
         return True
 
-    def get_record_action_button(self):
-        return RecordActionButton.objects.all()
-
-
-''' 
-class SidebarPanel(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    description = models.CharField(max_length=100)
-    icon = models.CharField(max_length=100)
-    action = models.CharField(max_length=100)
-    action_type = models.CharField(max_length=100)
-    action_url = models.CharField(max_length=100)
-    action_data = models.CharField(max_length=100)
-    action_target = models.CharField(max_length=100)
-    action_icon = models.CharField(max_length=100)
-    action_icon_class = models.CharField(max_length=100)
-    action_colour = models.CharField(max_length=100)
-    action_class = models.CharField(max_length=100)
-    action_text = models.CharField(max_length=100)
-    action_tooltip = models.CharField(max_length=100)
-    action_tooltip_class = models.CharField(max_length=100)
-
-    def __str__(self):
-        return self.name + " : " + self.description
-
-    def create_sidebar_panel(self, name, description, icon, action, action_type, action_url, action_data, action_target, action_icon, action_icon_class, action_colour, action_class, action_text, action_tooltip, action_tooltip_class):
-        self.name = name
-        self.description = description
-        self.icon = icon
-        self.action = action
-        self.action_type = action_type
-        self.action_url = action_url
-        self.action_data = action_data
-        self.action_target = action_target
-        self.action_icon = action_icon
-        self.action_icon_class = action_icon_class
-        self.action_colour = action_colour
-        self.action_class = action_class
-        self.action_text = action_text
-        self.action_tooltip = action_tooltip
-        self.action_tooltip_class = action_tooltip_class
-        self.save()
-        return self
-
-    def remove_all_sidebar_panels(self):
-        SidebarPanel.objects.all().delete()
-        return True
-
-    def get_sidebar_panels(self):
-        return SidebarPanel.objects.all()
-'''
-
-
 class Component(models.Model):
     class Meta:
         ordering = ['id']
@@ -477,9 +421,8 @@ class Component(models.Model):
     schema_name = models.CharField(max_length=100, blank=True, null=True)
     group_name = models.CharField(max_length=100, blank=True, null=True)
     table_id = models.CharField(max_length=100)
-    upload_folder = models.CharField(
-        max_length=100, blank=True, null=True
-    )  # Name of folder for local file uploads
+    # Name of folder for local file uploads
+    upload_folder = models.CharField(max_length=100, blank=True, null=True)
     reverse_url = models.CharField(max_length=100, blank=True, null=True)
     widget_icon = models.CharField(max_length=100, blank=True, null=True)
     widget_icon_class = models.CharField(max_length=100, blank=True, null=True)
@@ -488,8 +431,9 @@ class Component(models.Model):
     recordaction_buttons = models.ManyToManyField(RecordActionButton, blank=True)
     title_buttons = models.ManyToManyField(TitleButton, blank=True)
     tour_config = models.JSONField(default=dict, blank=True)
-    # HTML shown in the "Getting started" section of the component's page
+    # HTML shown in the 'Getting started' section of the component's page
     description = models.TextField(blank=True, null=True)
+    show_count = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name + " : " + self.title
@@ -510,6 +454,7 @@ class Component(models.Model):
         button_label="",
         material_icon="",
         upload_folder="",
+        show_count=False,
     ):
         self.name = name.lower()
         self.title = title
@@ -525,6 +470,7 @@ class Component(models.Model):
         self.base_component = base_component or self.name
         self.group_name = group_name
         self.upload_folder = upload_folder
+        self.show_count = show_count
         self.save()
         return self
 
@@ -532,11 +478,6 @@ class Component(models.Model):
         Component.objects.all().delete()
         return True
 
-    def get_components(self):
-        return Component.objects.all()
-
-
-# db.Profiles.updateMany({"associated_type.value":"BGE"},{"$set":{"associated_type.$":"BGE"}})
 class ProfileType(models.Model):
     class Meta:
         ordering = ['description']

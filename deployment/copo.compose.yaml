@@ -10,12 +10,12 @@ x-minio-common: &minio-common
   #timeout: 5s
   #retries:  5
   environment:
-    - MINIO_ROOT_USER_FILE=/run/secrets/minio_access_key
-    - MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_secret_key
-    - MINIO_DRIVE_MAX_TIMEOUT=2m
-    - MINIO_SCANNER_SPEED=slowest
-    - MINIO_API_STALE_UPLOADS_EXPIRY=1h
     - MINIO_API_STALE_UPLOADS_CLEANUP_INTERVAL=1h
+    - MINIO_API_STALE_UPLOADS_EXPIRY=1h
+    - MINIO_DRIVE_MAX_TIMEOUT=2m
+    - MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_secret_key
+    - MINIO_ROOT_USER_FILE=/run/secrets/minio_access_key
+    - MINIO_SCANNER_SPEED=slowest
   secrets:
     - minio_access_key
     - minio_secret_key
@@ -85,66 +85,67 @@ services:
       - logs-data:/copo/logs
       - b2drop-permits:/copo/b2drop/permits
     environment:
-      - ENVIRONMENT_TYPE=demo
-      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
-      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
-      - MEDIA_PATH=media/
-      - DEBUG=false
-      - REDIS_HOST=copo_redis
-      - REDIS_PORT=6379
-      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
-      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
-      - ENA_WEBIN_AUTH_URL=https://wwwdev.ebi.ac.uk/ena/submit/webin/auth/token?ttl=1
-      - ENA_URL_HOSTNAME=wwwdev.ebi.ac.uk
-      - CREDENTIAL_ENCRYPTION_KEY_FILE=/run/secrets/copo_credential_encryption_key
-      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
-      - MONGO_USER=copo_user
-      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
-      - MONGO_DB=copo_mongo
-      - MONGO_HOST=copo_mongo
-      - MONGO_PORT=27017
-      - MONGO_MAX_POOL_SIZE=100
-      - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
-      - POSTGRES_PORT=5432
-      - POSTGRES_SERVICE=copo_postgres
-      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
-      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
-      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
-      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
-      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
-      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
-      - MAIL_PORT=587
-      - MAIL_ADDRESS=data@earlham.ac.uk
-      - MAIL_SERVER=outlook.office365.com
-      - MAIL_USERNAME=eidata@nbi.ac.uk
-      - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
-      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
-      - EDP_PROJECT_TEAM_EMAIL=ei.copo@earlham.ac.uk # Replace with projects@earlham.ac.uk on prod only
       - ALLOWED_HOSTS=
-      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
-      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
-      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
       - ASPERA_PATH=/root/.aspera/cli
+      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
+      - B2DROP_PERMITS=/copo/b2drop/permits
+      - BIOIMAGE_PASSWORD_FILE=/run/secrets/copo_bioimage_password
       - BIOIMAGE_PATH_FILE=/run/secrets/copo_bioimage_path
       - BIOIMAGE_SERVER=bs-upload@fasp.ebi.ac.uk
-      - BIOIMAGE_PASSWORD_FILE=/run/secrets/copo_bioimage_password
-      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
+      - CREDENTIAL_ENCRYPTION_KEY_FILE=/run/secrets/copo_credential_encryption_key
+      - DEBUG=false
       - ECS_ACCESS_KEY_ID_FILE=/run/secrets/ecs_access_key
       - ECS_ENDPOINT=http://minio:9000
       - ECS_ENDPOINT_EXTERNAL=https://minio-demo.copo-project.org
-      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
-      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
-      - B2DROP_PERMITS=/copo/b2drop/permits
-      - ENA_V1_SAMPLE_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples
-      - ZENODOURL=https://sandbox.zenodo.org/api
-      - ZENODOTOKEN_FILE=/run/secrets/copo_zenodo_token
+      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
+      - EDP_PROJECT_TEAM_EMAIL=ei.copo@earlham.ac.uk # Replace with projects@earlham.ac.uk on prod only
       - ENA_BROWSER_SERVICE=https://www.ebi.ac.uk/ena/browser/api # Has to be production ENA browser API endpoint
-      - SAPIO_USE_API_USER=true
-      - SAPIO_USERNAME_FILE=/run/secrets/sapio_username
-      - SAPIO_PASSWORD_FILE=/run/secrets/sapio_password
+      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
+      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
+      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
+      - ENA_URL_HOSTNAME=wwwdev.ebi.ac.uk
+      - ENA_V1_SAMPLE_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples
+      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
+      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
+      - ENA_WEBIN_AUTH_URL=https://wwwdev.ebi.ac.uk/ena/submit/webin/auth/token?ttl=1
+      - ENVIRONMENT_TYPE=demo
+      - MAIL_ADDRESS=data@earlham.ac.uk
+      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
+      - MAIL_PORT=587
+      - MAIL_SERVER=outlook.office365.com
+      - MAIL_USERNAME=eidata@nbi.ac.uk
+      - MEDIA_PATH=media/
+      - MONGO_DB=copo_mongo
+      - MONGO_HOST=copo_mongo
+      - MONGO_MAX_POOL_SIZE=100
+      - MONGO_PORT=27017
+      - MONGO_USER=copo_user
+      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
+      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
+      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
+      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
+      - POSTGRES_DB=copo
+      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_PORT=5432
+      - POSTGRES_SERVICE=copo_postgres
+      - POSTGRES_USER=copo_user
+      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
+      - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
+      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
+      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
+      - RECORD_RETENTION_DAYS=7
+      - REDIS_HOST=copo_redis
+      - REDIS_PORT=6379
       - SAPIO_API_TOKEN_FILE=/run/secrets/sapio_api_token
       - SAPIO_API_URL_FILE=/run/secrets/sapio_api_url
+      - SAPIO_PASSWORD_FILE=/run/secrets/sapio_password
+      - SAPIO_USE_API_USER=true
+      - SAPIO_USERNAME_FILE=/run/secrets/sapio_username
+      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
+      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
+      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
+      - ZENODOTOKEN_FILE=/run/secrets/copo_zenodo_token
+      - ZENODOURL=https://sandbox.zenodo.org/api
     depends_on:
       - redis
       - postgres
@@ -213,64 +214,65 @@ services:
       - b2drop-permits:/copo/b2drop/permits
       - /holding:/copo/local_uploads
     environment:
-      - ENVIRONMENT_TYPE=demo
-      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
-      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
-      - MEDIA_PATH=media/
-      - DEBUG=false
-      - REDIS_HOST=copo_redis
-      - REDIS_PORT=6379
-      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
-      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
-      - ENA_WEBIN_AUTH_URL=https://wwwdev.ebi.ac.uk/ena/submit/webin/auth/token?ttl=1
-      - ENA_URL_HOSTNAME=wwwdev.ebi.ac.uk
-      - CREDENTIAL_ENCRYPTION_KEY_FILE=/run/secrets/copo_credential_encryption_key
-      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
-      - MONGO_USER=copo_user
-      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
-      - MONGO_DB=copo_mongo
-      - MONGO_HOST=copo_mongo
-      - MONGO_PORT=27017
-      - MONGO_MAX_POOL_SIZE=100
-      - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
-      - POSTGRES_PORT=5432
-      - POSTGRES_SERVICE=copo_postgres
-      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
-      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
-      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
-      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
-      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
-      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
-      - MAIL_PORT=587
-      - MAIL_ADDRESS=data@earlham.ac.uk
-      - MAIL_SERVER=outlook.office365.com
-      - MAIL_USERNAME=eidata@nbi.ac.uk
-      - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
-      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
       - ALLOWED_HOSTS=
-      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
-      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
-      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
       - ASPERA_PATH=/root/.aspera/cli
+      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
+      - B2DROP_PERMITS=/copo/b2drop/permits
+      - BIOIMAGE_PASSWORD_FILE=/run/secrets/copo_bioimage_password
       - BIOIMAGE_PATH_FILE=/run/secrets/copo_bioimage_path
       - BIOIMAGE_SERVER=bs-upload@fasp.ebi.ac.uk
-      - BIOIMAGE_PASSWORD_FILE=/run/secrets/copo_bioimage_password
-      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
+      - CREDENTIAL_ENCRYPTION_KEY_FILE=/run/secrets/copo_credential_encryption_key
+      - DEBUG=false
       - ECS_ACCESS_KEY_ID_FILE=/run/secrets/ecs_access_key
       - ECS_ENDPOINT=http://minio:9000
       - ECS_ENDPOINT_EXTERNAL=https://minio-demo.copo-project.org
-      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
-      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
-      - B2DROP_PERMITS=/copo/b2drop/permits
-      - ENA_V1_SAMPLE_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples
-      - ZENODOURL=https://sandbox.zenodo.org/api
-      - ZENODOTOKEN_FILE=/run/secrets/copo_zenodo_token
+      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
       - ENA_BROWSER_SERVICE=https://www.ebi.ac.uk/ena/browser/api
-      - SAPIO_USERNAME_FILE=/run/secrets/sapio_username
-      - SAPIO_PASSWORD_FILE=/run/secrets/sapio_password
+      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/
+      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
+      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
+      - ENA_URL_HOSTNAME=wwwdev.ebi.ac.uk
+      - ENA_V1_SAMPLE_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples
+      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
+      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
+      - ENA_WEBIN_AUTH_URL=https://wwwdev.ebi.ac.uk/ena/submit/webin/auth/token?ttl=1
+      - ENVIRONMENT_TYPE=demo
+      - MAIL_ADDRESS=data@earlham.ac.uk
+      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
+      - MAIL_PORT=587
+      - MAIL_SERVER=outlook.office365.com
+      - MAIL_USERNAME=eidata@nbi.ac.uk
+      - MEDIA_PATH=media/
+      - MONGO_DB=copo_mongo
+      - MONGO_HOST=copo_mongo
+      - MONGO_MAX_POOL_SIZE=100
+      - MONGO_PORT=27017
+      - MONGO_USER=copo_user
+      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
+      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
+      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
+      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
+      - POSTGRES_DB=copo
+      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_PORT=5432
+      - POSTGRES_SERVICE=copo_postgres
+      - POSTGRES_USER=copo_user
+      - PROJECT_SUPPORT_EMAIL=ei.copo@earlham.ac.uk
+      - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
+      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
+      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
+      - RECORD_RETENTION_DAYS=7
+      - REDIS_HOST=copo_redis
+      - REDIS_PORT=6379
       - SAPIO_API_TOKEN_FILE=/run/secrets/sapio_api_token
       - SAPIO_API_URL_FILE=/run/secrets/sapio_api_url
+      - SAPIO_PASSWORD_FILE=/run/secrets/sapio_password
+      - SAPIO_USERNAME_FILE=/run/secrets/sapio_username
+      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
+      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
+      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
+      - ZENODOTOKEN_FILE=/run/secrets/copo_zenodo_token
+      - ZENODOURL=https://sandbox.zenodo.org/api
     depends_on:
       - redis
       - postgres
@@ -366,16 +368,16 @@ services:
       - copo_postgres_user_password
       - copo_mongo_initdb_root_password
     environment:
-      - MONGO_HOST=copo_mongo
-      - MONGO_PORT=27017
-      - MONGO_INITDB_ROOT_USERNAME=copo_admin
-      - MONGO_INITDB_ROOT_PASSWORD_FILE=/run/secrets/copo_mongo_initdb_root_password
       - MONGO_DB=copo_mongo
+      - MONGO_HOST=copo_mongo
+      - MONGO_INITDB_ROOT_PASSWORD_FILE=/run/secrets/copo_mongo_initdb_root_password
+      - MONGO_INITDB_ROOT_USERNAME=copo_admin
+      - MONGO_PORT=27017
       - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
+      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
       - POSTGRES_PORT=5432
       - POSTGRES_SERVICE=copo_postgres
-      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_USER=copo_user
     deploy:
       replicas: 1
       endpoint_mode: dnsrr
@@ -459,8 +461,8 @@ services:
       - copo_postgres_user_password
     environment:
       - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
       - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_USER=copo_user
     deploy:
       replicas: 1
       endpoint_mode: dnsrr
@@ -500,11 +502,11 @@ services:
       - copo_mongo_initdb_root_password
       - copo_mongo_user_password
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=copo_admin
+      - MONGO_DB=copo_mongo
       - MONGO_INITDB_ROOT_PASSWORD_FILE=/run/secrets/copo_mongo_initdb_root_password
+      - MONGO_INITDB_ROOT_USERNAME=copo_admin
       - MONGO_USER=copo_user
       - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
-      - MONGO_DB=copo_mongo
     deploy:
       replicas: 1
       endpoint_mode: dnsrr
@@ -524,43 +526,6 @@ services:
           cpus: '0.4'
           memory: 512mb
 
-#  browser:
-#    image: browserless/chrome
-#    networks:
-#      - default
-#      - copo-frontend-network
-#    environment:
-#      - COPO_WEB_USER_PW=${COPO_WEB_USER_PW}
-#      - COPO_WEB_USER=${COPO_WEB_USER}
-#      - COPO_WEB_URL=http://copo-new.cyverseuk.org:8000
-#      - BROWSERLESS_HTTP_URL=http://copo_browser:3000
-#      - CHROME_REFRESH_TIME=1800000
-#      - BROWSERLESS_WS_URL=ws://copo_browser:3000
-#      - CHROME_REFRESH_TIME_RANDOMNESS=10000
-#      - CHROME_ARGS=--no-sandbox,--keepalive=30000,--disable-dev-shm-usage,--disable-gpu,--disable-setuid-sandbox,--disable-software-rasterizer,--disable-dev-shm-usage,--disable-accelerated-2d-canvas,--disable-gpu-sandbox,--disable-infobars,--disable-notifications,--disable-extensions,--disable-web-security,--disable-features=IsolateOrigins,site-per-process,--disable-site-isolat
-#      - KEEP_ALIVE=true
-#      - MAX_CONCURRENT_SESSIONS=5
-#      - PREBOOT_CHROME=true
-#      - MAX_QUEUE_LENGTH=10
-#      - PREBOOT_QUANTITY=2
-#    deploy:
-#      replicas: 1
-#      endpoint_mode: dnsrr
-#      restart_policy:
-#        condition: any
-#      placement:
-#        constraints:
-#          - "node.labels.web-service==true"
-#      update_config:
-#        parallelism: 1
-#        delay: 10s
-#      resources:
-#        limits:
-#          memory: 1GB
-#          cpus: "0.5"
-#        reservations:
-#          cpus: "0.3"
-#          memory: 512mb
 networks:
   backend:
   frontend:

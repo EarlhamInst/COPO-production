@@ -42,7 +42,7 @@ Outputs:
   verify that the updates were successful.
 - ENA update data is generated in the same file to complement the COPO updates.
   * The ENA update data i.e. the 'data' list,  is used by
-    the `shared_tools/scripts/ena_record/updateEnaSubmission.py` script
+    the `shared_tools/scripts/ena_record/update_ena_submission.py` script
 
 Example update request:
 -----------------------
@@ -235,7 +235,7 @@ def process_update_request(entry):
             # Write the corresponding findOne query to the same file
             write_find_one_query(update)
 
-            # Generate ENA 'data.json' to compement the 'shared_tools/scripts/ena_record/updateEnaSubmission.py' script
+            # Generate ENA 'data.json' to compement the 'shared_tools/scripts/ena_record/update_ena_submission.py' script
             # to update the records in ENA
             generate_ena_update_data_json()
 
@@ -359,7 +359,7 @@ Structure of update requests:
     - Optionally provide additional taxonomy fields like GENUS, ORDER_OR_GROUP, and FAMILY 
       like in the example below.
       
-      Please note that in order to know what the corrrect optional taxonomy fields are, 
+      Please note that in order to know what the correct optional taxonomy fields are, 
       1) Retrieve the existing metadata for any of the sample records in the update request 
          via the API URL: https://copo-project.org/api/sample/biosampleAccession/<biosample_accession>
          Replace `<biosample_accession>` with the actual biosample accession of the sample

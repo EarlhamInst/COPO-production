@@ -1,37 +1,17 @@
 import json
 
-import jsonpickle
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.http import HttpResponse
 from django.shortcuts import redirect
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.response import Response
-
-from common.schemas.utils.data_formats import DataFormats
 
 
 def forward_to_swagger(request):
     response = redirect('/static/swagger/apidocs_index.html')
 
     return response
-
-
-def check_orcid_credentials(request):
-    # TODO - here we check if the orcid tokens are valid
-    out = {
-        'exists': False,
-        'authorise_url': settings['REPOSITORIES']['ORCID']['urls']['authorise_url'],
-    }
-    return HttpResponse(jsonpickle.encode(out))
-
-
-# call only if you want to generate a new template
-def generate_ena_template(request):
-    temp_dict = DataFormats("ENA").generate_ui_template()
-    return HttpResponse(jsonpickle.encode(temp_dict))
 
 
 def numbers(request):
@@ -83,9 +63,3 @@ class CustomAuthToken(ObtainAuthToken):
         return Response(
             {'token': "Token " + token.key, 'user_id': user.pk, 'email': user.email}
         )
-
-
-class CsrfExemptSessionAuthentication(SessionAuthentication):
-
-    def enforce_csrf(self, request):
-        return  # To not perform the csrf check previously happening

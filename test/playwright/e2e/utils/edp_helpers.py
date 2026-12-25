@@ -249,7 +249,7 @@ def download_lims_manifest(page, profile_id, path, batch_id=None):
 def upload_lims_manifest(page, profile_id, path):
     # Opens the LIMS page afresh and uploads the manifest. Returns the
     # validation response; the reasons for a rejection only reach the page
-    # (#singlecell_info) via the websocket.
+    # (#schema_info) via the websocket.
     page.goto(f'/copo/schemas/view/{profile_id}/EI_EDP/lims_integration')
     page.wait_for_load_state('networkidle')
     dismiss_tour_if_present(page)
@@ -270,7 +270,7 @@ def upload_lims_manifest(page, profile_id, path):
     page.wait_for_load_state('networkidle')
     page.wait_for_timeout(1000)
     with page.expect_response(
-        lambda r: 'parse_singlecell_spreadsheet' in r.url, timeout=120000
+        lambda r: 'parse_schema_spreadsheet' in r.url, timeout=120000
     ) as response_info:
         upload_manifest(page, str(path))
     return response_info.value
@@ -326,11 +326,11 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
 
 
 def poll_sapio_study_status(profile_id, study_id, timeout=60, interval=5):
-    # submit_lims_manifest_to_sapio() records the outcome on the singlecell study as
+    # submit_lims_manifest_to_sapio() records the outcome on the schema study as
     # status_sapio / accession_sapio / error_sapio (update_component_status
     # suffixes each key with the repository).
     code = (
-        'from src.apps.copo_schema_submission.utils.da import SchemaRecords\n'
+        'from common.dal.schema_da import SchemaRecords\n'
         f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='EI_EDP').execute_query({{'profile_id': {profile_id!r}}})\n"
         'study = {}\n'
         'for r in records:\n'
@@ -368,7 +368,7 @@ def poll_sapio_study_status(profile_id, study_id, timeout=60, interval=5):
 def copo_sample_ids(profile_id):
     # The Sample IDs on the profile's saved LIMS record in COPO
     code = (
-        'from src.apps.copo_schema_submission.utils.da import SchemaRecords\n'
+        'from common.dal.schema_da import SchemaRecords\n'
         f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='EI_EDP').execute_query({{'profile_id': {profile_id!r}}})\n"
         "ids = [str(s.get('sample_id', '')) for r in records for s in r.get('components', {}).get('sample', [])]\n"
         "print('SAMPLE_IDS:' + ','.join(ids))\n"

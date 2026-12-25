@@ -213,7 +213,7 @@ all three clusters on 2026-09-07 — see
 - **App config:** the app reaches MinIO via `ECS_ENDPOINT` (internal) and
   `ECS_ENDPOINT_EXTERNAL` (used for presigned URLs — must be browser-reachable;
   signed with SigV4 so the host can't be swapped after signing). See
-  `common/s3/s3Connection.py`. Endpoints per environment are in the
+  `common/s3/s3_connection.py`. Endpoints per environment are in the
   `copo.compose*.yaml` files.
 - **Deploy drift:** the live demo has run image tags ahead of what the repo
   compose pins (e.g. `copo-new-web:v3.2.1.3` live vs `v3.2.0.1` in repo). When

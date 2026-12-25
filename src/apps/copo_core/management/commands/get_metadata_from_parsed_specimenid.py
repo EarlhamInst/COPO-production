@@ -42,7 +42,7 @@ class Command(BaseCommand):
 
         for index in range(len(data_in_db)):
             '''
-            Remove nested dicitonaries from the sample dictionary by retrieving
+            Remove nested dictionaries from the sample dictionary by retrieving
             the value of the nested dictionary and assigning it to the key of the outer dictionary
             if a dictionary is present within the list of values
             '''

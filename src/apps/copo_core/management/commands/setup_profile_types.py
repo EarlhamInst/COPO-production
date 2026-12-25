@@ -617,6 +617,7 @@ class Command(BaseCommand):
             reverse_url="copo_file:copo_files",
             subtitle="",
             button_label="Data files",
+            show_count=True,
         )
 
         sample = Component().create_component(
@@ -630,6 +631,7 @@ class Command(BaseCommand):
             reverse_url="copo_sample:copo_samples",
             subtitle="",
             button_label="Samples",
+            show_count=True,
         )
 
         general_sample = Component().create_component(
@@ -643,6 +645,7 @@ class Command(BaseCommand):
             reverse_url="copo_sample:copo_general_samples",
             subtitle="#component_subtitle",
             button_label="Samples",
+            show_count=True,
         )
 
         read = Component().create_component(
@@ -656,6 +659,7 @@ class Command(BaseCommand):
             reverse_url="copo_read_submission:copo_reads",
             subtitle="#component_subtitle",
             button_label="Reads",
+            show_count=True,
         )
 
         reads_schema = Component().create_component(
@@ -672,6 +676,7 @@ class Command(BaseCommand):
             upload_folder="read",
             base_component="singlecell",
             button_label="Reads",
+            show_count=True,
         )
 
         singlecell = Component().create_component(
@@ -687,6 +692,7 @@ class Command(BaseCommand):
             schema_name="COPO_SINGLE_CELL",
             upload_folder="singlecell",
             button_label="Single-cell",
+            show_count=True,
         )
 
         lims_integration = Component().create_component(
@@ -716,6 +722,7 @@ class Command(BaseCommand):
             reverse_url="copo_assembly_submission:copo_assembly",
             subtitle="",
             button_label="Assemblies",
+            show_count=True,
         )
 
         seqannotation = Component().create_component(
@@ -729,6 +736,7 @@ class Command(BaseCommand):
             reverse_url="copo_seq_annotation_submission:copo_seq_annotation",
             subtitle="",
             button_label="Annotations",
+            show_count=True,
         )
 
         taggedseq = Component().create_component(
@@ -742,6 +750,7 @@ class Command(BaseCommand):
             reverse_url="copo_barcoding_submission:copo_taggedseq",
             subtitle="#component_subtitle",
             button_label="Barcoding",
+            show_count=True,
         )
 
         rembi = Component().create_component(
@@ -758,6 +767,7 @@ class Command(BaseCommand):
             upload_folder="images",
             base_component="singlecell",
             button_label="Images",
+            show_count=True,
         )
 
         stx_fish = Component().create_component(
@@ -774,6 +784,7 @@ class Command(BaseCommand):
             upload_folder="images",
             base_component="singlecell",
             button_label="Spatial (image)",
+            show_count=True,
         )
 
         accessions = Component().create_component(
@@ -787,6 +798,7 @@ class Command(BaseCommand):
             reverse_url="copo_accession:copo_accessions",
             subtitle="",
             button_label="Accessions",
+            show_count=False,
         )
 
         accessions_schema = Component().create_component(
@@ -800,6 +812,7 @@ class Command(BaseCommand):
             reverse_url="copo_accessions_schema:copo_accessions_schema",
             subtitle="#component_subtitle",
             button_label="Accessions",
+            show_count=False,
         )
 
         profile = Component().create_component(
@@ -812,6 +825,7 @@ class Command(BaseCommand):
             reverse_url="",
             subtitle="#component_subtitle",
             button_label="",
+            show_count=False,
         )
 
         # Assign record action buttons and title buttons to components

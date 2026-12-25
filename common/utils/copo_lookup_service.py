@@ -2,10 +2,10 @@ import pandas as pd
 from bson import ObjectId
 from django.conf import settings
 
-from common.dal.mongo_util import cursor_to_list, get_collection_ref
+from common.dal.mongo_util import cursor_to_list
 from common.lookup import lookup
-from common.lookup.resolver import RESOLVER
 from common.utils import helpers
+from common.utils.logger import logger
 
 lg = settings.LOGGER
 
@@ -16,8 +16,6 @@ Each resolver should provide a mechanism for:
 2. resolving accessions (i.e., id, values, etc.) to obtain matching or corresponding objects
 """
 
-Lookups = get_collection_ref("Lookups")
-
 
 class COPOLookup:
     def __init__(self, **kwargs):
@@ -26,16 +24,9 @@ class COPOLookup:
         self.accession = self.param_dict.get("accession", dict())
         self.data_source = self.param_dict.get("data_source", str())
         self.profile_id = self.param_dict.get("profile_id", str())
-        self.referenced_field = self.param_dict.get("referenced_field", str())
-        self.drop_downs_pth = RESOLVER['copo_drop_downs']
 
     def broker_component_search(self):
         dispatcher = {
-            'agrovoclabels': self.get_lookup_type,
-            'countrieslist': self.get_lookup_type,
-            'mediatypelabels': self.get_lookup_type,
-            'fundingbodies': self.get_lookup_type,
-            'cg_dependency_lookup': self.cg_dependency_lookup,
             'isa_samples_lookup': self.get_isasamples,
             'sample_source_lookup': self.get_samplesource,
             'all_samples_lookup': self.get_allsamples,
@@ -55,7 +46,7 @@ class COPOLookup:
             except Exception as e:
                 exception_message = "Error brokering component search. " + str(e)
                 print(exception_message)
-                lg.exception(e)
+                logger.exception(e)
                 raise
 
         return dict(result=result, message=message)
@@ -75,32 +66,6 @@ class COPOLookup:
             data = helpers.json_to_pytype(data)
 
         return data
-
-    def get_lookup_type(self):
-        projection = dict(label=1, accession=1, description=1)
-        filter_by = dict(type=self.data_source)
-
-        records = list()
-
-        if self.accession or self.search_term:
-            if self.accession:
-                bn = list()
-                (
-                    bn.append(self.accession)
-                    if isinstance(self.accession, str)
-                    else bn.extend(self.accession)
-                )
-                filter_by["accession"] = {'$in': bn}
-            elif self.search_term:
-                filter_by["label"] = {'$regex': self.search_term, "$options": 'i'}
-
-            records = cursor_to_list(Lookups.find(filter_by, projection))
-
-            if not records and self.search_term:
-                del filter_by["label"]
-                records = cursor_to_list(Lookups.find(filter_by, projection))
-
-        return records
 
     def get_samplesource(self):
         """
@@ -169,100 +134,6 @@ class COPOLookup:
                 )
 
         result = list()
-
-        if not df.empty:
-            df = df[['accession', 'label', 'description', 'server-side']]
-            result = df.to_dict('records')
-
-        return result
-
-    def cg_dependency_lookup(self):
-        """
-        lookup for cgcore dependent components
-        :return:
-        """
-        import html_tags_utils as htags
-
-        from common.dal.copo_da import CGCore
-
-        result = list()
-        df = pd.DataFrame()
-        dependent_record_label = 'copo_name'
-
-        if self.accession:
-            if isinstance(self.accession, str):
-                self.accession = self.accession.split(",")
-
-            object_ids = [ObjectId(x) for x in self.accession if x.strip()]
-            records = cursor_to_list(
-                CGCore().get_collection_handle().find({"_id": {"$in": object_ids}})
-            )
-            result = list()
-
-            if records:
-                for record in records:
-                    referenced_field = record.get("dependency_id", str())
-                    kwargs = dict()
-                    kwargs["referenced_field"] = referenced_field
-                    schema = CGCore().get_component_schema(**kwargs)
-
-                    label = record.get(dependent_record_label, str())
-
-                    # modify schema before generating description
-                    schema = [
-                        x
-                        for x in schema
-                        if 'dependency' in x
-                        and x['dependency'] == referenced_field
-                        and x.get("show_in_table", True)
-                    ]
-                    resolved = htags.resolve_display_data(schema, record)
-                    description = self.format_description(resolved)
-
-                    item_dict = dict(
-                        accession=str(record["_id"]),
-                        label=label,
-                        description=description,
-                    )
-                    item_dict['server-side'] = (
-                        True  # ...to request callback to server for resolving item description
-                    )
-
-                    result.append(item_dict)
-        elif self.search_term:
-            referenced_field = self.referenced_field
-            filter_name = dependent_record_label
-            projection = {filter_name: 1}
-            filter_by = dict(dependency_id=referenced_field)
-            filter_by[filter_name] = {'$regex': self.search_term, "$options": 'i'}
-
-            sort_by = filter_name
-            sort_direction = -1
-
-            records = CGCore(profile_id=self.profile_id).get_all_records_columns(
-                filter_by=filter_by,
-                projection=projection,
-                sort_by=sort_by,
-                sort_direction=sort_direction,
-            )
-
-            if not records:
-                # try getting all records
-                del filter_by[filter_name]
-                records = CGCore(profile_id=self.profile_id).get_all_records_columns(
-                    filter_by=filter_by,
-                    projection=projection,
-                    sort_by=sort_by,
-                    sort_direction=sort_direction,
-                )
-            if records:
-                df = pd.DataFrame(records)
-                df['accession'] = df._id.astype(str)
-                df['label'] = df[filter_name]
-                df['description'] = ''
-                df['server-side'] = (
-                    True  # ...to request callback to server for resolving item description
-                )
 
         if not df.empty:
             df = df[['accession', 'label', 'description', 'server-side']]

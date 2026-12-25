@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from common.ena_utils.ena_helper import READ_FILE_TYPE_EXTS
-from src.apps.copo_schema_submission.utils.validator.SingleCellSchemaValidators import (
+from common.repositories.ena.file_types import READ_FILE_TYPE_EXTS
+from src.apps.copo_schema_submission.utils.validator.schema_validators import (
     EXPRESSION_DATA_FILE_FORMAT_EXTS,
     FileTypeValidator,
     get_file_type_error,

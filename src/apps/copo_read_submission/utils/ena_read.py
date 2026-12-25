@@ -1,6 +1,5 @@
 import threading
 
-import requests
 from bson import ObjectId
 from django_tools.middlewares import threadlocal as ThreadLocal
 
@@ -8,59 +7,18 @@ from common.dal.copo_da import DataFile, EnaChecklist, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
-from common.dal.submission_da import Submission
+from common.dal.submission_da import Submission, current_submitter
+from common.repositories.ena.reports import get_run_files_status, account_login
+from common.repositories.ena.upload.file_transfer import assign_files_to_account
 from common.s3.checksum import verify_s3_checksums
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import (
-    get_datetime,
-    get_env,
-    get_not_deleted_flag,
-    notify_read_status,
-)
-from common.utils.logger import Logger
+from common.utils.helpers import get_datetime, get_not_deleted_flag
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
 from src.apps.copo_core.models import ProfileType
 
 from .da import SubmissionQueue
-
-l = Logger()
-pass_word = get_env('WEBIN_USER_PASSWORD')
-user_token = get_env('WEBIN_USER').split("@")[0]
-session = requests.Session()
-session.auth = (user_token, pass_word)
-
-
-def _query_ena_file_processing_status(accession_no):
-    result = ""
-    url = f"{get_env('ENA_ENDPOINT_REPORT')}run-files/{accession_no}?format=json"
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        headers = {'Accept': '/'}
-
-        try:
-            response = session.get(url, headers=headers)
-            if response.status_code == requests.codes.ok:
-                response_body = response.json()
-                for r in response_body:
-                    report = r.get("report", {})
-                    if report:
-                        result += (
-                            "|"
-                            + report.get("fileName")
-                            + " : "
-                            + report.get("archiveStatus")
-                            + " : "
-                            + report.get("releaseStatus")
-                        )
-                if result:
-                    result = result[1:].replace("|", "<br/>")
-
-            else:
-                result = "Cannot get file processing result from ENA"
-                l.error(str(response.status_code) + ":" + response.text)
-        except Exception as e:
-            l.exception(e)
-        return result
 
 
 def submit_read(profile_id, target_ids=list(), target_id=None, checklist_id=None):
@@ -181,9 +139,11 @@ def submit_read(profile_id, target_ids=list(), target_id=None, checklist_id=None
                 "complete": "false",
                 "date_modified": dt,
                 "updated_by": str(user.id),
+                **current_submitter(),
             },
         },
     )
+    assign_files_to_account(str(sub["_id"]), file_ids)
 
     for id in paired_file_ids:
         Sample(profile_id=profile_id).get_collection_handle().update_one(
@@ -302,12 +262,6 @@ def delete_ena_records(profile_id, target_ids=list(), target_id=None):
         for f in s.get("read", []):
             for file_id in f["file_id"].split(","):
                 file_ids.remove(file_id) if file_id in file_ids else None
-
-    '''
-    for a in other_annotation_with_same_file:
-        for f in a.get("files", []):
-            file_ids.remove(f) if f in file_ids else None
-    '''
 
     if file_ids:
         DataFile(profile_id=profile_id).get_collection_handle().delete_many(
@@ -474,7 +428,14 @@ def generate_read_record(profile_id=str(), checklist_id=str()):
 
     submission = Submission().get_all_records_columns(
         filter_by={"profile_id": profile_id, "repository": "ena"},
-        projection={"_id": 1, "name": 1, "accessions": 1},
+        projection={
+            "_id": 1,
+            "name": 1,
+            "accessions": 1,
+            "submitter": 1,
+            "credential_source": 1,
+            "ena_accounts": 1,
+        },
     )
     if not submission:
         return dict(dataSet=[], columns=columns)
@@ -578,6 +539,7 @@ def generate_read_record(profile_id=str(), checklist_id=str()):
             run_accession_number_map=run_accession_number_map,
             data_map=data_map,
             ena_file_transfer_map=ena_file_transfer_map,
+            login=account_login(submission[0]),
         )
         thread.start()
 
@@ -592,7 +554,9 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
         data_map=dict(),
         columns=dict(),
         ena_file_transfer_map=dict(),
+        login=None,
     ):
+        self.login = login or dict()
         self.profile_id = profile_id
         self.run_accession_number_map = run_accession_number_map
         self.data_map = data_map
@@ -609,7 +573,7 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
 
         for run_accession in self.run_accession_number_map.keys():
             i += 1
-            file_processing_status = _query_ena_file_processing_status(run_accession)
+            file_processing_status = get_run_files_status(run_accession, **self.login)
             if file_processing_status:
                 # data.append({"run_accession":run_accession, "msg":file_processing_status})
 

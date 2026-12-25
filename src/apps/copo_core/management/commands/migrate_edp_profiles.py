@@ -18,7 +18,7 @@
 #   4. Saved LIMS manifests: values saved under a renamed LIMS manifest field
 #      are moved to its new name, e.g. 'customer_email' became 'user_email'.
 #      Saved LIMS manifests are read from LimsCollection so, run the
-#      migrate_schema_collections command first to move them there.
+#      migrate_collections command first to move them there.
 #
 #   5. Sapio project (skipped with --skip-lims): the project is linked to its
 #      department, its samples' container types are put in title case,
@@ -43,8 +43,8 @@
 from django.core.management import BaseCommand
 
 from common.dal.profile_da import Profile
+from common.dal.schema_da import SchemaRecords
 from common.utils.helpers import get_not_deleted_flag
-from src.apps.copo_schema_submission.utils.da import SchemaRecords
 from src.apps.ei_edp.utils.constants import (
     BATCH_FIELDS,
     BATCH_ID,

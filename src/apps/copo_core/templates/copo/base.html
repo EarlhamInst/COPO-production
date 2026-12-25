@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-{% load compress %}
 {% load static %}
 {% load html_tags %}
 {% load web_tags %}
@@ -293,9 +292,10 @@
 <!-- end cookie modal -->
 
 <div id="hidden_notification" class="hidden">
-    <div>
-        Message Received:<br/>{{ created }}</div>
+    {% if created %}
+    <div>Message Received:<br/>{{ created }}</div>
     <br/>
+    {% endif %}
     <b>{{ latest_message }}</b>
 </div>
 

@@ -55,16 +55,6 @@ app.conf.beat_schedule = {
         'task': 'src.apps.copo_dtol_submission.tasks.process_bioimage_submission',
         'schedule': timedelta(seconds=30),
     },
-    'process_bioimage_housekeeping': {
-        'task': 'src.apps.copo_dtol_submission.tasks.process_bioimage_housekeeping',
-        'schedule': timedelta(days=1),
-    },
-    '''
-    'find_incorrectly_rejected_samples': {
-        'task': 'src.apps.copo_dtol_submission.tasks.find_incorrectly_rejected_samples',
-        'schedule': timedelta(seconds=60),
-    },
-    '''
     'poll_missing_tolids': {
         'task': 'src.apps.copo_dtol_submission.tasks.poll_missing_tolids',
         'schedule': timedelta(hours=2),  # shortened cause sometimes it doesn't work?
@@ -194,6 +184,6 @@ def reset_interrupted_file_transfers(sender, **kwargs):
     queue_names = {queue.name for queue in getattr(task_consumer, 'queues', [])}
     if 'file_transfers' not in queue_names:
         return
-    from common.ena_utils.FileTransferUtils import reset_interrupted_transfers
+    from common.repositories.ena.upload.file_transfer import reset_interrupted_transfers
 
     reset_interrupted_transfers()

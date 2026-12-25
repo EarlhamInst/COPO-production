@@ -11,11 +11,11 @@ from sapiopylib.rest.utils.recordmodel.PyRecordModel import PyRecordModel
 from common.dal.copo_da import CopoGroup
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
+from common.dal.schema_da import SchemaRecords, Schemas
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
 from common.utils.logger import Logger
 from src.apps.copo_core.models import User
-from src.apps.copo_schema_submission.utils.da import SchemaRecords, Schemas
 
 from .constants import (
     BATCH_DATE_MODIFIED,

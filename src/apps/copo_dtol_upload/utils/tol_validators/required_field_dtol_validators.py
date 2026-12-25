@@ -8,7 +8,7 @@ from common.schema_versions.lookup.dtol_lookups import (
     POP_GENOMICS_OPTIONAL_COLUMNS_DEFAULT_VALUES_MAPPING,
     SLASHES_LIST,
 )
-from common.utils.helpers import notify_frontend
+from common.utils.notifications import notify_frontend
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg
@@ -223,19 +223,6 @@ class RackPlateUniquenessValidator(Validator):
                 for exsam in existingsam:
                     if exsam["profile_id"] == self.profile_id:
                         self.kwargs["isupdate"] = True
-                        """
-                        # todo check SYMBIONT value in species list is the same too
-                        # check accessions do not exist yet and status is pending
-                        if not exsam["biosampleAccession"]:
-                            self.warnings.append(
-                                    msg["validation_msg_isupdate"] % exsam["rack_tube"])
-                        else:  # allow for update after approval in the same profile
-                            self.warnings.append(msg["validation_msg_warning_update_submitted_sample"] % (
-                                exsam["rack_tube"], exsam["biosampleAccession"]))
-                        #    #rack_tube has already been approved by sample manager and can't be updated any more
-                        #    self.errors.append(msg["validation_msg_duplicate_tube_or_well_id_in_copo"] % (err))
-                        #    self.flag = False
-                        """
                     else:
                         # rack_tube exist in another profile, can't be updated
                         self.errors.append(
@@ -244,7 +231,7 @@ class RackPlateUniquenessValidator(Validator):
                         )
                         self.flag = False
 
-            # duplicates are allowed for asg (and possibily dtol) but one element of duplicate set must have one
+            # duplicates are allowed for asg (and possibility dtol) but one element of duplicate set must have one
             # and only one target in
             # sybiont fields
             for i in u:

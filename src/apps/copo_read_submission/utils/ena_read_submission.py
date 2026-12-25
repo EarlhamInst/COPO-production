@@ -9,44 +9,47 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-import pexpect
-import requests
 from bson import ObjectId
 from django.conf import settings
 from lxml import etree
 
-import common.dal.mongo_util as mutil
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import EnaChecklist, EnaFileTransfer
 from common.dal.sample_da import Sample
-from common.dal.submission_da import Submission
-from common.ena_utils import ena_requests
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils.ena_helper import EnaSubmissionHelper, SubmissionHelper
+from common.dal.submission_da import ACCOUNT_FIELDS, Submission
+from common.lookup.copo_enums import Loglvl
 from common.lookup.lookup import (
-    ENA_CLI,
     SRA_EXPERIMENT_TEMPLATE,
     SRA_PROJECT_TEMPLATE,
     SRA_RUN_TEMPLATE,
     SRA_SAMPLE_TEMPLATE,
     SRA_SETTINGS,
-    SRA_SUBMISSION_MODIFY_TEMPLATE,
     SRA_SUBMISSION_TEMPLATE,
 )
+from common.repositories.ena import accounts as ena_accounts
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.reports import get_study_status
+from common.repositories.ena.submission import EnaSubmissionHelper, build_release_xml
 from common.schemas.utils.data_utils import render_html_list, simple_utc
 
 # import common.schemas.utils.data_utils as d_utils
 from common.utils.copo_lookup_service import COPOLookup
 from common.utils.helpers import (
+    delete_submission_bundle,
     get_datetime,
     get_db_data_sources,
     get_env,
-    get_not_deleted_flag,
+    get_submission_handle,
+    get_submission_queue_handle,
     json_to_pytype,
-    notify_read_status,
+    touch_files,
+    update_submission_status,
 )
-from common.utils.logger import Logger
-from src.apps.copo_read_submission.utils.ena_validator.validation_messages import MESSAGES
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
+from src.apps.copo_read_submission.utils.ena_validator.validation_messages import (
+    MESSAGES,
+)
 
 # REPOSITORIES = settings.REPOSITORIES
 BASE_DIR = settings.BASE_DIR
@@ -56,7 +59,8 @@ class handles read data submissions to the ENA - see: https://ena-docs.readthedo
 """
 
 READ_ALREADY_EXISTS_ACCESSION_PATTERN = re.compile(
-    re.escape(MESSAGES['validation_msg_read_already_exists']) + r'.*?accession:\s*"([A-Z]{3}\d+)"'
+    re.escape(MESSAGES['validation_msg_read_already_exists'])
+    + r'.*?accession:\s*"([A-Z]{3}\d+)"'
 )
 
 # in hours, time to reset a potentially staled task to pending
@@ -65,6 +69,9 @@ TRANSFER_REFRESH_THRESHOLD = 10 * 3600
 
 
 class EnaReads:
+    # The Webin credentials in use or None for COPO's credentials
+    credentials = None
+
     def __init__(self, submission_id=str()):
         self.submission_id = submission_id
         self.project_alias = self.submission_id
@@ -83,12 +90,21 @@ class EnaReads:
         self.remote_location = None
         self.project_id = None
 
+    def _use_account(self, submission_record):
+        # Switches to the Webin account that the submission has to be sent
+        self.credentials = ena_accounts.resolve(submission_record or dict())
+        if self.credentials:
+            self.user_token = self.credentials['user_token']
+            self.pass_word = self.credentials['password']
+            self.webin_user = self.credentials['webin_user']
+            self.webin_domain = self.credentials['webin_domain']
+
     def process_queue(self):
         """
         function picks a submission from the queue to process
         :return:
         """
-        collection_handle = ghlper.get_submission_queue_handle()
+        collection_handle = get_submission_queue_handle()
         dt = get_datetime()
         # check and update status for long running tasks
         records = list(
@@ -141,8 +157,8 @@ class EnaReads:
         self.submission_id = queued_record.get("submission_id", str())
         message = "Now processing submission..."
 
-        ghlper.logging_info(message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(message, self.submission_id)
+        update_submission_status(
             status='info', message=message, submission_id=self.submission_id
         )
 
@@ -157,18 +173,18 @@ class EnaReads:
                 message = "Submission processing failed! " + result.get(
                     "message", str()
                 )
-                ghlper.logging_info(message, self.submission_id)
+                logger.submission(message, self.submission_id)
                 # reset sample status to pending & remove bundle / bundle samples
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
         except Exception as exc:
-            Logger().exception(exc)
+            logger.exception(exc)
             message = "Submission processing failed due to exception! Retry again"
-            ghlper.logging_info(message, self.submission_id)
+            logger.submission(message, self.submission_id)
             # reset sample status to pending & remove bundle / bundle samples
             if getattr(self, "profile_id", None):
-                Submission(profile_id=self.profile_id).reset_read_submisison_bundle(
+                Submission(profile_id=self.profile_id).reset_read_submission_bundle(
                     self.submission_id
                 )
             queued_record['processing_status'] = 'pending'
@@ -196,7 +212,7 @@ class EnaReads:
             self.project_alias, 'reads'
         )  # ENA-Dropbox upload path
 
-        collection_handle = ghlper.get_submission_handle()
+        collection_handle = get_submission_handle()
 
         if not self.submission_id:
             return dict(status=False, message='Submission identifier not found!')
@@ -204,7 +220,12 @@ class EnaReads:
         # check status of submission record
         submission_record = collection_handle.find_one(
             {"_id": ObjectId(self.submission_id)},
-            {"profile_id": 1, "complete": 1, "manifest_submission": 1},
+            {
+                "profile_id": 1,
+                "complete": 1,
+                "manifest_submission": 1,
+                **ACCOUNT_FIELDS,
+            },
         )
 
         if not submission_record:
@@ -215,13 +236,29 @@ class EnaReads:
             and str(submission_record.get("complete", False)).lower() == 'true'
         ):
             message = 'Submission is marked as completed.'
-            ghlper.logging_info(message, self.submission_id)
+            logger.submission(message, self.submission_id)
 
             return dict(status=True, message=message)
 
         self.profile_id = submission_record.get("profile_id", str())
+
+        try:
+            self._use_account(submission_record)
+        except ena_accounts.EnaAccountError as e:
+            notify_read_status(
+                data={'profile_id': self.profile_id},
+                msg=str(e),
+                action='error',
+                html_id='sample_info',
+            )
+            update_submission_status(
+                status='error', message=str(e), submission_id=self.submission_id
+            )
+            return dict(status=False, message=str(e))
         enaSubmissionHelper = EnaSubmissionHelper(
-            profile_id=self.profile_id, submission_id=self.submission_id
+            profile_id=self.profile_id,
+            submission_id=self.submission_id,
+            credentials=self.credentials,
         )
 
         notify_read_status(
@@ -232,12 +269,14 @@ class EnaReads:
         )
 
         # instantiate helper object - performs most auxiliary tasks associated with the submission
-        self.submission_helper = SubmissionHelper(submission_id=self.submission_id)
+        self.submission_helper = EnaSubmissionHelper(
+            submission_id=self.submission_id, credentials=self.credentials
+        )
 
-        ghlper.logging_info('Initiating submission...', self.submission_id)
+        logger.submission('Initiating submission...', self.submission_id)
 
         # clear any existing submission transcript - error or info alike
-        ghlper.update_submission_status(submission_id=self.submission_id)
+        update_submission_status(submission_id=self.submission_id)
 
         # submission location
         self.submission_location = self.create_submission_location()
@@ -259,7 +298,7 @@ class EnaReads:
                 action="error",
                 html_id="sample_info",
             )
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -288,7 +327,7 @@ class EnaReads:
                 action="error",
                 html_id="sample_info",
             )
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -310,7 +349,7 @@ class EnaReads:
                 action="error",
                 html_id="sample_info",
             )
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -334,7 +373,7 @@ class EnaReads:
                 action="error",
                 html_id="sample_info",
             )
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -351,7 +390,7 @@ class EnaReads:
                 action="error",
                 html_id="sample_info",
             )
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -359,7 +398,7 @@ class EnaReads:
             return context
 
         # delete bundle as submission complete
-        ghlper.delete_submisison_bundle(submission_id=self.submission_id)
+        delete_submission_bundle(submission_id=self.submission_id)
 
         # todo branch here for manifest submissions, as we will be handling datafiles differently
 
@@ -374,8 +413,6 @@ class EnaReads:
         # if context['status'] is True and context['message']:
         # notify_read_status(data={"profile_id": self.profile_id}, msg=context.get("message", str()), action="info",
         #                    html_id="sample_info")
-        # ghlper.notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-        #                                status_message=context['message'])
 
         return context
 
@@ -391,101 +428,11 @@ class EnaReads:
         )
         Path(conv_dir).mkdir(parents=True, exist_ok=True)
 
-        """
-        try:
-            if not os.path.exists(conv_dir):
-                os.makedirs(conv_dir)
-        except Exception as e:
-            message = 'Error creating submission location ' + conv_dir + ": " + str(e)
-            notify_read_status(data={"profile_id": self.profile_id}, msg=message, action="error", html_id="sample_info")
-            ghlper.logging_error(message, self.submission_id)
-            raise
-        """
-        ghlper.logging_info(
+        logger.submission(
             'Created submission location: ' + conv_dir, self.submission_id
         )
 
         return conv_dir
-
-    '''
-    def _get_submission_xml(self):
-        """
-        function creates and return submission xml path
-        :return:
-        """
-
-        # create submission xml
-        ghlper.logging_info("Creating submission xml...", self.submission_id)
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.parse(SRA_SUBMISSION_TEMPLATE, parser).getroot()
-
-        # set submission attributes
-        root.set("broker_name", self.sra_settings["sra_broker"])
-        root.set("center_name", self.sra_settings["sra_center"])
-        root.set(
-            "submission_date",
-            datetime.utcnow().replace(tzinfo=simple_utc()).isoformat(),
-        )
-
-        # set SRA contacts
-        contacts = root.find('CONTACTS')
-
-        # set copo sra contacts
-        copo_contact = etree.SubElement(contacts, 'CONTACT')
-        copo_contact.set("name", self.sra_settings["sra_broker_contact_name"])
-        copo_contact.set(
-            "inform_on_error", self.sra_settings["sra_broker_inform_on_error"]
-        )
-        copo_contact.set(
-            "inform_on_status", self.sra_settings["sra_broker_inform_on_status"]
-        )
-
-        # set user contacts
-        sra_map = {"inform_on_error": "SRA Inform On Error", "inform_on_status": "SRA Inform On Status"}
-        user_contacts = get_sra_contacts(self.project_id)
-        for k, v in user_contacts.items():
-            user_sra_roles = [x for x in sra_map.keys() if sra_map[x].lower() in v]
-            if user_sra_roles:
-                user_contact = etree.SubElement(contacts, 'CONTACT')
-                user_contact.set("name", ' '.join(k[1:]))
-                for role in user_sra_roles:
-                    user_contact.set(role, k[0])
-
-        # todo: add study publications
-
-        # set release action
-        release_date = self.submission_helper.get_study_release()
-
-        # only set release info if in the past, instant release should be handled upon submission completion
-        if release_date and release_date["in_the_past"] is False:
-            actions = root.find('ACTIONS')
-            action = etree.SubElement(actions, 'ACTION')
-
-            action_type = etree.SubElement(action, 'HOLD')
-            action_type.set("HoldUntilDate", release_date["release_date"])
-
-        return self.write_xml_file(xml_object=root, file_name="submission.xml")
-
-    def _get_edit_submission_xml(self, submission_xml_path=str()):
-        """
-        function creates and return submission xml path
-        :return:
-        """
-        # create submission xml
-        ghlper.logging_info("Creating submission xml for edit....", self.submission_id)
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.parse(submission_xml_path, parser).getroot()
-        actions = root.find('ACTIONS')
-        action = actions.find('ACTION')
-        add = action.find("ADD")
-        if add != None:
-            action.remove(add)
-        modify = etree.SubElement(action, 'MODIFY')
-
-        return self.write_xml_file(xml_object=root, file_name="submission_edit.xml")
-    '''
 
     def _register_project(self, submission_xml_path=str()):
         """
@@ -495,8 +442,8 @@ class EnaReads:
 
         # create project xml
         log_message = "Registering project..."
-        ghlper.logging_info(log_message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(log_message, self.submission_id)
+        update_submission_status(
             status='info', message=log_message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -532,7 +479,7 @@ class EnaReads:
                     "ENA requires a minimum of 20 characters. "
                     "Please update the profile description and resubmit."
                 )
-                ghlper.logging_error(message, self.submission_id)
+                logger.submission(message, self.submission_id)
                 notify_read_status(
                     data={"profile_id": self.profile_id},
                     msg=message,
@@ -568,7 +515,7 @@ class EnaReads:
             'PROJECT': project_xml_path,
         }
 
-        ghlper.logging_info(
+        logger.submission(
             "Submitting project xml to ENA via requests: " + str(xml_files),
             self.submission_id,
         )
@@ -579,12 +526,12 @@ class EnaReads:
             ).content
         except Exception as e:
             if settings.DEBUG:
-                Logger().exception(e)
+                logger.exception(e)
             message = 'API call error submitting project xml to ENA: ' + str(e).replace(
                 self.pass_word, "xxxxxx"
             )
 
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id)
             result['message'] = message
             result['status'] = False
             # raise e
@@ -604,13 +551,13 @@ class EnaReads:
                 result['message'] = result['message'] + error_text
 
             # log error
-            ghlper.logging_error(result['message'], self.submission_id)
+            logger.submission(result['message'], self.submission_id, level=Loglvl.ERROR)
 
             return result
 
         # save project accession
         self.write_xml_file(xml_object=root, file_name="project_receipt.xml")
-        ghlper.logging_info(
+        logger.submission(
             "Saving project accessions to the database", self.submission_id
         )
         project_accessions = list()
@@ -624,7 +571,7 @@ class EnaReads:
                 )
             )
 
-        collection_handle = ghlper.get_submission_handle()
+        collection_handle = get_submission_handle()
         doc = collection_handle.find_one(
             {"_id": ObjectId(self.submission_id)}, {"accessions": 1}
         )
@@ -639,10 +586,16 @@ class EnaReads:
                 {"_id": ObjectId(str(submission_record.pop('_id')))},
                 {'$set': submission_record},
             )
+            ena_accounts.remember(
+                collection_handle,
+                ObjectId(self.submission_id),
+                project_accessions[0]['accession'] if project_accessions else None,
+                self.credentials,
+            )
 
             # update submission status
             status_message = "Project successfully registered, and accessions saved."
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='info', message=status_message, submission_id=self.submission_id
             )
             notify_read_status(
@@ -666,8 +619,8 @@ class EnaReads:
 
         # create sample xml
         message = "Registering samples..."
-        ghlper.logging_info(message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(message, self.submission_id)
+        update_submission_status(
             status='info', message=message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -802,22 +755,10 @@ class EnaReads:
 
             # add sample collection date & collection location TODO
 
-            '''
-            for key in sample.keys():
-                if key[0].isupper():
-                    ena_names = [ena_key for ena_key in dtol_lookups.DTOL_ENA_MAPPINGS.keys() if ena_key == key or (
-                                ena_key.startswith(key + "_") and dtol_lookups.DTOL_ENA_MAPPINGS[ena_key].get('ena',
-                                                                                                              ""))]
-                    for ena_name in ena_names:
-                        sample_attribute_node = etree.SubElement(sample_attributes_node, 'SAMPLE_ATTRIBUTE')
-                        etree.SubElement(sample_attribute_node, 'TAG').text =  dtol_lookups.DTOL_ENA_MAPPINGS[ena_name]['ena']
-                        function =  dtol_lookups.DTOL_ENA_MAPPINGS[ena_name].get('ena_data_function', dtol_lookups.get_default_data_function)
-                        etree.SubElement(sample_attribute_node, 'VALUE').text =  function(sample.get(key, str()))
-            '''
         if not sra_samples:  # no samples to submit
             log_message = "No new samples to register!"
-            ghlper.logging_info(log_message, self.submission_id)
-            ghlper.update_submission_status(
+            logger.submission(log_message, self.submission_id)
+            update_submission_status(
                 status='info', message=log_message, submission_id=self.submission_id
             )
             notify_read_status(
@@ -865,7 +806,7 @@ class EnaReads:
             'SAMPLE': sample_xml_path,
         }
 
-        ghlper.logging_info(
+        logger.submission(
             "Submitting samples xml to ENA via requests. URL: " + self.ena_service,
             self.submission_id,
         )
@@ -876,11 +817,11 @@ class EnaReads:
             ).content
         except Exception as e:
             if settings.DEBUG:
-                Logger().exception(e)
+                logger.exception(e)
             message = 'API call error submitting samples to ENA: ' + str(e).replace(
                 self.pass_word, "xxxxxx"
             )
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result['message'] = message
             result['status'] = False
             return result
@@ -901,7 +842,7 @@ class EnaReads:
                 result['message'] = result['message'] + error_text
 
             # log error
-            ghlper.logging_error(result['message'], self.submission_id)
+            logger.submission(result['message'], self.submission_id, level=Loglvl.ERROR)
             notify_read_status(
                 data={"profile_id": self.profile_id},
                 msg=result['message'],
@@ -913,7 +854,7 @@ class EnaReads:
         # save sample accession for new sample only
         if is_new:
             self.write_xml_file(xml_object=root, file_name="samples_receipt.xml")
-            ghlper.logging_info(
+            logger.submission(
                 "Saving samples accessions to the database", self.submission_id
             )
             sample_accessions = list()
@@ -930,7 +871,7 @@ class EnaReads:
                     )
                 )
 
-            collection_handle = ghlper.get_submission_handle()
+            collection_handle = get_submission_handle()
             doc = collection_handle.find_one(
                 {"_id": ObjectId(self.submission_id)}, {"accessions": 1}
             )
@@ -948,10 +889,16 @@ class EnaReads:
                     {"_id": ObjectId(str(submission_record.pop('_id')))},
                     {'$set': submission_record},
                 )
+                ena_accounts.remember(
+                    collection_handle,
+                    ObjectId(self.submission_id),
+                    ena_accounts.SAMPLES,
+                    self.credentials,
+                )
 
                 # update submission status
                 status_message = "Samples successfully registered, accessions saved."
-                ghlper.update_submission_status(
+                update_submission_status(
                     status='info',
                     message=status_message,
                     submission_id=self.submission_id,
@@ -974,7 +921,18 @@ class EnaReads:
         """
         dt = get_datetime()
 
-        self.submission_helper = SubmissionHelper(submission_id=self.submission_id)
+        self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
+
+        try:
+            self._use_account(
+                self.submission_helper.collection_handle.find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'profile_id': 1, **ACCOUNT_FIELDS},
+                )
+            )
+        except ena_accounts.EnaAccountError as e:
+            logger.submission(str(e), self.submission_id, level=Loglvl.ERROR)
+            return dict(status=False, value='', message=str(e))
 
         context = dict(status=True, value='', message='')
 
@@ -983,7 +941,7 @@ class EnaReads:
 
         if not prj:
             message = 'Project accession not found!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
 
             return result
@@ -991,7 +949,7 @@ class EnaReads:
         project_accession = prj[0].get('accession', str())
 
         # get study status from API
-        project_status = ghlper.get_study_status(
+        project_status = get_study_status(
             user_token=self.user_token,
             pass_word=self.pass_word,
             project_accession=project_accession,
@@ -999,7 +957,7 @@ class EnaReads:
 
         if not project_status:
             message = 'Cannot determine project release status!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
 
             return result
@@ -1044,21 +1002,15 @@ class EnaReads:
             release_date and release_date["in_the_past"] is True
         ) or force_release is True:
             # clear any existing submission error
-            ghlper.update_submission_status(submission_id=self.submission_id)
+            update_submission_status(submission_id=self.submission_id)
 
             self.submission_location = self.create_submission_location()
-            parser = etree.XMLParser(remove_blank_text=True)
-            root = etree.parse(SRA_SUBMISSION_MODIFY_TEMPLATE, parser).getroot()
-            actions = root.find('ACTIONS')
-            action = etree.SubElement(actions, 'ACTION')
 
-            ghlper.logging_info(
+            logger.submission(
                 'Releasing project with accession: ' + project_accession,
                 self.submission_id,
             )
-
-            action_type = etree.SubElement(action, 'RELEASE')
-            action_type.set("target", project_accession)
+            root = build_release_xml(project_accession)
 
             context = self.write_xml_file(
                 xml_object=root, file_name="submission_modify.xml"
@@ -1066,7 +1018,7 @@ class EnaReads:
 
             if context['status'] is False:
                 message = context.get("message", str())
-                ghlper.update_submission_status(
+                update_submission_status(
                     status='error', message=message, submission_id=self.submission_id
                 )
                 notify_read_status(
@@ -1086,7 +1038,7 @@ class EnaReads:
                 'SUBMISSION': submission_xml_path,
             }
 
-            ghlper.logging_info(
+            logger.submission(
                 "Releasing study via requests: " + str(xml_files),
                 self.submission_id,
             )
@@ -1097,11 +1049,11 @@ class EnaReads:
                 ).content
             except Exception as e:
                 if settings.DEBUG:
-                    Logger().exception(e)
+                    logger.exception(e)
                 message = (
                     'API call error ' + str(e).replace(self.pass_word, "xxxxxx"),
                 )
-                ghlper.logging_error(message, self.submission_id)
+                logger.submission(message, self.submission_id, level=Loglvl.ERROR)
                 result['message'] = message
                 result['status'] = False
                 raise
@@ -1123,13 +1075,15 @@ class EnaReads:
                     result['message'] = result['message'] + error_text
 
                 # log error
-                ghlper.logging_error(result['message'], self.submission_id)
+                logger.submission(
+                    result['message'], self.submission_id, level=Loglvl.ERROR
+                )
 
                 return result
 
             # update submission record with study status
             self.write_xml_file(xml_object=root, file_name="submission_receipt.xml")
-            ghlper.logging_info(
+            logger.submission(
                 "Project successfully released. Updating status in the database",
                 self.submission_id,
             )
@@ -1163,8 +1117,8 @@ class EnaReads:
         """
 
         message = "Preparing datafiles for submission..."
-        ghlper.logging_info(message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(message, self.submission_id)
+        update_submission_status(
             status='info', message=message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -1174,13 +1128,14 @@ class EnaReads:
             html_id="sample_info",
         )
 
-        collection_handle = ghlper.get_submission_handle()
+        collection_handle = get_submission_handle()
 
         result = dict(status=True, value='')
         xml_parser = etree.XMLParser(remove_blank_text=True)
         enaSubmissionHelper = EnaSubmissionHelper(
             submission_id=self.submission_id,
             profile_id=self.profile_id,
+            credentials=self.credentials,
         )
         # read in datafiles
         try:
@@ -1189,7 +1144,7 @@ class EnaReads:
             )
         except Exception as e:
             message = "Couldn't retrieve data files information " + str(e)
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -1270,7 +1225,7 @@ class EnaReads:
         prj = self.submission_helper.get_study_accessions()
         if not prj:
             message = 'Project accession not found!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -1280,7 +1235,7 @@ class EnaReads:
         sample_accessions = self.submission_helper.get_sample_accessions()
         if not sample_accessions:
             message = 'Sample accessions not found!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -1298,7 +1253,7 @@ class EnaReads:
                 + ": "
                 + str(e)
             )
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -1310,7 +1265,7 @@ class EnaReads:
             message = (
                 'Error creating temporary directory ' + self.tmp_folder + ": " + str(e)
             )
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -1340,7 +1295,7 @@ class EnaReads:
 
         # retrieve already uploaded files
         # files_in_remote = [x.get('report', dict()).get('fileName', str()) for x in
-        #                   ghlper.get_ena_remote_files(user_token=self.user_token, pass_word=self.pass_word)]
+        #                   get_ena_remote_files(user_token=self.user_token, pass_word=self.pass_word)]
 
         # files_not_in_remote = [x for x in list(datafiles_df.datafile_name) if
         #                       os.path.join(self.remote_location, x) not in files_in_remote]
@@ -1350,12 +1305,12 @@ class EnaReads:
         ]
 
         # create and upload datafile 'placeholders' to facilitate submission; actual datafiles uploaded separately
-        ghlper.touch_files(file_paths=mock_file_names)
+        touch_files(file_paths=mock_file_names)
 
         kwargs = dict(submission_id=self.submission_id)
-        is_file_transferred = ghlper.transfer_to_ena(
-            # webin_user=self.webin_user,
-            # pass_word=self.pass_word,
+        is_file_transferred = tx.transfer_to_ena(
+            webin_user=self.webin_user,
+            webin_password=self.pass_word,
             remote_path=self.remote_location,
             file_paths=mock_file_names,
             **kwargs,
@@ -1373,19 +1328,9 @@ class EnaReads:
                 + 'Please try submitting again.'
             )
 
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
-
-        # branch for manifest submissions
-        if Submission().is_manifest_submission(self.submission_id):
-            pass
-            # self._setup_files_transfer(self.submission_id)
-        else:
-            # schedule the transfer of actual datafiles to ENA Dropbox
-            ghlper.schedule_file_transfer(
-                submission_id=self.submission_id, remote_location=self.remote_location
-            )
 
         # get sequencing instruments
         instruments = get_db_data_sources(source='sequencing_instrument')
@@ -1421,7 +1366,9 @@ class EnaReads:
                 accession_error = 'Sample accession not found for data files: ' + str(
                     [file_meta['datafile_name'] for file_meta in files_pair]
                 )
-                ghlper.logging_error(accession_error, self.submission_id)
+                logger.submission(
+                    accession_error, self.submission_id, level=Loglvl.ERROR
+                )
                 submission_errors.append(accession_error)
                 continue
 
@@ -1489,13 +1436,13 @@ class EnaReads:
                     os.makedirs(submission_location)
             except Exception as e:
                 message = 'Error creating submission location ' + ": " + str(e)
-                ghlper.logging_error(message, self.submission_id)
+                logger.submission(message, self.submission_id, level=Loglvl.ERROR)
                 submission_errors.append(message)
                 continue
 
             submission_message = f'Submitting {str(submission_file_names)} ...'
-            ghlper.logging_info(submission_message, self.submission_id)
-            ghlper.update_submission_status(
+            logger.submission(submission_message, self.submission_id)
+            update_submission_status(
                 status='info',
                 message=submission_message,
                 submission_id=self.submission_id,
@@ -1573,7 +1520,7 @@ class EnaReads:
                     experiment_platform_type_node, 'INSTRUMENT_MODEL'
                 ).text = sequencing_instrument
 
-            # write experiement xml
+            # write experiment xml
             result = self.write_xml_file(
                 location=submission_location,
                 xml_object=experiment_root,
@@ -1649,7 +1596,7 @@ class EnaReads:
                 'RUN': run_xml_path,
             }
 
-            ghlper.logging_info(
+            logger.submission(
                 "Submitting EXPERIMENT and RUN XMLs for "
                 + str(submission_file_names)
                 + " to ENA",
@@ -1662,11 +1609,9 @@ class EnaReads:
                 ).content
             except Exception as e:
                 if settings.DEBUG:
-                    Logger().exception(e)
-                message = (
-                    'API call error ' + str(e).replace(self.pass_word, "xxxxxx"),
-                )
-                ghlper.logging_error(message, self.submission_id)
+                    logger.exception(e)
+                message = 'API call error ' + str(e).replace(self.pass_word, "xxxxxx")
+                logger.submission(message, self.submission_id, level=Loglvl.ERROR)
                 submission_errors.append(message)
                 raise e
 
@@ -1696,7 +1641,9 @@ class EnaReads:
                         result['message'] = result['message'] + ' \n' + error_text
 
                     # log error
-                    ghlper.logging_error(result['message'], self.submission_id)
+                    logger.submission(
+                        result['message'], self.submission_id, level=Loglvl.ERROR
+                    )
 
                     submission_errors.append(result['message'])
                     continue
@@ -1704,7 +1651,7 @@ class EnaReads:
                 run_accession, run_alias, experiment_accession, experiment_alias = (
                     recovered
                 )
-                ghlper.logging_info(
+                logger.submission(
                     f'EXPERIMENT {experiment_accession} and RUN {run_accession} '
                     f'already registered at ENA for {str(submission_file_names)}. '
                     'Saving the existing accessions to the database',
@@ -1717,7 +1664,7 @@ class EnaReads:
                     xml_object=receipt_root,
                     file_name="receipt.xml",
                 )
-                ghlper.logging_info(
+                logger.submission(
                     "Saving EXPERIMENT and RUN accessions to the database",
                     self.submission_id,
                 )
@@ -1846,34 +1793,37 @@ class EnaReads:
         lookup_accession = existing_accessions[0]
 
         try:
-            response = requests.get(
+            response = ena_requests.get(
                 f"{get_env('ENA_ENDPOINT_REPORT')}runs/{lookup_accession}",
+                self.user_token,
+                self.pass_word,
                 headers={'accept': '*/*'},
                 params={'format': 'json'},
-                auth=(self.user_token, self.pass_word),
-                timeout=300,
             )
         except Exception as e:
-            ghlper.logging_error(
+            logger.submission(
                 'API call error ' + str(e).replace(self.pass_word, 'xxxxxx'),
                 self.submission_id,
+                level=Loglvl.ERROR,
             )
             return None
 
         if response.status_code != 200:
-            ghlper.logging_error(
+            logger.submission(
                 f'Error fetching existing run for {lookup_accession}: '
                 f'{response.status_code} {response.text}',
                 self.submission_id,
+                level=Loglvl.ERROR,
             )
             return None
 
         try:
             reports = [x.get('report', dict()) for x in response.json()]
         except Exception as e:
-            ghlper.logging_error(
+            logger.submission(
                 f'Unrecognised response from ENA for {lookup_accession}: {str(e)}',
                 self.submission_id,
+                level=Loglvl.ERROR,
             )
             return None
 
@@ -1897,10 +1847,11 @@ class EnaReads:
                     experiment_alias,
                 )
 
-        ghlper.logging_error(
+        logger.submission(
             f'No existing run with alias {experiment_alias} found at ENA for '
             f'{lookup_accession}',
             self.submission_id,
+            level=Loglvl.ERROR,
         )
         return None
 
@@ -1915,8 +1866,8 @@ class EnaReads:
         dt = get_datetime()
         # all metadata have been successfully submitted
         log_message = "Finalising submission..."
-        ghlper.logging_info(log_message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(log_message, self.submission_id)
+        update_submission_status(
             status='info', message=log_message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -1932,17 +1883,17 @@ class EnaReads:
                 shutil.rmtree(self.datafiles_dir)
             except Exception as e:
                 message = "Error removing files folder: " + str(e)
-                ghlper.logging_error(message, self.submission_id)
+                logger.submission(message, self.submission_id, level=Loglvl.ERROR)
 
         if os.path.exists(self.tmp_folder):
             try:
                 shutil.rmtree(self.tmp_folder)
             except Exception as e:
                 message = "Error removing temporary folder: " + str(e)
-                ghlper.logging_error(message, self.submission_id)
+                logger.submission(message, self.submission_id, level=Loglvl.ERROR)
 
         # mark submission as complete
-        collection_handle = ghlper.get_submission_handle()
+        collection_handle = get_submission_handle()
         submission_record = dict(complete=True, completed_on=dt)
         collection_handle.update_one(
             {"_id": ObjectId(self.submission_id)}, {'$set': submission_record}
@@ -1950,8 +1901,8 @@ class EnaReads:
 
         # update submission status
         status_message = "Submission is marked as complete!"
-        ghlper.logging_info(status_message, self.submission_id)
-        ghlper.update_submission_status(
+        logger.submission(status_message, self.submission_id)
+        update_submission_status(
             status='success', message=status_message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -1986,14 +1937,14 @@ class EnaReads:
             )
         except Exception as e:
             message = 'Error writing xml file ' + file_name + ": " + str(e)
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result['message'] = message
             result['status'] = False
 
             return result
 
         message = file_name + ' successfully written to  ' + xml_file_path
-        ghlper.logging_info(message, self.submission_id)
+        logger.submission(message, self.submission_id)
 
         result['value'] = xml_file_path
 
@@ -2006,18 +1957,24 @@ class EnaReads:
         """
         dt = get_datetime()
         # instantiate helper object - performs most auxiliary tasks associated with the submission
-        self.submission_helper = SubmissionHelper(submission_id=self.submission_id)
+        self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
+
+        try:
+            self._use_account(
+                self.submission_helper.collection_handle.find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'profile_id': 1, **ACCOUNT_FIELDS},
+                )
+            )
+        except ena_accounts.EnaAccountError as e:
+            logger.submission(str(e), self.submission_id, level=Loglvl.ERROR)
+            return dict(status=False, value='', message=str(e))
 
         # clear any existing submission error
-        ghlper.update_submission_status(submission_id=self.submission_id)
+        update_submission_status(submission_id=self.submission_id)
 
         # submission location
         self.submission_location = self.create_submission_location()
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.parse(SRA_SUBMISSION_MODIFY_TEMPLATE, parser).getroot()
-        actions = root.find('ACTIONS')
-        action = etree.SubElement(actions, 'ACTION')
 
         # get study accession
         prj_accession = str()
@@ -2033,23 +1990,22 @@ class EnaReads:
 
         if not prj_accession:
             message = 'Project accession not found!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
-        ghlper.logging_info(
+        logger.submission(
             'Releasing study with accession: ' + prj_accession, self.submission_id
         )
 
-        action_type = etree.SubElement(action, 'RELEASE')
-        action_type.set("target", prj_accession)
+        root = build_release_xml(prj_accession)
 
         context = self.write_xml_file(
             xml_object=root, file_name="submission_modify.xml"
         )
 
         if context['status'] is False:
-            ghlper.update_submission_status(
+            update_submission_status(
                 status='error',
                 message=context.get("message", str()),
                 submission_id=self.submission_id,
@@ -2065,7 +2021,7 @@ class EnaReads:
             'SUBMISSION': submission_xml_path,
         }
 
-        ghlper.logging_info(
+        logger.submission(
             "Modifying study via requests: " + str(xml_files),
             self.submission_id,
         )
@@ -2076,9 +2032,9 @@ class EnaReads:
             ).content
         except Exception as e:
             if settings.DEBUG:
-                Logger().exception(e)
+                logger.exception(e)
             message = ('API call error ' + str(e).replace(self.pass_word, "xxxxxx"),)
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result['message'] = message
             result['status'] = False
 
@@ -2098,13 +2054,13 @@ class EnaReads:
                 result['message'] = result['message'] + error_text
 
             # log error
-            ghlper.logging_error(result['message'], self.submission_id)
+            logger.submission(result['message'], self.submission_id, level=Loglvl.ERROR)
 
             return result
 
         # update submission record with study status
         self.write_xml_file(xml_object=root, file_name="submission_receipt.xml")
-        ghlper.logging_info(
+        logger.submission(
             "Study successfully released. Updating status in the database",
             self.submission_id,
         )
@@ -2118,7 +2074,7 @@ class EnaReads:
 
         # update submission status
         status_message = "Study release successful."
-        ghlper.update_submission_status(
+        update_submission_status(
             status='info', message=status_message, submission_id=self.submission_id
         )
         notify_read_status(
@@ -2130,53 +2086,19 @@ class EnaReads:
         result = dict(status=True, value='', message=status_message)
         return result
 
-    def update_study_status(self):
-        """
-        function updates the embargo status of studies
-        :return:
-        """
-
-        collection_handle = mutil.get_collection_ref('SubmissionCollection')
-
-        records = mutil.cursor_to_list(
-            collection_handle.find(
-                {
-                    "$and": [
-                        {
-                            "repository": "ena",
-                            "complete": True,
-                            'deleted': get_not_deleted_flag(),
-                        },
-                        {'accessions.project.0': {"$exists": True}},
-                    ]
-                },
-                {'accessions.project': 1},
-            )
-        )
-
-        status_message = "Checking for ENA Study status updates " + str(len(records))
-        ghlper.log_general_info(status_message)
-        #
-        # if submissions:
-        #     pass
-
-        result = dict(status=True, value='')
-
-        return result
-
     def set_embargo_message(self):
         """
         function sets embargo status message for submission
         :return:
         """
 
-        self.submission_helper = SubmissionHelper(submission_id=self.submission_id)
+        self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
 
         # get study accession
         prj = self.submission_helper.get_study_accessions()
         if not prj:
             message = 'Project accession not found!'
-            ghlper.logging_error(message, self.submission_id)
+            logger.submission(message, self.submission_id, level=Loglvl.ERROR)
             result = dict(status=False, value='', message=message)
             return result
 
@@ -2193,9 +2115,10 @@ class EnaReads:
                         '%a, %d %b %Y %H:%M', datetime_object.timetuple()
                     )
                 except Exception as e:
-                    ghlper.logging_error(
+                    logger.submission(
                         "Could not resolve submission release date" + str(e),
                         self.submission_id,
+                        level=Loglvl.ERROR,
                     )
 
             extra_info = (
@@ -2228,7 +2151,7 @@ class EnaReads:
             f'{extra_info}</ul>'
         )
 
-        ghlper.update_submission_status(
+        update_submission_status(
             status='success', message=status_message, submission_id=self.submission_id
         )
         # Send the message and the table refresh separately so that the
@@ -2247,132 +2170,6 @@ class EnaReads:
         )
 
         return dict(status=True, value='', message='')
-
-    '''
-    def get_upload_status(self):
-        """
-        function reports on the upload status of files to ENA
-        :return:
-        """
-
-        result = dict(status=True, value='', message='')
-        transfer_collection_handle = ghlper.get_filetransfer_queue_handle()
-
-        transfer_record = transfer_collection_handle.find_one({"submission_id": self.submission_id})
-
-        if not transfer_record:
-            # transfer probably done
-            return result
-
-        status_message = "Currently uploading data files. Progress report will be provided."
-        if transfer_record.get("processing_status", str()) == "pending":
-            status_message = "Data files upload pending. Progress will be reported."
-
-        result['message'] = status_message
-
-        return result
- 
-
-    def process_file_transfer(self):
-        """
-        function processes the file transfer queue and initiates transfer to ENA Dropbox
-        :return:
-        """
-        dt = get_datetime()
-        transfer_collection_handle = ghlper.get_filetransfer_queue_handle()
-
-        # check and update status for long running transfers - possibly stalled
-        records = mutil.cursor_to_list(
-            transfer_collection_handle.find({'processing_status': 'running'}))
-
-        for rec in records:
-            recorded_time = rec.get("date_modified", None)
-
-            if not recorded_time:
-                rec['date_modified'] = dt
-                transfer_collection_handle.update(
-                    {"_id": ObjectId(str(rec.pop('_id')))},
-                    {'$set': rec})
-
-                continue
-
-            current_time = dt
-            time_difference = current_time - recorded_time
-            if time_difference.seconds >= (TRANSFER_REFRESH_THRESHOLD):  # time transfer has been running
-                # refresh task to be rescheduled
-                rec['date_modified'] = dt
-                rec['processing_status'] = 'pending'
-                transfer_collection_handle.update(
-                    {"_id": ObjectId(str(rec.pop('_id')))},
-                    {'$set': rec})
-
-        # obtain pending submission for processing
-        records = mutil.cursor_to_list(
-            transfer_collection_handle.find({'processing_status': 'pending'}).sort([['date_modified', 1]]))
-
-        if not records:
-            return True
-
-        # pick top of the list, update status and timestamp
-        queued_record = records[0]
-        queued_record['processing_status'] = 'running'
-        queued_record['date_modified'] = dt
-
-        queued_record_id = queued_record.pop('_id', '')
-
-        transfer_collection_handle.update(
-            {"_id": ObjectId(str(queued_record_id))},
-            {'$set': queued_record})
-
-        self.submission_id = str(queued_record['submission_id'])
-        self.remote_location = str(queued_record['remote_location'])
-
-        # get submission record
-        submission_collection_handle = ghlper.get_submission_handle()
-        submission_record = submission_collection_handle.find_one(
-            {'_id': ObjectId(self.submission_id)}, {"bundle_meta": 1, "profile_id": 1})
-
-        local_paths = [x['file_path'] for x in submission_record['bundle_meta'] if
-                       x.get('upload_status', False) is False]
-
-        if not local_paths:
-            message = "File transfer request: There are files to transfer."
-            ghlper.logging_info(message, self.submission_id)
-            return True
-
-        # push updates to client via to channels layer
-        status_message = f'Commencing transfer of {len(local_paths)} data files to ENA. Progress will be reported.'
-        ghlper.notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-                                      status_message=status_message)
-
-        kwargs = dict(submission_id=self.submission_id, transfer_queue_id=queued_record_id, report_status=True,
-                      profile_id=submission_record['profile_id'])
-        ghlper.transfer_to_ena(webin_user=self.webin_user, pass_word=self.pass_word, remote_path=self.remote_location,
-                               file_paths=local_paths, **kwargs)
-
-        # another sanity check...this time for transfer completion
-        submission_record = submission_collection_handle.find_one(
-            {'_id': ObjectId(self.submission_id)}, {"bundle_meta": 1, "profile_id": 1})
-
-        local_paths = [x['file_path'] for x in submission_record['bundle_meta'] if
-                       x.get('upload_status', False) is False]
-
-        if not local_paths:
-            message = "All data files successfully transferred to ENA."
-            ghlper.logging_info(message, self.submission_id)
-            transfer_collection_handle.remove({"_id": queued_record_id})
-            self.set_embargo_message()
-
-            ghlper.notify_transfer_status(profile_id=submission_record['profile_id'], submission_id=self.submission_id,
-                                          status_message=message)
-
-        return True
-    '''
-
-    def _setup_files_transfer(self, submission_record_id):
-        submission = Submission().get_record(submission_record_id)
-        for file_id in submission["bundle"]:
-            tx.make_transfer_record(file_id=file_id, submission_id=submission_record_id)
 
     def register_project(self):
         return self._submit(profile_only=True)

@@ -347,7 +347,7 @@ $(document).ready(function () {
               })
               .fail(function (data) {
                 $('.bootstrap-dialog-message').html(
-                  '<font color="red">Sytem error. Please try it again later. If the problem persists, please contact COPO with the screenshot</font>'
+                  '<font color="red">System error. Please try it again later. If the problem persists, please contact COPO with the screenshot</font>'
                 );
                 console.log(data);
               });
@@ -369,7 +369,9 @@ $(document).ready(function () {
   var profileId = $('#profile_id').val();
   var wsprotocol = 'ws://';
 
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     socket.close();
     socket2.close();
   });
@@ -407,7 +409,7 @@ $(document).ready(function () {
     //handlers for channels messages sent from backend
     d = JSON.parse(e.data);
 
-    //actions here should be performed regardeless of profile
+    //actions here should be performed regardless of profile
     if (d.action === 'store_validation_record_id') {
       $(document).data('validation_record_id', d.message);
     }
@@ -424,7 +426,8 @@ $(document).ready(function () {
         if (d.action == 'hide_sub_spinner') {
           $('#sub_spinner').fadeOut(fadeSpeed);
           $('#spinner').fadeOut(fadeSpeed);
-          if (typeof submissionInProgress !== 'undefined') submissionInProgress = false;
+          if (typeof submissionInProgress !== 'undefined')
+            submissionInProgress = false;
         }
         hideModalInstructionText(d.message, d.action); // Dismiss helper content if applicable
         if (d.action === 'close') {
@@ -755,7 +758,7 @@ $(document).ready(function () {
             scrollY: 'auto',
             scrollX: true,
           });
-          
+
           $('#table_div').fadeIn(1000);
           $('#sample_parse_table').DataTable().draw();
           $('#files_label, #barcode_label').removeAttr('disabled');

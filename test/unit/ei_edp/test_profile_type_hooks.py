@@ -406,7 +406,7 @@ def test_an_edp_profile_is_joined_by_the_edp_app():
 
 def test_a_lims_error_is_caught_by_shared_code_as_a_service_error():
     # Shared code catches `ServiceUnavailableError` without importing the EDP app
-    from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+    from common.exceptions.service_unavailable_error import ServiceUnavailableError
     from src.apps.ei_edp.utils.lims import LIMSUnavailable
 
     error = LIMSUnavailable('Sapio', 'loading sample types', 'timed out')

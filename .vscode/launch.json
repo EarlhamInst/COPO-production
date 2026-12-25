@@ -106,7 +106,8 @@
       "type": "debugpy",
       "python": "/opt/venv/bin/python",
       "env": {
-        "GEVENT_SUPPORT": "True"
+        "GEVENT_SUPPORT": "True",
+        "DJANGO_ALLOW_ASYNC_UNSAFE": "true"
       },
       "request": "launch",
       "module": "celery",
@@ -133,7 +134,8 @@
       "type": "debugpy",
       "python": "/opt/venv/bin/python",
       "env": {
-        "GEVENT_SUPPORT": "True"
+        "GEVENT_SUPPORT": "True",
+        "DJANGO_ALLOW_ASYNC_UNSAFE": "true"
       },
       "request": "launch",
       "module": "celery",

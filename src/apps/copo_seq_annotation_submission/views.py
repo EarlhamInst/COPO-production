@@ -8,17 +8,17 @@ from rest_framework import status
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
-from common.s3.s3Connection import S3Connection
-from common.utils.helpers import notify_annotation_status
-from common.validators.ena_validators.validation_messages import MESSAGES
-from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+from common.repositories.ena.annotation_files import (
     SEQUENCE_ANNOTATION_TYPES,
     SEQUENCE_ANNOTATION_TYPES_MAP,
 )
+from common.repositories.ena.validation_messages import MESSAGES
+from common.s3.s3_connection import S3Connection
+from common.utils.notifications import notify_annotation_status
+from src.apps.copo_core.views import web_page_access_checker
 
 from .forms import AnnotationFilesForm, AnnotationForm
-from .utils import EnaAnnotation
+from .utils import ena_annotation as annotation_utils
 from .utils.da import SequenceAnnotation
 
 
@@ -136,7 +136,7 @@ def ena_annotation(request, profile_id, seq_annotation_id=None):
             formdata = form.cleaned_data
             seq_annotation_id = request.POST.get("seq_annotation_id", "")
 
-            sub_result = EnaAnnotation.validate_annotation(
+            sub_result = annotation_utils.validate_annotation(
                 formdata, formset, profile_id, seq_annotation_id
             )
             if sub_result.get("error", ""):

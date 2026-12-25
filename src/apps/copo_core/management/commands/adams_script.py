@@ -6,7 +6,7 @@ from django.core.management import BaseCommand
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 from common.utils.helpers import get_env
 
 
@@ -29,7 +29,7 @@ class Command(BaseCommand):
     # A command must define handle()
     def handle(self, *args, **options):
         update_dict = {}
-        # build dictionary of cheksums
+        # build dictionary of checksums
         checksum_dict = {}
         with open("/home/minottoa/adammd5toupdate.chk", 'r') as checksums_file:
             for line in checksums_file.readlines():

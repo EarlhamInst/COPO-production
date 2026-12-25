@@ -1,7 +1,7 @@
-'''Quality checks for a single-cell schema spreadsheet.
+'''Quality checks for a schema spreadsheet.
 
 These catch problems that the hard validation in
-SingleCellSchemasHandler._parse_schemas (empty required cells, duplicate terms,
+SchemaHandler._parse_schemas (empty required cells, duplicate terms,
 broken foreign keys, invalid regexes) lets through, but that still cause wrong
 behaviour or a confusing manifest:
 
@@ -58,7 +58,7 @@ def words(text):
 
 
 # Used when codespell is not installed. Includes misspellings found in earlier
-# versions of the single-cell schema.
+# versions of the schemas.
 BUILTIN_MISSPELLINGS = {
     'accomodate': 'accommodate',
     'adress': 'address',

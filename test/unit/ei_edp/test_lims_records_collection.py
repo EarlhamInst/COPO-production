@@ -2,7 +2,7 @@
 
 The EDP schema registers the `lims` records component when the EDP app is
 ready, so its records are stored in `LimsCollection` instead of
-`SingleCellCollection`. The `migrate_schema_collections` management command
+`SingleCellCollection`. The `migrate_collections` management command
 moves the records saved before that to `LimsCollection`.
 '''
 
@@ -26,5 +26,5 @@ def test_single_cell_records_are_still_stored_in_the_single_cell_collection():
 
 
 def test_lims_records_are_moved_by_the_schema_collections_command():
-    # `migrate_schema_collections` moves the records of these schemas
+    # `migrate_collections` moves the records of these schemas
     assert get_schemas_with_own_records_component()[EDP_SCHEMA_NAME] == 'lims'

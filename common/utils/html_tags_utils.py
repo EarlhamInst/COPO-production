@@ -1,25 +1,20 @@
 import datetime
-import json
 import time
-from uuid import uuid4
 
 import pandas as pd
 from bson import ObjectId
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.urls import reverse
 
-import common.lookup.lookup as lkup
 import common.schemas.utils.data_utils as d_utils
 from common.dal.copo_base_da import DataSchemas
 from common.dal.copo_da import DAComponent, DataFile, Description
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
-from common.lookup.lookup import HTML_TAGS
 from common.utils import helpers
 
 # from hurry.filesize import size as hurrysize
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .copo_lookup_service import COPOLookup
 
@@ -30,77 +25,7 @@ table_id_dict = dict(  # publication="publication_table",
     datafile="datafile_table",
     # annotation="annotation_table",
     profile="profile_table",
-    metadata_template="metadata_template_table",
 )
-'''
-da_dict = dict(
-    # publication=Publication,
-    person=Person,
-    sample=Sample,
-    source=Source,
-    profile=Profile,
-    datafile=DataFile,
-    submission=Submission,
-    # annotation=Annotation,
-    cgcore=CGCore,
-    metadata_template=MetadataTemplate,
-    taggedseq=TaggedSequence,
-    read=Read,
-)
-'''
-
-'''
-@register.simple_tag
-def get_providers_orcid_first():
-    """
-    Returns a list of social authentication providers with Orcid as the first entry
-
-    Usage: `{% get_providers_orcid_first as socialaccount_providers %}`.
-
-    Then within the template context, `socialaccount_providers` will hold
-    a list of social providers configured for the current site.
-    """
-    p_list = providers.registry.get_class_list()
-    for idx, p in enumerate(p_list):
-        if p.id == 'orcid':
-            o = p_list.pop(idx)
-    result = [o] + p_list
-    return [{"id":o.id, "name":o.name} for o in result]
-'''
-
-"""
-def get_element_by_id(field_id):
-    elem = {}
-    out_list = get_fields_list(field_id)
-    for f in out_list:
-        if f["id"] == field_id:
-            f["label"] = trim_parameter_value_label(f["label"])
-            elem = f
-            break
-    return elem
-"""
-
-
-def trim_parameter_value_label(label):
-    if "Parameter Value" in label:
-        return str.capitalize(label[label.index('[') + 1 : label.index(']')])
-    else:
-        return label
-
-
-'''
-@register.filter("generate_ui_labels")
-def generate_ui_labels(field_id):
-    out_list = get_fields_list(field_id)
-    label = ""
-    for f in out_list:
-        if f["id"] == field_id:
-            label = f["label"]
-            break
-    return label
-'''
-
-
 def get_control_options(f, profile_id=None):
     # option values are typically defined as a list,
     # or in some cases (e.g., 'copo-multi-search'),
@@ -162,7 +87,6 @@ def generate_copo_form(
     profile_id=None,
     **kwargs,
 ):
-    # message_dict templates are defined in the lookup dictionary: "MESSAGES_LKUPS"
 
     label_dict = get_labels()
 
@@ -212,37 +136,6 @@ def generate_copo_form(
 
             form_schema.append(f)
 
-            '''
-            if component == "profile" :
-                
-                # iff this is a sequencing centre field and the user is in manifest group
-                # display all sequencing centres in the dropdown menu on the form
-                if "sequencing_centre" in f["id"]:
-                    if is_user_in_any_manifest_group :
-                        sc = SequencingCentre().get_sequencing_centres()
-                        for each in sc:
-                            option_value = {
-                                "value": each.name, "label": each.label
-                            }
-                            f["option_values"].append(option_value)
-                        form_schema.append(f)
-
-                # If a user has not been added to any of the manifest groups, display only the 'Stand-alone'
-                # project type in the dropdown menu on the form
-
-                # Do not display the 'associated type' field if user is not in a manifest group
-                elif "associated_type" in f["id"]:
-                    if is_user_in_any_manifest_group:
-                        form_schema.append(f)
-
-                elif  "profile.type" in f["id"]:
-                    if not is_user_in_any_manifest_group  and 'genomics' in f["option_values"]:
-                        f["option_values"] = ['genomics']
-                    form_schema.append(f)
-
-                else:
-                    form_schema.append(f)
-            '''
         # remove the value from the form_value if it is not shown_in_form
         else:
             value_name = f["id"].split(".")[-1]
@@ -275,7 +168,6 @@ def get_labels():
         profile=dict(label="Profile"),
         annotation=dict(label="Annotation"),
         datafile=dict(label="Datafile"),
-        metadata_template=dict(label="Metadata Template"),
         repository=dict(label="Repository"),
         taggedseq=dict(label="Tagged Sequence"),
         singlecell=dict(label="Single Cell"),
@@ -304,30 +196,6 @@ def filter_sample_type(form_value, elem):
     return allowable
 
 
-# @register.filter("generate_component_record")
-def generate_component_records(
-    component=str(), profile_id=str(), label_key=str(), **kwargs
-):
-    da_object = DAComponent(component=component, profile_id=profile_id)
-
-    # if component in da_dict:
-    #    da_object = da_dict[component](profile_id)
-
-    component_records = list()
-    schema = da_object.get_component_schema(**kwargs)
-
-    # if label_key is not provided, we will assume the first element in the schema to be the label_key
-
-    if not label_key:
-        label_key = schema[0]["id"].split(".")[-1] if schema else ''
-
-    for record in da_object.get_all_records(**kwargs):
-        option = dict(value=str(record["_id"]), label=record.get(label_key, "N/A"))
-        component_records.append(option)
-
-    return component_records
-
-
 # @register.filter("generate_unique_items")
 def generate_unique_items(
     component=str(), profile_id=str(), elem_id=str(), record_id=str(), **kwargs
@@ -348,64 +216,6 @@ def generate_unique_items(
         ]
 
     return component_records
-
-
-# @register.filter("generate_table_columns")
-def generate_table_columns(da_object=None):
-    # da_object = DAComponent(component=component)
-
-    # get and filter schema elements based on displayable columns
-    schema = [
-        x
-        for x in da_object.get_schema().get("schema_dict")
-        if x.get("show_in_table", True)
-    ]
-
-    columns = list()
-    columns.append(dict(data="record_id", visible=False))
-
-    detail_dict = dict(
-        className='summary-details-control detail-hover-message',
-        orderable=False,
-        data=None,
-        title='',
-        defaultContent='',
-        width="5%",
-    )
-    columns.insert(0, detail_dict)
-
-    # get indexed fields - only fields that are indexed can be ordered when using server-side processing
-    # indexed_fields = list()
-    #
-    # for k, v in da_object.get_collection_handle().index_information().items():
-    #     indexed_fields.append(v['key'][0][0])
-
-    for x in schema:
-        x["id"] = x["id"].split(".")[-1]
-        columns.append(
-            dict(data=x["id"], title=x["label"], defaultContent='', orderable=True)
-        )
-
-        # orderable = False
-        # if x["id"] in indexed_fields:
-        #     orderable = True
-        # columns.append(dict(data=x["id"], title=x["label"], orderable=orderable))
-
-    # add column for annotation control
-    if da_object.component == "datafile":
-        special_dict = dict(
-            className='annotate-datafile',
-            orderable=False,
-            data=None,
-            title='',
-            width="1%",
-            defaultContent='<span title="Annotate datafile" style="cursor: '
-            'pointer;" class="copo-tooltip">'
-            '<i class="ui icon violet write"></i></span>',
-        )
-        columns.append(special_dict)
-
-    return columns
 
 
 # @register.filter("generate_server_side_table_records")
@@ -673,308 +483,6 @@ def generate_table_records(
     return return_dict
 
 
-'''
-# @register.filter("generate_submissions_records")
-def generate_submissions_records(profile_id=str(), component=str(), record_id=str()):
-    # function generates component records for building an UI table - please note that for effective tabular display,
-    # all array and object-type fields (e.g., characteristics) are deferred to sub-table display.
-    # please define such in the schema as "show_in_table": false and "show_as_attribute": true
-
-    data_set = list()
-
-    # build db column projection
-    submission_projection = [('date_modified', 1),
-                             ('complete', 1), ('deleted', 1)]
-    repository_projection = [('name', 1), ('type', 1)]
-
-    schema = [x for x in Submission().get_schema().get("schema_dict") if
-              x["id"].split(".")[-1] in [y[0] for y in submission_projection]]
-
-    # repository_schema = [x for x in Repository().get_schema().get("schema_dict") if
-    #                     x["id"].split(".")[-1] in [y[0] for y in repository_projection]]
-
-    # specify filtering
-    filter_conditions = [dict(deleted=helpers.get_not_deleted_flag())]
-
-    # add profile
-    if profile_id:
-        filter_conditions.append(dict(profile_id=profile_id))
-
-    if record_id:
-        filter_conditions.append(dict(_id=ObjectId(str(record_id))))
-
-    # specify projection
-    query_projection = {
-        "deleted": 1,
-        "date_modified": 1,
-        "complete": 1,
-        "repository_docs.name": 1,
-        "description_docs.name": 1,
-        "repository_docs.type": 1,
-        "profile_id": 1
-    }
-
-    doc = Submission().get_collection_handle().aggregate(
-        [
-            {"$addFields": {
-                "destination_repo_converted": {
-                    "$convert": {
-                        "input": "$destination_repo",
-                        "to": "objectId",
-                        "onError": 0
-                    }
-                },
-                "description_token_converted": {
-                    "$convert": {
-                        "input": "$description_token",
-                        "to": "objectId",
-                        "onError": 0
-                    }
-                }
-            }
-            },
-            {
-                "$lookup":
-                    {
-                        "from": "RepositoryCollection",
-                        "localField": "destination_repo_converted",
-                        "foreignField": "_id",
-                        "as": "repository_docs"
-                    }
-            },
-            {
-                "$lookup":
-                    {
-                        "from": "DescriptionCollection",
-                        "localField": "description_token_converted",
-                        "foreignField": "_id",
-                        "as": "description_docs"
-                    }
-            },
-            {
-                "$project": query_projection
-            },
-            {
-                "$match": {"$and": filter_conditions}
-            },
-            {"$sort": {"date_modified": 1}}
-        ])
-
-    records = cursor_to_list(doc)
-
-    for indx, rec in enumerate(records):
-        new_data = dict()
-        new_data["s_n"] = indx
-
-        for f in schema:
-            f_id = f["id"].split(".")[-1]
-            new_data[f_id] = resolve_control_output(rec, f)
-
-        new_data["record_id"] = str(rec["_id"])
-        new_data["DT_RowId"] = "row_" + str(rec["_id"])
-
-        try:
-            new_data["bundle_name"] = rec['description_docs'][0].get(
-                'name', str())
-        except (IndexError, AttributeError) as error:
-            new_data["bundle_name"] = str()
-
-        try:
-            repository_record = rec['repository_docs'][0]
-        except (IndexError, AttributeError) as error:
-            repository_record = dict()
-        """
-        for f in repository_schema:
-            f_id = f["id"].split(".")[-1]
-            new_data["repository_" + f_id] = resolve_control_output(repository_record, f)
-        """
-        data_set.append(new_data)
-
-    return dict(dataSet=data_set, )
-
-@register.filter("generate_repositories_records")
-def generate_repositories_records(component=str(), record_id=str()):
-    # function generates component records for building an UI table - please note that for effective tabular display,
-    # all array and object-type fields (e.g., characteristics) are deferred to sub-table display.
-    # please define such in the schema as "show_in_table": false and "show_as_attribute": true
-
-    data_set = list()
-
-    # get and filter schema elements based on displayable columns
-    schema = [x for x in Repository().get_schema().get("schema_dict") if x.get("show_in_table", True)]
-
-    # build db column projection
-    projection = [(x["id"].split(".")[-1], 1) for x in schema]
-
-    filter_by = dict()
-    if record_id:
-        filter_by["_id"] = ObjectId(str(record_id))
-
-    # retrieve and process records
-    records = Repository().get_all_records_columns(sort_by="date_modified", sort_direction=1,
-                                                   projection=dict(projection),
-                                                   filter_by=filter_by)
-
-    for indx, rec in enumerate(records):
-        new_data = dict()
-        new_data["s_n"] = indx
-        new_data["record_id"] = str(rec["_id"])
-        new_data["DT_RowId"] = "row_" + str(rec["_id"])
-
-        for f in schema:
-            f_id = f["id"].split(".")[-1]
-            new_data[f_id] = resolve_control_output(rec, f)
-
-        data_set.append(new_data)
-
-    return dict(dataSet=data_set, )
-'''
-'''
-@register.filter("generate_managed_repositories")
-def generate_managed_repositories(component=str(), user_id=str()):
-    # function generates component records for building an UI table - please note that for effective tabular display,
-    # all array and object-type fields (e.g., characteristics) are deferred to sub-table display.
-    # please define such in the schema as "show_in_table": false and "show_as_attribute": true
-
-    data_set = list()
-    records = list()
-
-    # get and filter schema elements based on displayable columns
-    schema = [x for x in Repository().get_schema().get("schema_dict") if x.get("show_in_table", True)]
-
-    # build db column projection
-    projection = [(x["id"].split(".")[-1], 1) for x in schema]
-
-    filter_by = dict()
-
-    user = User.objects.get(pk=user_id)
-    user_repo_ids = user.userdetails.repo_manager
-    user_repo_ids = {ObjectId(x) for x in user_repo_ids}
-
-    if user_repo_ids:
-        filter_by["_id"] = {"$in": list(user_repo_ids)}
-
-        # retrieve and process records
-        records = Repository().get_all_records_columns(sort_by="date_modified", sort_direction=1,
-                                                       projection=dict(projection),
-                                                       filter_by=filter_by)
-
-    for indx, rec in enumerate(records):
-        new_data = dict()
-        new_data["s_n"] = indx
-        new_data["record_id"] = str(rec["_id"])
-        new_data["DT_RowId"] = "row_" + str(rec["_id"])
-
-        for f in schema:
-            f_id = f["id"].split(".")[-1]
-            new_data[f_id] = resolve_control_output(rec, f)
-
-        data_set.append(new_data)
-
-    return dict(dataSet=data_set, )
-'''
-'''
-@register.filter("generate_copo_table_data")
-def generate_copo_table_data(profile_id=str(), component=str()):
-    # This method generates the 'json' for building an UI table
-
-    # instantiate data access object
-    da_object = DAComponent(profile_id, component)
-
-    # get records
-    records = da_object.get_all_records()
-
-    columns = list()
-    dataSet = list()
-
-    displayable_fields = list()
-
-    # headers
-    for f in da_object.get_schema().get("schema_dict"):
-        if f.get("show_in_table", True):
-            displayable_fields.append(f)
-            columns.append(dict(title=f["label"]))
-
-    # extra 'blank' header for record actions column
-    columns.append(dict(title=str()))
-
-    # data
-    for rec in records:
-        row = list()
-        for df in displayable_fields:
-            row.append(resolve_control_output(rec, df))
-
-        # last element in a row exposes the id of the record
-        row.append(str(rec["_id"]))
-        dataSet.append(row)
-
-    # define action buttons
-    button_templates = d_utils.get_button_templates()
-
-    common_btn_dict = dict(row_btns=[button_templates['edit_row'], button_templates['delete_row']],
-                           global_btns=[button_templates['delete_global']])
-
-    sample_info = copy.deepcopy(button_templates['info_row'])
-    sample_info["text"] = "Sample Attributes"
-
-    buttons_dict = dict(publication=common_btn_dict,
-                        person=common_btn_dict,
-                        sample=dict(row_btns=[sample_info, button_templates['edit_row'],
-                                              button_templates['delete_row']],
-                                    global_btns=[button_templates['add_new_samples_global'],
-                                                 button_templates['delete_global']]),
-                        source=common_btn_dict,
-                        profile=common_btn_dict,
-                        annotation=common_btn_dict,
-                        metadata_template=common_btn_dict,
-                        datafile=dict(
-                            row_btns=[button_templates['info_row'], button_templates['describe_row'],
-                                      button_templates['delete_row']],
-                            global_btns=[button_templates['describe_global'],
-                                         button_templates['undescribe_global']]),
-                        assembly=common_btn_dict,
-                        seqannotation=common_btn_dict
-                        )
-
-    action_buttons = dict(row_btns=buttons_dict.get(component).get("row_btns"),
-                          global_btns=buttons_dict.get(
-                              component).get("global_btns")
-                          )
-
-    return_dict = dict(columns=columns,
-                       dataSet=dataSet,
-                       table_id=table_id_dict.get(component, str()),
-                       action_buttons=action_buttons
-                       )
-
-    return return_dict
-
-'''
-'''
-def get_record_data(record_object=dict(), component=str()):
-    # This function is targeted for tabular record display for a single row data
-
-    schema = DAComponent(component=component).get_schema().get("schema_dict")
-
-    row = list()
-
-    for f in schema:
-        if f.get("show_in_table", True):
-            if "dtol" in f["specifications"]:
-                row.append(record_object[(f.id.split(".")[-1])])
-            else:
-                row.append(resolve_control_output(record_object, f))
-
-    # last element in a row exposes the id of the record
-    row.append(str(record_object["_id"]))
-
-    return_dict = dict(row_data=row,
-                       table_id=table_id_dict.get(component, str())
-                       )
-
-    return return_dict
-'''
-
 # @register.filter("generate_copo_profiles_data")
 
 
@@ -1007,54 +515,6 @@ def generate_copo_profiles_data(profiles=list()):
     return return_dict
 
 
-'''
-@register.filter("generate_copo_shared_profiles_data")
-def generate_copo_shared_profiles_data(profiles=list()):
-    data_set = list()
-
-    for pr in profiles:
-        temp_set = list()
-        temp_set.append({"header": "ID", "data": str(pr["_id"]), "key": "_id"})
-        for f in Profile().get_schema().get("schema_dict"):
-            if f.get("show_in_table", True):
-                temp_set.append({"header": f.get("label", str()), "data": resolve_control_output(pr, f),
-                                 "key": f["id"].split(".")[-1]})
-
-        data_set.append(temp_set)
-
-    return_dict = dict(dataSet=data_set)
-
-    return return_dict
-
-@register.filter("get_repo_stats")
-def get_repo_stats(repository_id=str()):
-    """
-    function
-    :param repository_id:
-    :return:
-    """
-
-    result = list()
-
-    schema = [x for x in Repository().get_schema().get("schema_dict") if x.get("show_in_table", True)]
-
-    # build db column projection
-    projection = [(x["id"].split(".")[-1], 1) for x in schema]
-
-    filter_by = dict(_id=str(repository_id))
-    if repository_id:
-        filter_by["_id"] = ObjectId(filter_by["_id"])
-
-    records = Repository().get_all_records_columns(projection=dict(projection),
-                                                   filter_by=filter_by)
-
-    if records:
-        for f in schema:
-            result.append(dict(label=f["label"], value=resolve_control_output(records[0], f)))
-
-    return result
-'''
-
 # @register.filter("get_submission_remote_url")
 
 
@@ -1076,7 +536,7 @@ def get_submission_remote_url(submission_id=str()):
     try:
         repository = Submission().get_repository_type(submission_id=submission_id)
     except (IndexError, AttributeError) as error:
-        Logger().error(error)
+        logger.error(error)
         result['status'] = 'error'
         result['message'] = 'Could not retrieve record'
         return result
@@ -1102,220 +562,6 @@ def get_submission_remote_url(submission_id=str()):
 
     return result
 
-
-'''
-@register.filter("get_submission_meta_repo")
-def get_submission_meta_repo(submission_id=str(), user_id=str()):
-    """
-    function returns metadata and repository details for a submission
-    :param submission_id:
-    :param user_id:
-    :return:
-    """
-
-    result = dict(status='success')
-
-    # specify filtering
-    filter_by = dict(_id=ObjectId(str(submission_id)))
-
-    # specify projection
-    query_projection = {
-        "_id": 1,
-        ""
-        "description_docs.stages": 1,
-        "description_docs.attributes": 1,
-        "repository_docs.name": 1,
-        "repository_docs.type": 1,
-        "repository_docs._id": 1,
-    }
-
-
-    doc = Submission().get_collection_handle().aggregate(
-        [
-            {"$addFields": {
-                "destination_repo_converted": {
-                    "$convert": {
-                        "input": "$destination_repo",
-                        "to": "objectId",
-                        "onError": 0
-                    }
-                },
-                "description_token_converted": {
-                    "$convert": {
-                        "input": "$description_token",
-                        "to": "objectId",
-                        "onError": 0
-                    }
-                }
-            }
-            },
-            {
-                "$lookup":
-                    {
-                        "from": "RepositoryCollection",
-                        "localField": "destination_repo_converted",
-                        "foreignField": "_id",
-                        "as": "repository_docs"
-                    }
-            },
-            {
-                "$lookup":
-                    {
-                        "from": "DescriptionCollection",
-                        "localField": "description_token_converted",
-                        "foreignField": "_id",
-                        "as": "description_docs"
-                    }
-            },
-            {
-                "$project": query_projection
-            },
-            {
-                "$match": filter_by
-            }
-        ])
-
-    records = cursor_to_list(doc)
-    submission_record = Submission().get_collection_handle().find_one({"_id": ObjectId(records[0]["_id"])})
-    if not records:
-        result['status'] = "error"
-        result['message'] = "Couldn't find submission record!"
-        return result
-
-    try:
-        description_record = records[0]['description_docs'][0]
-    except (IndexError, AttributeError) as error:
-        result['status'] = "error"
-        result['message'] = "Couldn't find related description bundle!"
-        return result
-
-    # get description template
-    attributes = description_record.get("attributes", dict())
-    dt_value = attributes.get("target_repository", dict()).get("deposition_context", str())
-    dt_label = [x['label'] for x in COPOLookup(data_source='repository_options').broker_data_source() if x['value'].lower() == dt_value.lower()]
-
-    if not dt_label:
-        result['status'] = "error"
-        result['message'] = "Description template not found or is invalid!"
-        return result
-
-    result['description_template'] = dt_label[0]
-
-    # get destination repository
-    try:
-        repository_record = records[0]['repository_docs'][0]
-    except (IndexError, AttributeError) as error:
-        repository_record = dict()
-
-    result["destination_repository_id"] = str(repository_record.get("_id", str()))
-
-    # get relevant user repositories given metadata template
-    user = User.objects.get(pk=user_id)
-    user_repo_ids = user.userdetails.repo_submitter
-    if user_repo_ids == None:
-        user_repo_ids = []
-    else:
-        user_repo_ids = {ObjectId(x) for x in list(user_repo_ids) if x}
-
-    repository_projection = [('name', 1), ('type', 1), ('templates', 1), ('url', 1)]
-    repository_schema = [x for x in Repository().get_schema().get("schema_dict") if
-                         x["id"].split(".")[-1] in [y[0] for y in repository_projection]]
-
-    user_repositories = cursor_to_list(Repository().get_collection_handle().find({"$and": [
-        {'deleted': helpers.get_not_deleted_flag()},
-        {'templates': {"$in": [dt_value]}},
-        {"$or": [
-            {"_id": {"$in": list(user_repo_ids)}},
-            {"visibility": 'public'}]}]},
-        dict(repository_projection)))
-
-    result['relevant_repositories'] = list()
-
-    is_destination_valid = False
-    for rec in user_repositories:
-        repo_data = dict()
-        repo_data["_id"] = str(rec["_id"])
-        repo_data["repo_type_unresolved"] = str(rec.get("type", str()))
-
-        if result["destination_repository_id"] == repo_data["_id"]:
-            is_destination_valid = True
-
-        for f in repository_schema:
-            f_id = f["id"].split(".")[-1]
-            repo_data[f_id] = resolve_control_output(rec, f)
-
-        result['relevant_repositories'].append(repo_data)
-
-    if is_destination_valid is False:  # assigned repository no longer valid for this user/submission
-        result["destination_repository_id"] = str()
-
-    return result
-'''
-'''
-@register.filter("get_destination_repo")
-def get_destination_repo(submission_id=str()):
-    """
-    function returns destination repository details for a submission
-    :param submission_id:
-    :return:
-    """
-
-    result = list()
-
-    repository_schema = [x for x in Repository().get_schema().get("schema_dict") if x.get("show_in_table", True)]
-    repository_projection = [(x["id"].split(".")[-1], 1) for x in repository_schema]
-
-    # specify filtering
-    filter_by = dict(_id=ObjectId(str(submission_id)))
-
-    # specify projection
-    query_projection = {'repository_docs.' + x[0]: x[1] for x in repository_projection}
-    query_projection['_id'] = 1
-
-    doc = Submission().get_collection_handle().aggregate(
-        [
-            {"$addFields": {
-                "destination_repo_converted": {
-                    "$convert": {
-                        "input": "$destination_repo",
-                        "to": "objectId",
-                        "onError": 0
-                    }
-                }
-            }
-            },
-            {
-                "$lookup":
-                    {
-                        "from": "RepositoryCollection",
-                        "localField": "destination_repo_converted",
-                        "foreignField": "_id",
-                        "as": "repository_docs"
-                    }
-            },
-            {
-                "$project": query_projection
-            },
-            {
-                "$match": filter_by
-            }
-        ])
-
-    records = cursor_to_list(doc)
-
-    if not records:
-        return result
-
-    try:
-        repository_record = records[0]['repository_docs'][0]
-    except (IndexError, AttributeError) as error:
-        return result
-    else:
-        for f in repository_schema:
-            result.append(dict(label=f["label"], value=resolve_control_output(repository_record, f)))
-
-    return result
-'''
 
 # @register.filter("generate_submission_datafiles_data")
 
@@ -1346,7 +592,7 @@ def generate_submission_datafiles_data(submission_id=str()):
     try:
         submission_record = Submission().get_record(submission_id)
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(dataSet=data_set, columns=columns)
 
     submission_record = Submission().get_record(submission_id)
@@ -1394,7 +640,7 @@ def generate_submission_accessions_data(submission_id=str()):
     try:
         repository = Submission().get_repository_type(submission_id=submission_id)
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(
             dataSet=data_set,
             columns=columns,
@@ -1408,7 +654,7 @@ def generate_submission_accessions_data(submission_id=str()):
             .find_one({'_id': ObjectId(submission_id)}, {"accessions": 1})
         )
     except Exception as e:
-        Logger().exception(e)
+        logger.exception(e)
         return dict(
             dataSet=data_set,
             columns=columns,
@@ -1545,24 +791,6 @@ def resolve_control_output_apply(data, args):
     return resolved_value
 
 
-'''
-def resolve_control_output_description(data, args):
-    key_split = "___0___"
-    st_key_split = args.id.split(key_split)
-
-    data = data['attributes'][st_key_split[0]][st_key_split[1]]
-
-    if args.get("type", str()) == "array":  # resolve array data types
-        resolved_value = list()
-        for d in data:
-            resolved_value.append(get_resolver(d, args))
-    else:  # non-array types
-        resolved_value = get_resolver(data, args)
-
-    return resolved_value
-'''
-
-
 def resolve_control_output(data_dict, elem):
     resolved_value = str()
 
@@ -1592,12 +820,6 @@ def get_resolver(data, elem):
         return ""
     func_map = dict()
     func_map["copo-characteristics"] = resolve_copo_characteristics_data
-    func_map["copo-environmental-characteristics"] = (
-        resolve_environmental_characteristics_data
-    )
-    func_map["copo-phenotypic-characteristics"] = (
-        resolve_phenotypic_characteristics_data
-    )
     func_map["copo-comment"] = resolve_copo_comment_data
     func_map["copo-multi-select"] = resolve_copo_multi_select_data
     func_map["copo-multi-select2"] = resolve_copo_multi_select_data
@@ -1613,7 +835,6 @@ def get_resolver(data, elem):
     func_map["datetime"] = resolve_datetime_data
     func_map["datafile-description"] = resolve_description_data
     func_map["date-picker"] = resolve_datepicker_data
-    func_map["copo-duration"] = resolve_copo_duration_data
     func_map["copo-datafile-id"] = resolve_copo_datafile_id_data
     func_map["copo_approval"] = resolve_copo_approval_data
     func_map["user_id"] = resolve_user_data
@@ -1757,40 +978,6 @@ def resolve_copo_characteristics_data(data, elem):
                 resolved_data.append(a)
 
     return resolved_data
-
-
-def resolve_environmental_characteristics_data(data, elem):
-    schema = d_utils.get_copo_schema("environment_variables")
-
-    resolved_data = list()
-
-    for f in schema:
-        if f.get("show_in_table", True):
-            a = dict()
-            if f["id"].split(".")[-1] in data:
-                a[f["id"].split(".")[-1]] = resolve_ontology_term_data(
-                    data[f["id"].split(".")[-1]], elem
-                )
-                resolved_data.append(a)
-
-    return resolved_data  # turn this casting off after merge
-
-
-def resolve_phenotypic_characteristics_data(data, elem):
-    schema = d_utils.get_copo_schema("phenotypic_variables")
-
-    resolved_data = list()
-
-    for f in schema:
-        if f.get("show_in_table", True):
-            a = dict()
-            if f["id"].split(".")[-1] in data:
-                a[f["id"].split(".")[-1]] = resolve_ontology_term_data(
-                    data[f["id"].split(".")[-1]], elem
-                )
-                resolved_data.append(a)
-
-    return resolved_data  # turn this casting off after merge
 
 
 def resolve_copo_comment_data(data, elem):
@@ -1982,21 +1169,6 @@ def resolve_user_data(data, elem):
     return resolved_value
 
 
-def resolve_copo_duration_data(data, elem):
-    schema = d_utils.get_copo_schema("duration")
-
-    resolved_data = list()
-
-    for f in schema:
-        if f.get("show_in_table", True):
-            # a = dict()
-            if f["id"].split(".")[-1] in data:
-                # a[f["label"]] = data[f["id"].split(".")[-1]]
-                resolved_data.append(f["label"] + ": " + data[f["id"].split(".")[-1]])
-
-    return resolved_data
-
-
 def resolve_copo_datafile_id_data(data, elem):
     resolved_data = dict()
 
@@ -2023,174 +1195,8 @@ def resolve_upper_text_data(data, elem):
 
 # @register.filter("generate_copo_profiles_counts")
 def generate_copo_profiles_counts(profiles=list()):
-    data_set = list()
-
-    for pr in profiles:
-        data_set.append(
-            dict(
-                profile_id=str(pr["_id"]),
-                counts=ProfileInfo(str(pr["_id"])).get_counts(),
-            )
-        )
-    return data_set
-
-
-# @register.filter("lookup_info")
-def lookup_info(val):
-    if val in lkup.UI_INFO.keys():
-        return lkup.UI_INFO[val]
-    return ""
-
-
-"""
-def get_fields_list(field_id):
-    key_split = field_id.split(".")
-
-    new_dict = DataSchemas.get_ui_template(field_id.split(".")[0].upper())
-
-    for kp in key_split[:-1]:
-        if kp in new_dict:
-            new_dict = new_dict[kp]
-
-    return new_dict["fields"]
-"""
-
-
-# @register.filter("id_to_class")
-def id_to_class(val):
-    return val.replace(".", "_")
-
-
-def generate_figshare_oauth_html():
-    elem = {'label': 'Figshare', 'control': 'oauth_required'}
-    do_tag(elem)
-
-
-def get_ols_url():
-    req = d_utils.get_current_request()
-    protocol = req.META['wsgi.url_scheme']
-    r = req.build_absolute_uri()
-    ols_url = (
-        protocol
-        + '://'
-        + d_utils.get_current_request().META['HTTP_HOST']
-        + reverse('copo:ajax_search_ontology')
-    )
-
-    return ols_url
-
-
-def do_tag(the_elem, default_value=None):
-    elem_id = the_elem["id"]
-    try:
-        copo_module = elem_id.split('.')[1]
-        field_type = elem_id.rsplit('.', 1)[1]
-    except:
-        pass
-    elem_label = the_elem["label"]
-    elem_help_tip = the_elem["help_tip"]
-    div_id = uuid4()
-
-    # try and get elem_class - this can be used as a hook for the form item in javascript
-    try:
-        elem_class = the_elem["additional_class"]
-    except:
-        elem_class = ''
-
-    # get url of ols lookup for ontology fields
-    ols_url = get_ols_url()
-
-    if default_value is None:
-        elem_value = the_elem["default_value"]
-    else:
-        elem_value = default_value
-
-    elem_control = the_elem["control"].lower()
-    option_values = ""
-    html_tag = ""
-
-    html_all_tags = HTML_TAGS
-
-    if (elem_control == "select" or elem_control == "copo-multi-select") and the_elem[
-        "option_values"
-    ]:
-        for ov in the_elem["option_values"]:
-            if isinstance(ov, str):
-                sv = ov
-                sl = ov
-            elif isinstance(ov, dict):
-                sv = ov['value']
-                sl = ov['label']
-
-            selected = ""
-            if elem_value:
-                if elem_control == "select" and elem_value == sv:
-                    selected = "selected"
-                elif elem_control == "copo-multi-select" and sv in elem_value.split(
-                    ","
-                ):
-                    selected = "selected"
-            option_values += (
-                "<option value='{sv!s}' {selected!s}>{sl!s}</option>".format(**locals())
-            )
-
-    if elem_control == "copo-multi-search" and the_elem["elem_json"]:
-        elem_json = json.dumps(the_elem["elem_json"])
-
-    if the_elem["hidden"] == "true":
-        html_tag = html_all_tags["hidden"].format(**locals())
-    else:
-        if elem_control in [x.lower() for x in list(html_all_tags.keys())]:
-            if (
-                elem_control == "ontology term"
-                or elem_control == "characteristic/factor"
-            ):
-                v = ''
-                termAccession = ''
-                termSource = ''
-                annotationValue = ''
-                value = ''
-                unit = ''
-                if isinstance(elem_value, list):
-                    elem_value = elem_value[0]
-
-                if isinstance(elem_value, dict):
-                    if "key" in elem_value:
-                        annotationValue = elem_value["key"]
-                    if "termSource" in elem_value:
-                        termSource = elem_value["termSource"]
-                    if "termAccession" in elem_value:
-                        termAccession = elem_value["termAccession"]
-                    if "value" in elem_value:
-                        value = elem_value["value"]
-                    if "unit" in elem_value:
-                        unit = elem_value["unit"]
-                    if "annotationValue" in elem_value:
-                        annotationValue = elem_value["annotationValue"]
-                elif isinstance(elem_value, str):
-                    annotationValue = elem_value
-
-            html_tag = html_all_tags[elem_control].format(**locals())
-
-    return html_tag
-
-
-'''
-@register.filter("partial_submission_bannerpartial_submission_banner")
-def do_partial_submission_banner(val):
-    html = ''
-    if val is None:
-        pass
-    else:
-        html = '<div class="page-header warning-banner">' \
-               '<div class="icon">' \
-               '<i class="fa fa-cloud-upload fa-4x"></i>' \
-               '</div>' \
-               '<div class="resume-text">' \
-               '<h3 class="h3">Resume Submission?</h3>' \
-               'It looks like you were in the middle of a submission. <a href="' + val[0][
-                   'url'] + '"> Click here to resume</a>' \
-                            '</div>' \
-                            '</div>'
-    return format_html(html)
-'''
+    counts = ProfileInfo.get_profiles_counts(profiles)
+    return [
+        dict(profile_id=str(p['_id']), counts=counts.get(str(p['_id']), {}))
+        for p in profiles
+    ]

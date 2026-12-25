@@ -3,16 +3,16 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from rest_framework import status
 
+from common.dal.assembly_da import Assembly
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
-from common.s3.s3Connection import S3Connection
-from common.utils.helpers import notify_assembly_status
-from common.validators.ena_validators.validation_messages import MESSAGES
+from common.repositories.ena.validation_messages import MESSAGES
+from common.s3.s3_connection import S3Connection
+from common.utils.notifications import notify_assembly_status
 from src.apps.copo_core.views import web_page_access_checker
 
 from .forms import AssemblyForm
-from .utils import EnaAssembly
-from .utils.da import Assembly
+from .utils import ena_assembly as assembly_utils
 
 
 @login_required
@@ -94,10 +94,10 @@ def ena_assembly(request, profile_id, assembly_id=None):
                 action="show",
                 html_id="loading_span",
             )
-            # EnaAssembly.upload_assembly_files(files)
+            # assembly_utils.upload_assembly_files(files)
             assembly_id = request.POST.get("assembly_id", "")
 
-            sub_result = EnaAssembly.validate_assembly(
+            sub_result = assembly_utils.validate_assembly(
                 formdata, profile_id, assembly_id
             )
             if sub_result.get("error", ""):

@@ -1,21 +1,19 @@
 import json
 import pickle
-from datetime import datetime
 from io import BytesIO
 
-import jsonpickle
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from rest_framework import status
 
 from common.dal.sample_da import Sample
 from common.utils import html_tags_utils as htags
-from common.utils.logger import Logger
+from common.utils.helpers import get_datetime
+from common.utils.json_encoder import JsonEncoder
+from common.utils.logger import logger
 
 from .utils.da import ValidationQueue
-from .utils.Dtol_Spreadsheet import DtolSpreadsheet
-
-l = Logger()
+from .utils.dtol_spreadsheet import DtolSpreadsheet
 
 
 @login_required
@@ -37,7 +35,7 @@ def sample_spreadsheet(request, report_id=""):
             "Unrecognised file format for spreadsheet. "
             "File format should be either <strong>.xls</strong>, <strong>.xlsx</strong> or <strong>.csv</strong>."
         )
-        l.log(msg)
+        logger.log(msg)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=msg)
 
     if dtol.load_manifest(m_format=fmt):
@@ -56,7 +54,7 @@ def sample_spreadsheet(request, report_id=""):
                 "schema_validation_status": "pending",
                 "taxon_validation_status": "pending",
                 "err_msg": [],
-                "time_added": datetime.utcnow(),
+                "time_added": get_datetime(),
                 "file_name": name,
                 "isupdate": False,
                 "report_id": report_id,
@@ -102,8 +100,7 @@ def create_spreadsheet_samples(request):
         da_object=Sample(profile_id=request.session["profile_id"]),
     )
     context["component"] = "sample"
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(status=200, content=out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -120,5 +117,4 @@ def update_spreadsheet_samples(request):
         profile_id=profile_id, da_object=Sample(profile_id=profile_id)
     )
     context["component"] = "sample"
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(status=200, content=out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)

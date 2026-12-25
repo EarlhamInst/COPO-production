@@ -6,10 +6,10 @@ from django.conf import settings
 from django.core.management import BaseCommand
 
 import common.dal.sample_da as da
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
 from common.utils import helpers
-from src.apps.copo_dtol_submission.utils.Dtol_Submission import (
+from src.apps.copo_dtol_submission.utils.dtol_submission import (
     build_bundle_sample_xml,
     build_specimen_sample_xml,
     update_bundle_sample_xml,
@@ -173,14 +173,3 @@ class Command(BaseCommand):
             return False
 
         os.remove(fileis)
-
-    '''def update_samplexml(self, registered_sample, accession):
-        #only thing to update in ENA is taxon ID #TODO change this function
-        doc = ET.fromstring(registered_sample)
-        tree = ET.ElementTree(doc)
-
-
-        ET.dump(tree)
-        tree.write(open(accession + ".xml", 'w'), encoding='unicode')
-
-        self.modify_sample(accession)'''

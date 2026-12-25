@@ -10,11 +10,9 @@ from django.dispatch import receiver
 from django.utils import timezone
 from tinymce.models import HTMLField
 
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .storage import OverwriteStorage
-
-lg = Logger()
 
 
 def default_news_image():
@@ -27,16 +25,18 @@ def news_image_upload_path(instance, filename):
 
 
 def delete_news_images_directory_content():
-    media_directory = os.path.join('media', 'news_images')
+    media_directory = os.path.join(settings.MEDIA_ROOT, 'news_images')
 
     try:
         if os.path.exists(media_directory):
             shutil.rmtree(media_directory)
-            lg.log(f'Successfully deleted directory: {media_directory}')
+            logger.log(f'Successfully deleted directory: {media_directory}')
         else:
-            lg.log(f'Directory does not exist: {media_directory}')
+            logger.log(f'Directory does not exist: {media_directory}')
     except Exception as e:
-        lg.exception(f'Error deleting directory content: {media_directory}:  {str(e)}')
+        logger.exception(
+            f'Error deleting directory content: {media_directory}:  {str(e)}'
+        )
 
 
 class NewsCategory(models.Model):
@@ -122,7 +122,7 @@ class News(models.Model):
         try:
             for news in news_objects:
                 news_images_directory = os.path.join(
-                    'media', 'news_images', str(news.pk)
+                    settings.MEDIA_ROOT, 'news_images', str(news.pk)
                 )
                 if os.path.exists(news_images_directory):
                     if os.listdir(os.path.join(news_images_directory)):
@@ -130,11 +130,11 @@ class News(models.Model):
                             if file != os.path.basename(news.news_image.name):
                                 os.remove(os.path.join(news_images_directory, file))
                 else:
-                    lg.error(
+                    logger.error(
                         f'News images directory does not exist for news article with ID: {news.pk}'
                     )
         except Exception as e:
-            lg.exception(f'Error deleting unwanted news images: {str(e)}')
+            logger.exception(f'Error deleting unwanted news images: {str(e)}')
 
 
 @receiver(post_save, sender=News)
@@ -169,10 +169,10 @@ def move_image(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=News)
 def delete_associated_news_images_media_directory(sender, instance, **kwargs):
-    news_images_directory = os.path.join('media', 'news_images', str(instance.pk))
+    news_images_directory = os.path.join(settings.MEDIA_ROOT, 'news_images', str(instance.pk))
 
     try:
         if os.path.exists(news_images_directory):
             shutil.rmtree(news_images_directory)
     except Exception as e:
-        lg.exception(f'Error deleting directory: {news_images_directory} {str(e)}')
+        logger.exception(f'Error deleting directory: {news_images_directory} {str(e)}')

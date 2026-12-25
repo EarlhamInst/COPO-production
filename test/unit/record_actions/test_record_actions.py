@@ -1,6 +1,8 @@
 """
 Apps add their own record actions (tasks posted to `copo_forms`) with
 `register_record_action`, so COPO's own action list names none of them.
+
+To execute these tests, run: $ pytest test/unit/record_actions/test_record_actions.py
 """
 
 import json
@@ -9,7 +11,7 @@ from unittest import mock
 import pytest
 from django.test import RequestFactory
 
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
 from src.apps.copo_core import record_actions, views
 
 

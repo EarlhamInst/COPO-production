@@ -21,12 +21,11 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.formula import ArrayFormula
 
 from common.dal.profile_da import Profile
-from common.ena_utils.generic_helper import notify_singlecell_status
-from common.utils.logger import Logger
-from src.apps.copo_schema_submission.utils.da import Schemas
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
-    SinglecellschemasSpreadsheet,
+from common.dal.schema_da import Schemas
+from common.utils.notifications import notify_schema_status
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
+    DefaultSchemaSpreadsheet,
 )
 
 from .constants import (
@@ -159,7 +158,7 @@ def get_pending_batch_samples(profile, batch_id, schemas):
     ]
 
 
-class EDPSchemaHandler(SingleCellSchemasHandler):
+class EDPSchemaHandler(DefaultSchemaHandler):
     sample_name_field = SUBMITTER_SAMPLE_REFERENCE
 
     # A LIMS manifest only needs the batch's samples to have been
@@ -220,18 +219,18 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
     def write_manifest(
         self,
-        singlecell_schema,
+        schema_definition,
         profile_id=None,
         checklist_id=None,
-        singlecell=None,
+        schema_record=None,
         file_path=None,
         format='xlsx',
         request=None,
     ):
-        schema_name = singlecell_schema['name']
-        schemas = singlecell_schema['schemas']
-        checklists = singlecell_schema['checklists']
-        # component_names = singlecell_schema["components"]
+        schema_name = schema_definition['name']
+        schemas = schema_definition['schemas']
+        checklists = schema_definition['checklists']
+        # component_names = schema_definition["components"]
 
         # LIMS manifests are only generated for a profile's batch of samples so,
         # unlike other schemas, no blank manifest file is written when the
@@ -354,9 +353,9 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
 
                 component_data_df = pd.DataFrame()
 
-                if singlecell is not None:
+                if schema_record is not None:
                     component_data_df = pd.DataFrame.from_records(
-                        singlecell['components'].get(component_name, [])
+                        schema_record['components'].get(component_name, [])
                     )
 
                 worksheet_helper_current_row += 1
@@ -385,7 +384,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
                 component_schema_df[CHOICE] = component_schema_df[
                     component_schema_df[TERM_TYPE].isin(['enum', 'suggested_enum'])
                 ][TERM_NAME].apply(
-                    lambda x: singlecell_schema.get('enums', []).get(x, [])
+                    lambda x: schema_definition.get('enums', []).get(x, [])
                 )
 
                 cell_component_title = worksheet_helper.cell(
@@ -641,14 +640,14 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         workbook.save(file_path)
 
     def carry_over_existing_rows(
-        self, profile_id, schemas, existing_record, singlecell_record
+        self, profile_id, schemas, existing_record, schema_record
     ):
         # Keep the rows of samples that have already been submitted to the Sapio's LIMS that a
         # downloaded manifest leaves out after the sample count has been increased
         for component_name, existing_component_data in existing_record[
             'components'
         ].items():
-            component_data_df = singlecell_record['components'].get(component_name)
+            component_data_df = schema_record['components'].get(component_name)
 
             if component_data_df is None or not existing_component_data:
                 continue
@@ -665,7 +664,7 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
             rows_to_keep_df = rows_to_keep_df[
                 [c for c in component_data_df.columns if c in rows_to_keep_df.columns]
             ]
-            singlecell_record['components'][component_name] = (
+            schema_record['components'][component_name] = (
                 pd.concat([rows_to_keep_df, component_data_df], ignore_index=True)
                 .astype(object)
                 .fillna('')
@@ -696,15 +695,15 @@ class EDPSchemaHandler(SingleCellSchemasHandler):
         ]
 
 
-class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
+class EDPSchemaSpreadsheet(DefaultSchemaSpreadsheet):
     def load_manifest(self, m_format):
         self.data = {}
         if self.profile_id is not None:
-            notify_singlecell_status(
+            notify_schema_status(
                 data={'profile_id': self.profile_id},
                 msg='Loading...',
                 action='info',
-                html_id=self.component_info,
+                html_id=self.info_html_id,
                 checklist_id=self.checklist_id,
             )
             workbook = load_workbook(self.file, data_only=True)
@@ -722,7 +721,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
 
             # The study ID must be one of the profile's batches' study IDs
             if not batch:
-                notify_singlecell_status(
+                notify_schema_status(
                     data={'profile_id': self.profile_id},
                     msg=(
                         MESSAGES['incorrect_project_id'].format(study_id=study_id)
@@ -730,7 +729,7 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                         else MESSAGES['missing_project_id']
                     ),
                     action='error',
-                    html_id=self.component_info,
+                    html_id=self.info_html_id,
                     checklist_id=self.checklist_id,
                 )
                 return False
@@ -751,11 +750,11 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                 if sheetname in REQUIRED_LIMS_MANIFEST_WORKSHEETS:
                     continue
                 if sheetname not in self.schemas:
-                    notify_singlecell_status(
+                    notify_schema_status(
                         data={'profile_id': self.profile_id},
                         msg=MESSAGES['invalid_worksheet_in_manifest'].format(sheet_name=sheetname),
                         action='error',
-                        html_id=self.component_info,
+                        html_id=self.info_html_id,
                         checklist_id=self.checklist_id,
                     )
                     return False
@@ -820,13 +819,13 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                     and str(reference).strip() != submitted_references[str(sample_id)]
                 )
                 if changed_references:
-                    notify_singlecell_status(
+                    notify_schema_status(
                         data={'profile_id': self.profile_id},
                         msg=MESSAGES['submitter_sample_reference_changed'].format(
                             sample_ids=', '.join(changed_references)
                         ),
                         action='error',
-                        html_id=self.component_info,
+                        html_id=self.info_html_id,
                         checklist_id=self.checklist_id,
                     )
                     return False
@@ -845,14 +844,14 @@ class EDPSchemaSpreadsheet(SinglecellschemasSpreadsheet):
                     if str(sample_id).strip() and str(sample_id) not in batch_sample_ids
                 )
                 if samples_not_in_batch:
-                    notify_singlecell_status(
+                    notify_schema_status(
                         data={'profile_id': self.profile_id},
                         msg=MESSAGES['samples_not_in_batch'].format(
                             study_id=study_id,
                             sample_ids=', '.join(samples_not_in_batch),
                         ),
                         action='error',
-                        html_id=self.component_info,
+                        html_id=self.info_html_id,
                         checklist_id=self.checklist_id,
                     )
                     return False

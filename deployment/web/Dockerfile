@@ -59,7 +59,8 @@ COPY . /code/
 RUN mkdir -p /copo/tools/reposit/ena_cli && \
     wget -O /copo/tools/reposit/ena_cli/webin-cli.jar https://github.com/enasequence/webin-cli/releases/download/11.0.0/webin-cli-11.0.0.jar
 
-# add aspera client to path
+# Add Aspera client to the path.
+# It relates to `ASPERA_PATH` environment variable in the Docker compose files.
 COPY ./shared_tools/reposit/.aspera/ /root/.aspera/
 ENV PATH="/root/.aspera/cli/bin:$PATH"
 

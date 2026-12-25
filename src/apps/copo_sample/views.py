@@ -11,21 +11,22 @@ from pymongo import ReturnDocument
 from common.dal.copo_da import EnaChecklist
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet, write_manifest
+from common.repositories.ena.checklists import (
+    EnaChecklistSpreadsheet,
+    write_manifest,
+)
 from common.utils.helpers import (
     get_datetime,
     get_group_membership_as_string,
     get_not_deleted_flag,
     map_to_dict,
 )
-from common.utils.logger import Logger
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils import copo_sample
-
-l = Logger()
 
 
 @login_required
@@ -89,7 +90,7 @@ def sample_manifest_validate(request, profile_id):
 @web_page_access_checker
 def parse_sample_spreadsheet(request):
     profile_id = request.session["profile_id"]
-    # ghlper.notify_read_status(data={"profile_id": profile_id}, msg="Loading", action="info",
+    # notify_read_status(data={"profile_id": profile_id}, msg="Loading", action="info",
     #                        max_ellipsis_length=3, html_id="sample_info")
 
     # method called by rest
@@ -98,14 +99,6 @@ def parse_sample_spreadsheet(request):
     name = file.name
 
     required_validators = []
-    """
-    required = dict(globals().items())["required_validators"]
-    for element_name in dir(required):
-        element = getattr(required, element_name)
-        if inspect.isclass(element) and issubclass(element, Validator) and not element.__name__ == "Validator":
-            required_validators.append(element)
-    """
-
     # The profile's type can add validators and fields
     # for the samples the manifest creates
     profile = Profile().get_record(profile_id) or {}
@@ -118,7 +111,7 @@ def parse_sample_spreadsheet(request):
         return HttpResponse(status=400, content=upload['error'])
 
     required_validators.extend(upload['validators'])
-    ena = EnaCheckListSpreadsheet(
+    ena = EnaChecklistSpreadsheet(
         file=file,
         checklist_id=checklist_id,
         component="sample",
@@ -135,9 +128,9 @@ def parse_sample_spreadsheet(request):
         )
 
     if ena.load_manifest(fmt):
-        l.log("Sample manifest loaded")
+        logger.log("Sample manifest loaded")
         if ena.validate():
-            ghlper.notify_read_status(
+            notify_read_status(
                 data={"profile_id": profile_id},
                 msg="Spreadsheet is valid. Please click <b>Finish</b> to complete the upload.",
                 action="success",
@@ -196,7 +189,7 @@ def save_sample_records(request):
 
         sample = sample_map.get(s["Sample"], None)
         if sample and sample.get("status", "pending") == "sending":
-            ghlper.notify_read_status(
+            notify_read_status(
                 data={"profile_id": profile_id},
                 msg=f'sample ({sample["name"]} ) is being submitted, please update it later',
                 action="error",
@@ -229,25 +222,6 @@ def save_sample_records(request):
         sample["date_modified"] = dt
         sample["updated_by"] = uid
         sample["error"] = ""
-
-        """
-        if not sample or sample.get("organism","") != s["Organism"]:
-            source = dict()
-            tax_id = organism_map.get(s["Organism"], None)
-            source_id = source_map.get(s["Organism"], None)
-            if not tax_id:
-                curl_cmd = "curl " + \
-                        f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/scientific-name/" + s["Organism"].replace(" ", "%20")
-                receipt = subprocess.check_output(curl_cmd, shell=True)
-                # ToDo - exit if species not found
-                print(receipt)
-                taxinfo = json.loads(receipt.decode("utf-8"))
-                tax_id = taxinfo[0]["taxId"]
-                organism_map[s["Organism"]] = tax_id
-                
-            sample["taxon_id"] = tax_id
-            # create associated sample
-        """
 
         # sample["checklist_id"] = request.session["checklist_id"]
 

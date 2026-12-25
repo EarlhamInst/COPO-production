@@ -8,6 +8,8 @@ with the handler registered for it so, a schema with its own handler
 every schema spreadsheet has the same worksheets. A missing optional
 worksheet is logged as a warning and read as empty while a missing required one
 (like `checklists` and `data`) is logged as an error and stops the load.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_schema_updates_and_sheets.py
 '''
 
 from io import BytesIO
@@ -21,8 +23,8 @@ from common.schemas.schema_handlers import base, registry
 from common.schemas.schema_handlers.base import SchemaHandler
 from common.schemas.schema_handlers.registry import register_schema_classes
 from common.schemas.schema_handlers.update import update_all_schemas
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
 )
 
 
@@ -72,7 +74,7 @@ def logged_warnings(log):
 
 
 def test_schema_with_every_worksheet_is_parsed_without_warnings():
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = PlainHandler()._parse_schemas('TEST', schema_workbook())
 
     log.assert_not_called()
@@ -93,7 +95,7 @@ def test_schema_with_every_worksheet_is_parsed_without_warnings():
     ],
 )
 def test_missing_optional_worksheet_is_logged_and_read_as_empty(sheet, key):
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = PlainHandler()._parse_schemas('TEST', schema_workbook(drop=[sheet]))
 
     assert schema[key] == {}
@@ -107,7 +109,7 @@ def test_missing_optional_worksheet_is_logged_and_read_as_empty(sheet, key):
 
 @pytest.mark.parametrize('sheet', ['checklists', 'data'])
 def test_missing_required_worksheet_is_logged_as_an_error_and_stops_the_load(sheet):
-    with mock.patch.object(base.l, 'error') as error, pytest.raises(
+    with mock.patch.object(base.logger, 'error') as error, pytest.raises(
         Exception, match=f"Schema TEST: required worksheet '{sheet}' is missing"
     ):
         PlainHandler()._parse_schemas('TEST', schema_workbook(drop=[sheet]))
@@ -126,7 +128,7 @@ def test_subclass_can_use_other_worksheet_names():
         }
 
     workbook = schema_workbook(rename={'allowed_values': 'enums', 'data': 'terms'})
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = RenamedHandler()._parse_schemas('TEST', workbook)
 
     log.assert_not_called()
@@ -138,7 +140,7 @@ def test_worksheet_set_to_none_is_read_as_empty_without_a_warning():
     class NoStandardsHandler(PlainHandler):
         schema_sheets = {**SchemaHandler.schema_sheets, 'standards': None}
 
-    with mock.patch.object(base.l, 'log') as log:
+    with mock.patch.object(base.logger, 'log') as log:
         schema = NoStandardsHandler()._parse_schemas(
             'TEST', schema_workbook(drop=['standards'])
         )
@@ -148,7 +150,7 @@ def test_worksheet_set_to_none_is_read_as_empty_without_a_warning():
 
 
 def test_single_cell_handler_uses_the_default_worksheet_names():
-    assert SingleCellSchemasHandler.schema_sheets == SchemaHandler.schema_sheets
+    assert DefaultSchemaHandler.schema_sheets == SchemaHandler.schema_sheets
 
 
 # Updating schemas
@@ -180,7 +182,7 @@ def test_each_schema_is_updated_by_its_own_handler(isolated_registry):
         update_all_schemas()
 
     assert calls == [
-        (SingleCellSchemasHandler, 'COPO_SINGLE_CELL', 'single_cell.xlsx', '0.5'),
+        (DefaultSchemaHandler, 'COPO_SINGLE_CELL', 'single_cell.xlsx', '0.5'),
         (OtherHandler, 'OTHER_SCHEMA', 'other.xlsx', '1.0'),
     ]
 

@@ -1,3 +1,9 @@
+'''
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_singlecell_submission_journey.py
+Add `--headed` to run them live i.e. see the tests live.
+Add `-e` to include the tests marked `external`.
+'''
+
 import json
 import os
 import re
@@ -35,7 +41,7 @@ SINGLECELL_MANIFEST = os.path.join(
 )
 # Every file name the manifest's data row puts in a term_type=="file" column
 # across the `file`, `expression_data_file` and `analysis_derived_data` worksheets.
-# submit_singlecell() hard-errors ("missing from storage") if any one of them
+# submit_schema_record() hard-errors ("missing from storage") if any one of them
 # isn't already an object in the profile's bucket, so this list must track
 # the manifest exactly.
 SINGLECELL_DATA_FILES = [
@@ -112,7 +118,7 @@ def _poll_singlecell_study_accession(
     # 'pending' with error_<repository> set, so a failure fails this poll
     # straight away rather than waiting for the timeout.
     code = (
-        "from src.apps.copo_schema_submission.utils.da import SchemaRecords\n"
+        "from common.dal.schema_da import SchemaRecords\n"
         f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='COPO_SINGLE_CELL').execute_query({{'profile_id': {profile_id!r}}})\n"
         "study = {}\n"
         "for r in records:\n"
@@ -152,7 +158,7 @@ def _zenodo_sandbox_shell(code):
     # ZENODOURL says (see ZENODO_SANDBOX_URL). ZENODOTOKEN is inherited, so
     # it must be a sandbox token -- the same one the app under test uses.
     return _run_django_shell(
-        "from src.apps.copo_schema_submission.utils.zenodo.deposition import Zenodo_deposition\n"
+        "from src.apps.copo_schema_submission.utils.zenodo.deposition import ZenodoDeposition\n"
         + code,
         env={"ZENODOURL": ZENODO_SANDBOX_URL},
     )
@@ -162,7 +168,7 @@ def _read_zenodo_deposition(deposition_id):
     # ZenodoClient.do_get() prints the URL it calls, so pick out the marker line.
     out = _zenodo_sandbox_shell(
         "import json\n"
-        f"d = Zenodo_deposition().read(_id={deposition_id!r})\n"
+        f"d = ZenodoDeposition.read(_id={deposition_id!r})\n"
         "print('POLL_RESULT:' + json.dumps({'state': d.get('state'), "
         "'files': [f['filename'] for f in d.get('files', [])]}))\n"
     )
@@ -175,7 +181,7 @@ def _read_zenodo_deposition(deposition_id):
 def _delete_zenodo_draft(deposition_id):
     # Only unpublished drafts can be deleted; the test never publishes, so
     # this keeps repeated runs from piling up drafts in the sandbox account.
-    _zenodo_sandbox_shell(f"Zenodo_deposition().delete(_id={deposition_id!r})\n")
+    _zenodo_sandbox_shell(f"ZenodoDeposition.delete(_id={deposition_id!r})\n")
 
 
 def _click_singlecell_study_action(page, action):
@@ -196,7 +202,7 @@ def _click_singlecell_study_action(page, action):
 
 
 def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
-    page: Page, ena_dev_sandbox
+    page: Page, ena_public_samples
 ):
     # Entirely local/synchronous — no real ENA or Zenodo submissions. See
     # test_singlecell_ena_submission_journey / test_singlecell_zenodo_submission_journey
@@ -255,7 +261,7 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
     page.wait_for_timeout(1000)
 
     with page.expect_response(
-        lambda r: "parse_singlecell_spreadsheet" in r.url, timeout=60000
+        lambda r: "parse_schema_spreadsheet" in r.url, timeout=60000
     ) as response_info:
         upload_manifest(page, SINGLECELL_MANIFEST)
     response = response_info.value
@@ -404,7 +410,7 @@ def _prepare_singlecell_study(page, tmp_path, title):
     page.wait_for_load_state("networkidle")
 
     # Submission gates on the referenced data files actually existing in
-    # the profile's S3/MinIO bucket (copo_single_cell.py's
+    # the profile's S3/MinIO bucket (copo_schema.py's
     # check_s3_bucket_for_files(), matched by literal filename against what
     # the manifest's file/expression_data_file sheets reference) -- saving
     # the manifest only registers a DataFile record, it doesn't upload
@@ -446,7 +452,7 @@ def _prepare_singlecell_study(page, tmp_path, title):
     # table. Must scope the click to the study tab's own button.
     #
     # No manual row click needed: on every `posttablerefresh`, the study
-    # tab's own JS (copo_single_cell.js) auto-selects the first row via a
+    # tab's own JS (copo_schema.js) auto-selects the first row via a
     # synthetic click *if nothing is already selected*
     # (`current_study_id == ''`) -- so with only one study, DataTables'
     # Select state should already show it selected once the table settles.
@@ -526,7 +532,7 @@ def test_singlecell_zenodo_submission_journey(page: Page, tmp_path, ena_dev_sand
     title = "External Zenodo Submission Journey Profile"
     profile_id = _prepare_singlecell_study(page, tmp_path, title)
 
-    # No credentials popup modal will appear here because `copo_single_cell.js`
+    # No credentials popup modal will appear here because `copo_schema.js`
     # only shows it for ENA
     with page.expect_response(lambda r: "copo_forms" in r.url, timeout=30000) as ri:
         _click_singlecell_study_action(page, "submit_singlecell_zenodo")

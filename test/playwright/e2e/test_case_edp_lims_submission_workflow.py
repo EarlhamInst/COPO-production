@@ -54,7 +54,7 @@ def _sapio_field_mapping(expected):
     # (e.g. 'UK-GDPR' -> 'GDPR') with the adapter's own _to_sapio_value().
     code = (
         'import json\n'
-        'from src.apps.copo_schema_submission.utils.da import Schemas\n'
+        'from common.dal.schema_da import Schemas\n'
         'from src.apps.ei_edp.utils.lims.sapio.adapter import _to_sapio_value\n'
         f'expected = json.loads({json.dumps(expected, default=str)!r})\n'
         f"schema = Schemas().get_schema(schema_name='EI_EDP', target_id={EDP_CHECKLIST!r})\n"
@@ -204,7 +204,7 @@ def test_edp_samples_submitted_in_batches(
     )
     response = upload_lims_manifest(page, profile_id, changed_manifest)
     assert response.status == 400
-    expect(page.locator('#singlecell_info')).to_contain_text(
+    expect(page.locator('#schema_info')).to_contain_text(
         "The 'Submitter Sample Reference' field of a submitted sample cannot be changed. "
         f"Please restore the original 'Submitter Sample Reference' value of these samples: {first_sample_id}.",
         timeout=30000,

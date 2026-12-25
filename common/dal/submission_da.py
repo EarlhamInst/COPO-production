@@ -1,28 +1,59 @@
 from datetime import datetime, timedelta
 
-import pymongo.errors as pymongo_errors
-from bson import ObjectId, json_util
-from django.conf import settings
+from bson import ObjectId
 from django_tools.middlewares import threadlocal as ThreadLocal
 
 from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
 from common.schema_versions.lookup.dtol_lookups import (
     NON_SAMPLE_ACCESSION_TYPES,
 )
-from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .copo_base_da import DAComponent
-from .copo_da import DataFile, EnaFileTransfer
+from .copo_da import EnaFileTransfer
 from .sample_da import Sample
 
-lg = Logger()
+
+# What is needed to work out which Webin account
+# to use for a submission for the projection of a query.
+ACCOUNT_FIELDS = {
+    'submitter': 1,
+    'credential_source': 1,
+    'ena_accounts': 1,
+    'accessions.project': 1,
+    'accessions.sample': 1,
+}
+
+
+def current_submitter():
+    '''The fields that record who is submitting for `$set` on a submission.
+
+    The Celery tasks that send a submission to ENA read them to log in with the
+    submitter's own Webin account or with COPO's if the user has not saved one,
+    unless something was already registered at ENA from another account.
+    '''
+    user = ThreadLocal.get_current_user()
+    if not user or not user.id:
+        return dict()
+    return dict(submitter=user.id, credential_source='user')
 
 
 class Submission(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Submission, self).__init__(profile_id, "submission")
+
+    def record_submitter(self, sub_id):
+        submitter = current_submitter()
+        if submitter:
+            self.get_collection_handle().update_one(
+                {'_id': ObjectId(sub_id)}, {'$set': submitter}
+            )
+
+    def save_ena_account(self, sub_id, key, account):
+        self.get_collection_handle().update_one(
+            {'_id': ObjectId(sub_id)}, {'$set': {f'ena_accounts.{key}': account}}
+        )
 
     def dtol_sample_processed(self, sub_id, submission_id):
         self.update_dtol_sample(sub_id, [], submission_id, "bioimage_pending")
@@ -92,9 +123,18 @@ class Submission(DAComponent):
             },
         )
 
-    def update_submission_async(self, sub_id, href, sample_ids, submission_id):
+    def update_submission_async(
+        self, sub_id, href, sample_ids, submission_id, ena_account
+    ):
+        # `ena_account` is the account the samples were sent from.
+        # ENA only returns the receipt to that account.
         sub_handle = self.get_collection_handle()
-        submission = {'id': submission_id, 'sample_ids': sample_ids, 'href': href}
+        submission = {
+            'id': submission_id,
+            'sample_ids': sample_ids,
+            'href': href,
+            'ena_account': ena_account,
+        }
         sub_handle.update_one(
             {"_id": ObjectId(sub_id)},
             {
@@ -113,13 +153,6 @@ class Submission(DAComponent):
                 "deleted": helpers.get_not_deleted_flag(),
             },
             {"_id": 1, "submission": 1, "profile_id": 1, "dtol_specimen": 1},
-        )
-        return cursor_to_list(sub)
-
-    def get_dtol_samples_in_biostudy(self, study_ids):
-        sub = self.get_collection_handle().find(
-            {"accessions.study_accessions.bioProjectAccession": {"$in": study_ids}},
-            {"accessions": 1, "_id": 0},
         )
         return cursor_to_list(sub)
 
@@ -159,7 +192,7 @@ class Submission(DAComponent):
                 # submission retry time has elapsed so re-add to list
                 out.append(s)
                 self.update_submission_modified_timestamp(s["_id"])
-                lg.error(
+                logger.error(
                     "ADDING STALLED BIOIMAGE SUBMISSION "
                     + str(s["_id"])
                     + "BACK INTO QUEUE - copo_da:1083"
@@ -197,6 +230,7 @@ class Submission(DAComponent):
                     "date_modified": 1,
                     "type": 1,
                     "dtol_specimen": 1,
+                    **ACCOUNT_FIELDS,
                 },
             )
             .limit(1)
@@ -214,7 +248,7 @@ class Submission(DAComponent):
                 # submission retry time has elapsed so re-add to list
                 out.append(s)
                 self.update_submission_modified_timestamp(s["_id"])
-                lg.error(
+                logger.error(
                     "ADDING STALLED SUBMISSION "
                     + str(s["_id"])
                     + "BACK INTO QUEUE - copo_da:1083"
@@ -229,12 +263,12 @@ class Submission(DAComponent):
                 )
         return out
 
-    def get_pending_samples(self, repositiory="ena"):
+    def get_pending_samples(self, repository="ena"):
         current_time = helpers.get_datetime()
         sub = (
             self.get_collection_handle()
             .find(
-                {"repository": repositiory, "sample_status": {"$in": ["pending"]}},
+                {"repository": repository, "sample_status": {"$in": ["pending"]}},
                 {"samples": 1, "sample_status": 1, "profile_id": 1, "date_modified": 1},
             )
             .limit(1)
@@ -266,12 +300,6 @@ class Submission(DAComponent):
         )
         sub = cursor_to_list(sub)
         return sub
-
-    def get_incomplete_submissions_for_user(self, user_id, repo):
-        doc = self.get_collection_handle().find(
-            {"user_id": user_id, "repository": repo, "complete": "false"}
-        )
-        return doc
 
     def make_dtol_status_pending(self, sub_id):
         doc = self.get_collection_handle().update_one(
@@ -351,102 +379,6 @@ class Submission(DAComponent):
 
         return result
 
-    def get_submission_metadata(self, submission_id=str()):
-        """
-        function returns the metadata associated with this submission
-        :param submission_id:
-        :return:
-        """
-
-        result = dict(
-            status='error',
-            message="Metadata not found or unspecified procedure.",
-            meta=list(),
-        )
-
-        if not submission_id:
-            return dict(
-                status='error',
-                message="Submission record identifier not found!",
-                meta=list(),
-            )
-
-        try:
-            repository_type = self.get_repository_type(submission_id=submission_id)
-        except Exception as e:
-            repository_type = str()
-            lg.exception(e)
-
-        if not repository_type:
-            return dict(
-                status='error', message="Submission repository unknown!", meta=list()
-            )
-
-        if repository_type in ["dataverse", "ckan", "dspace"]:
-            query_projection = dict()
-
-            for x in self.get_schema().get("schema_dict"):
-                query_projection[x["id"].split(".")[-1]] = 0
-
-            query_projection["bundle"] = {"$slice": 1}
-
-            submission_record = self.get_collection_handle().find_one(
-                {"_id": ObjectId(submission_id)}, query_projection
-            )
-
-            if len(submission_record["bundle"]):
-                items = CgCoreSchemas().extract_repo_fields(
-                    str(submission_record["bundle"][0]), repository_type
-                )
-
-                if repository_type == "dataverse":
-                    items.append(
-                        {
-                            "dc": "dc.relation",
-                            "copo_id": "submission_id",
-                            "vals": "copo:" + str(submission_id),
-                            "label": "COPO Id",
-                        }
-                    )
-
-                return dict(status='success', message="", meta=items)
-        else:
-            pass  # todo: if required for other repo, can use metadata from linked bundle
-
-        return result
-
-    '''
-    def lift_embargo(self, submission_id=str()):
-        """
-        function attempts to lift the embargo on the submission, releasing to the public
-        :param submission_id:
-        :return:
-        """
-
-        result = dict(status='info', message="Release status unknown or unspecified procedure.")
-
-        if not submission_id:
-            return dict(status='error', message="Submission record identifier not found!")
-
-        # this process is repository-centric...
-        # so every repository type should provide its own implementation if needed
-
-        try:
-            repository_type = self.get_repository_type(submission_id=submission_id)
-        except Exception as e:
-            repository_type = str()
-            lg.exception(e)
-
-        if not repository_type:
-            return dict(status='error', message="Submission repository unknown!")
-
-        if repository_type == "ena":
-            from submission import enareadSubmission
-            return enareadSubmission.EnaReads(submission_id=submission_id).process_study_release(force_release=True)
-
-        return result
-    '''
-
     def get_repository_type(self, submission_id=str()):
         """
         function returns the repository type for this submission
@@ -500,246 +432,10 @@ class Submission(DAComponent):
             repository = records[0]['repository_docs'][0]['type']
         except (IndexError, AttributeError) as error:
             message = "Error retrieving submission repository " + str(error)
-            lg.error(message)
+            logger.error(message)
             raise
 
         return repository
-
-    '''
-    def get_repository_details(self, submission_id=str()):
-        """
-        function returns the repository details for this submission
-        :param submission_id:
-        :return:
-        """
-
-        # specify filtering
-        filter_by = dict(_id=ObjectId(str(submission_id)))
-
-        # specify projection
-        query_projection = {
-            "_id": 1,
-        }
-
-        for x in Repository().get_schema().get("schema_dict"):
-            query_projection["repository_docs." + x["id"].split(".")[-1]] = 1
-
-        doc = self.get_collection_handle().aggregate(
-            [
-                {"$addFields": {
-                    "destination_repo_converted": {
-                        "$convert": {
-                            "input": "$destination_repo",
-                            "to": "objectId",
-                            "onError": 0
-                        }
-                    }
-                }
-                },
-                {
-                    "$lookup":
-                        {
-                            "from": "RepositoryCollection",
-                            "localField": "destination_repo_converted",
-                            "foreignField": "_id",
-                            "as": "repository_docs"
-                        }
-                },
-                {
-                    "$project": query_projection
-                },
-                {
-                    "$match": filter_by
-                }
-            ])
-
-        records = cursor_to_list(doc)
-
-        try:
-            repository_details = records[0]['repository_docs'][0]
-        except (IndexError, AttributeError) as error:
-            message = "Error retrieving submission repository details " + str(error)
-            lg.log(message, level=Loglvl.ERROR, type=Logtype.FILE)
-            raise
-
-        return repository_details
-
-    def mark_all_token_obtained(self, user_id):
-
-        # mark all submissions for profile with type figshare as token obtained
-        return self.get_collection_handle().update_many(
-            {
-                'user_id': user_id,
-                'repository': 'figshare'
-            },
-            {
-                "$set": {
-                    "token_obtained": True
-                }
-            }
-        )
-
-    def mark_figshare_article_published(self, article_id):
-        return self.get_collection_handle().update_many(
-            {
-                'accessions': article_id
-            },
-            {
-                "$set": {
-                    "status": 'published'
-                }
-            }
-        )
-    '''
-
-    def clear_submission_metadata(self, sub_id):
-        return self.get_collection_handle().update_one(
-            {"_id": ObjectId(sub_id)}, {"$set": {"meta": {}}}
-        )
-
-    def is_complete(self, sub_id):
-        doc = self.get_collection_handle().find_one({"_id": ObjectId(sub_id)})
-
-        return doc.get("complete", False)
-
-    def is_manifest_submission(self, sub_id):
-        docs = Submission().get_collection_handle().find_one({"_id": ObjectId(sub_id)})
-        return docs.get("manifest_submission", 0) == 1
-
-    def insert_dspace_accession(self, sub, accessions):
-        # check if submission accessions are not a list, if not delete as multiple accessions cannot be added to object
-        doc = self.get_collection_handle().find_one({"_id": ObjectId(sub["_id"])})
-        if type(doc['accessions']) != type(list()):
-            self.get_collection_handle().update_one(
-                {"_id": ObjectId(sub["_id"])}, {"$unset": {"accessions": ""}}
-            )
-
-        doc = self.get_collection_handle().update_one(
-            {"_id": ObjectId(sub["_id"])}, {"$push": {"accessions": accessions}}
-        )
-        return doc
-
-    def insert_ckan_accession(self, sub, accessions):
-
-        try:
-            doc = self.get_collection_handle().update_one(
-                {"_id": ObjectId(sub)}, {"$push": {"accessions": accessions}}
-            )
-        except pymongo_errors.WriteError:
-            self.get_collection_handle().update_one(
-                {"_id": ObjectId(sub)}, {"$unset": {"accessions": ""}}
-            )
-            doc = self.get_collection_handle().update_one(
-                {"_id": ObjectId(sub)}, {"$push": {"accessions": accessions}}
-            )
-        return doc
-
-    def mark_submission_complete(self, sub_id, article_id=None):
-        now = helpers.get_datetime()
-        if article_id:
-            if not type(article_id) is list:
-                article_id = [article_id]
-            f = {
-                "$set": {
-                    "complete": "true",
-                    "completed_on": now,
-                    "accessions": article_id,
-                }
-            }
-        else:
-            f = {"$set": {"complete": "true", "completed_on": now}}
-        doc = self.get_collection_handle().update_one({'_id': ObjectId(sub_id)}, f)
-
-    def mark_figshare_article_id(self, sub_id, article_id):
-        if not type(article_id) is list:
-            article_id = [article_id]
-        doc = self.get_collection_handle().update_one(
-            {'_id': ObjectId(sub_id)},
-            {
-                "$set": {
-                    "accessions": article_id,
-                }
-            },
-        )
-
-    def get_file_accession(self, sub_id):
-        doc = self.get_collection_handle().find_one(
-            {'_id': ObjectId(sub_id)}, {'accessions': 1, 'bundle': 1, 'repository': 1}
-        )
-        if doc['repository'] == 'figshare':
-            return {'accessions': doc['accessions'], 'repo': 'figshare'}
-        else:
-            filenames = list()
-            for file_id in doc['bundle']:
-                f = DataFile().get_by_file_name_id(file_id=file_id)
-                filenames.append(f['name'])
-            if isinstance(doc['accessions'], str):
-                doc['accessions'] = None
-            return {
-                'accessions': doc['accessions'],
-                'filenames': filenames,
-                'repo': doc['repository'],
-            }
-
-    '''
-    def get_file_accession_for_dataverse_entry(self, mongo_file_id):
-        return self.get_collection_handle().find_one({'accessions.mongo_file_id': mongo_file_id},
-                                                     {'_id': 0, 'accessions.$': 1})
-    '''
-
-    def get_complete(self):
-        complete_subs = self.get_collection_handle().find({'complete': True})
-        return complete_subs
-
-    def get_ena_type(self):
-        subs = self.get_collection_handle().find(
-            {'repository': {'$in': ['ena-ant', 'ena', 'ena-asm']}}
-        )
-        return subs
-
-    '''
-    def update_destination_repo(self, submission_id, repo_id):
-        if repo_id == 'default':
-            return self.get_collection_handle().update(
-                {'_id': ObjectId(submission_id)}, {'$set': {'destination_repo': 'default'}}
-            )
-        r = Repository().get_record(repo_id)
-        dest = {"url": r.get('url'), 'apikey': r.get('apikey', ""), "isCG": r.get('isCG', ""), "repo_id": repo_id,
-                "name": r.get('name', ""),
-                "type": r.get('type', ""), "username": r.get('username', ""), "password": r.get('password', "")}
-        self.get_collection_handle().update(
-            {'_id': ObjectId(submission_id)},
-            {'$set': {'destination_repo': dest, 'repository': r['type'], 'date_modified': helpers.get_datetime()}}
-        )
-
-        return r
-    '''
-
-    def update_meta(self, submission_id, meta):
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(submission_id)}, {'$set': {'meta': json_util.loads(meta)}}
-        )
-
-    def get_dataverse_details(self, submission_id):
-        doc = self.get_collection_handle().find_one(
-            {'_id': ObjectId(submission_id)}, {'destination_repo': 1}
-        )
-        default_dataverse = {
-            'url': settings.DATAVERSE["HARVARD_TEST_API"],
-            'apikey': settings.DATAVERSE["HARVARD_TEST_TOKEN"],
-        }
-        if 'destination_repo' in doc:
-            if doc['destination_repo'] == 'default':
-                return default_dataverse
-            else:
-                return doc['destination_repo']
-        else:
-            return default_dataverse
-
-    def mark_as_published(self, submission_id):
-        return self.get_collection_handle().update_one(
-            {'_id': ObjectId(submission_id)}, {'$set': {'published': True}}
-        )
 
     def get_dtol_submission_for_profile(self, profile_id):
         return self.get_collection_handle().find_one(
@@ -788,45 +484,11 @@ class Submission(DAComponent):
             },
         )
 
-    def get_study(self, collection_id):
-        # return if study has been already submitted
-        return self.get_collection_handle().count_documents(
-            {
-                '$and': [
-                    {'_id': ObjectId(collection_id)},
-                    {'accessions.study_accessions': {'$exists': 'true'}},
-                ]
-            }
-        )
-
     def update_submission_modified_timestamp(self, sub_id):
         return self.get_collection_handle().update_one(
             {"_id": ObjectId(sub_id)},
             {"$set": {"date_modified": helpers.get_datetime()}},
         )
-
-    def get_submission_from_sample_id(self, s_id):
-        query = "accessions.sample_accessions." + s_id
-        projection = "accessions.study_accessions"
-        return cursor_to_list(
-            self.get_collection_handle().find(
-                {query: {"$exists": True}}, {projection: 1}
-            )
-        )
-
-    def set_manifest_submission_pending(self, s_id):
-        if self.get_collection_handle().update_one(
-            {"_id": ObjectId(s_id)},
-            {
-                "$set": {
-                    "processing_status": "pending",
-                    "date_modified": helpers.get_datetime(),
-                }
-            },
-        ):
-            return True
-        else:
-            return False
 
     def add_assembly_accession(self, s_id, accession, alias, assembly_idstr):
         # todo if it's decided to have multiple assemblies per profile add accessions.assembly.sample to be able to cross
@@ -884,6 +546,7 @@ class Submission(DAComponent):
                 "$set": {
                     "seq_annotation_status": "uploading",
                     "date_modified": helpers.get_datetime(),
+                    **current_submitter(),
                 },
                 "$addToSet": {"seq_annotations": {"$each": seq_annotation_ids}},
             },
@@ -943,6 +606,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "seq_annotations": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -969,7 +633,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED SEQ ANNOTATION SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -997,13 +661,15 @@ class Submission(DAComponent):
         return cursor_to_list(subs)
 
     def update_seq_annotation_submission_async(
-        self, sub_id, href, seq_annotation_ids, submission_id
+        self, sub_id, href, seq_annotation_ids, submission_id, ena_account
     ):
+        # See update_submission_async for `ena_account`
         sub_handle = self.get_collection_handle()
         submission = {
             'id': submission_id,
             'seq_annotation_id': seq_annotation_ids,
             'href': href,
+            'ena_account': ena_account,
         }
         sub_handle.update_one(
             {"_id": ObjectId(sub_id)},
@@ -1043,32 +709,22 @@ class Submission(DAComponent):
                 "analysis_submission": {"$exists": True, "$ne": []},
                 "deleted": helpers.get_not_deleted_flag(),
             },
-            {"_id": 1, "analysis_submission": 1, "profile_id": 1},
+            {
+                "_id": 1,
+                "analysis_submission": 1,
+                "profile_id": 1,
+                "submitter": 1,
+                "credential_source": 1,
+            },
         )
         return cursor_to_list(subs)
-
-    '''
-    def update_seq_annotation_submission_error(self, sub_id, seq_annotation_ids, error):
-
-        sub_handle = self.get_collection_handle()
-        sub = sub_handle.find_one({"_id": ObjectId(sub_id), "seq_annotation_submission.id": seq_annotation_submission_id}, {"seq_annotation_submission.seq_annotation_id": 1})
-        seq_annotation_ids = sub["seq_annotation_submission"][0]["seq_annotation_id"]
-        for id in seq_annotation_ids:    
-            count = sub_handle.find({"_id": ObjectId(sub_id), "seq_annotation_submission_error.seq_annotation_id": id}).count()
-            if count == 0:
-                sub_handle.update_one({"_id": ObjectId(sub_id)},
-                            {"$set": {"date_modified": datetime.now()}, "$push": {"seq_annotation_submission_error": {"seq_annotation_id": id, "error": error}}})
-            else:
-                sub_handle.update_one({"_id": ObjectId(sub_id), "seq_annotation_submission_error.seq_annotation_id": id},
-                            {"$set": {"date_modified": datetime.now(), "seq_annotation_submission_error.$.error": error}})
-    '''
 
     def update_seq_annotation_submission_pending(self, sub_ids):
         self.get_collection_handle().update_many(
             {"_id": {"$in": sub_ids}}, {"$set": {"seq_annotation_status": "pending"}}
         )
 
-    def reset_read_submisison_bundle(self, submission_id):
+    def reset_read_submission_bundle(self, submission_id):
         submission = self.get_record(submission_id)
 
         samples = Sample(profile_id=self.profile_id).get_all_records_columns(
@@ -1113,7 +769,7 @@ class Submission(DAComponent):
         self.get_collection_handle().update_one(
             {"_id": ObjectId(sub_id)},
             {
-                "$set": {"tagged_seq_status": "pending"},
+                "$set": {"tagged_seq_status": "pending", **current_submitter()},
                 "$addToSet": {"tagged_seqs": {"$each": target_ids}},
             },
         )
@@ -1130,6 +786,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "tagged_seqs": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -1144,7 +801,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED TAGGED SEQ SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -1315,6 +972,7 @@ class Submission(DAComponent):
                 "$set": {
                     "assembly_status": "uploading",
                     "date_modified": helpers.get_datetime(),
+                    **current_submitter(),
                 },
                 "$addToSet": {"assemblies": {"$each": assembly_ids}},
             },
@@ -1355,6 +1013,7 @@ class Submission(DAComponent):
                 "profile_id": 1,
                 "date_modified": 1,
                 "assemblies": 1,
+                **ACCOUNT_FIELDS,
             },
         )
         sub = cursor_to_list(subs)
@@ -1369,7 +1028,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED ASSEMBLY SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -1553,6 +1212,7 @@ class Submission(DAComponent):
                 # repository credentials (falls back to COPO default otherwise).
                 "submitter": 1,
                 "credential_source": 1,
+                "ena_accounts": 1,
             },
         )
         sub = cursor_to_list(subs)
@@ -1567,7 +1227,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"

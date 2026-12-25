@@ -3,23 +3,24 @@ import re
 from datetime import datetime
 
 import pymongo
-import requests
 from bson import ObjectId
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
-from jsonpickle import encode
 from lxml import etree
 from rest_framework import status
 
 from common.dal.mongo_util import cursor_to_list_str2
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
-from common.ena_utils.generic_helper import get_study_status
-from common.lookup.lookup import SRA_SUBMISSION_MODIFY_TEMPLATE, SRA_SUBMISSION_TEMPLATE
+from common.repositories.ena import accounts as ena_accounts
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.reports import get_study_status
+from common.repositories.ena.submission import build_release_xml
 from common.utils.helpers import get_datetime, get_env, get_group_membership_as_string
-from common.utils.logger import Logger
+from common.utils.json_encoder import JsonEncoder
+from common.utils.logger import logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
 from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
@@ -29,8 +30,6 @@ from src.apps.copo_core.profile_type_hooks import (
     get_profile_type_hooks,
 )
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
-
-l = Logger()
 
 
 @login_required
@@ -206,71 +205,6 @@ def copo_profile_index(request):
         return JsonResponse(output)
 
 
-"""
-@login_required
-def copo_profile_forms(request):
-    context = dict()
-    task = request.POST.get("task", str())
-
-    profile_id = request.session.get("profile_id", str())
-
-    if request.POST.get("profile_id", str()):
-        profile_id = request.POST.get("profile_id")
-        request.session["profile_id"] = profile_id
-
-    broker_da = BrokerDA(auto_fields=request.POST.get("auto_fields", dict()),
-                         component=request.POST.get("component", str()),
-                         context=context,
-                         profile_id=profile_id,
-                         target_id=request.POST.get("target_id", str()),
-                         user_email=request.POST.get("user_email", str()),
-                         visualize=request.POST.get("visualize", str()))
-
-    task_dict = dict(edit=broker_da.do_save_edit,
-                     delete=broker_da.do_delete,
-                     form=broker_da.do_form,
-                     resources=broker_da.do_form_control_schemas,
-                     save=broker_da.do_save_edit,
-                     user_email=broker_da.do_user_email,
-                     validate_and_delete=broker_da.validate_and_delete)
-
-    if task in task_dict:
-        context = task_dict[task]()
-
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
-
-
-@login_required
-def copo_profile_visualise(request):
-    context = dict()
-
-    task = request.POST.get("task", str())
-
-    profile_id = request.session.get("profile_id", str())
-
-    context["quick_tour_flag"] = request.session.get("quick_tour_flag", True)
-    request.session["quick_tour_flag"] = context["quick_tour_flag"]  # for displaying tour message across site
-
-    broker_visuals = BrokerVisuals(context=context,
-                                   profile_id=profile_id,
-                                   request=request,
-                                   user_id=request.user.id,
-                                   component=request.POST.get("component", str()),
-                                   quick_tour_flag=request.POST.get("quick_tour_flag", False))
-
-    task_dict = dict(help_messages=broker_visuals.get_component_help_messages,
-                     profiles_counts=broker_visuals.do_profiles_counts,
-                     update_quick_tour_flag=broker_visuals.do_update_quick_tour_flag)
-
-    if task in task_dict:
-        context = task_dict[task]()
-
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
-"""
-
-
 @login_required
 def delete_profile(request):
     profile_id = request.POST.get("target_id", "")
@@ -298,7 +232,7 @@ def delete_profile(request):
 def get_profile_counts(request):
     profile_id = request.session["profile_id"]
     counts = ProfileInfo(profile_id).get_counts()
-    return HttpResponse(encode(counts))
+    return JsonResponse(counts, encoder=JsonEncoder)
 
 
 @login_required
@@ -331,11 +265,19 @@ def release_study(request, profile_id):
     pass_word = get_env('WEBIN_USER_PASSWORD')
     user_token = get_env('WEBIN_USER').split("@")[0]
 
+    # Only the account that registered the study can release it
+    try:
+        credentials = ena_accounts.resolve(submission)
+    except ena_accounts.EnaAccountError as e:
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=str(e))
+    if credentials:
+        user_token, pass_word = credentials['user_token'], credentials['password']
+
     # get study accession
     prj = submission.get('accessions', dict()).get('project', [{}])
     if not prj:
         message = f'Project accession not found for project: {profile_id}'
-        l.log(message)
+        logger.log(message)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     project_accession = prj[0].get('accession', str())
@@ -347,7 +289,7 @@ def release_study(request, profile_id):
 
     if not project_status:
         message = f'Cannot determine project release status for project: {profile_id}!'
-        l.error(message)
+        logger.error(message)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     release_status = project_status[0].get('report', dict()).get('releaseStatus', str())
@@ -373,42 +315,33 @@ def release_study(request, profile_id):
         return JsonResponse({"study_release_date": first_public_str})
 
     # release study
-    parser = etree.XMLParser(remove_blank_text=True)
-    root = etree.parse(SRA_SUBMISSION_MODIFY_TEMPLATE, parser).getroot()
-    actions = root.find('ACTIONS')
-    action = etree.SubElement(actions, 'ACTION')
-    l.log('Releasing project with accession: ' + project_accession)
-
-    action_type = etree.SubElement(action, 'RELEASE')
-    action_type.set("target", project_accession)
-
+    logger.log('Releasing project with accession: ' + project_accession)
+    root = build_release_xml(project_accession)
     xml_str = etree.tostring(root, encoding='utf8', method='xml')
-
-    files = {'SUBMISSION': xml_str}
     receipt = None
 
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        try:
-            response = session.post(ena_service, data={}, files=files)
-            receipt = response.text
-            l.log("ENA RECEIPT " + receipt)
-        except etree.ParseError as e:
-            l.log("Unrecognised response from ENA " + str(e))
-            message = (
-                " Unrecognised response from ENA - "
-                + str(receipt)
-                + " Please try again later, if it persists contact admins"
-            )
-            return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
-        except Exception as e:
-            l.exception(e)
-            message = (
-                'API call error '
-                + "Submitting project xml to ENA via CURL. href is: "
-                + ena_service
-            )
-            return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
+    try:
+        response = ena_requests.post_submission_xml(
+            ena_service, user_token, pass_word, xml_str
+        )
+        receipt = response.text
+        logger.log("ENA RECEIPT " + receipt)
+    except etree.ParseError as e:
+        logger.log("Unrecognised response from ENA " + str(e))
+        message = (
+            " Unrecognised response from ENA - "
+            + str(receipt)
+            + " Please try again later, if it persists contact admins"
+        )
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
+    except Exception as e:
+        logger.exception(e)
+        message = (
+            'API call error '
+            + "Submitting project xml to ENA via CURL. href is: "
+            + ena_service
+        )
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     if receipt:
         root = etree.fromstring(bytes(receipt, 'utf-8'))
@@ -423,11 +356,11 @@ def release_study(request, profile_id):
                 message = message + error_text
 
             # log error
-            l.error(message)
+            logger.error(message)
             return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
         # update submission record with study status
-        l.log(
+        logger.log(
             "Project successfully released. Updating status in the database :"
             + profile_id
         )
@@ -446,5 +379,5 @@ def release_study(request, profile_id):
 
 @login_required
 def get_sequencing_centres(request):
-    centres = SequencingCentre.objects.all()
-    return HttpResponse(encode(centres), content_type='application/json')
+    centres = list(SequencingCentre.objects.values())
+    return JsonResponse(centres, encoder=JsonEncoder, safe=False)

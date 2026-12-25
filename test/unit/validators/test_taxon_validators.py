@@ -4,6 +4,8 @@ Previously a no-op: it called row.get("TAXON_ID", "") inside a try/except
 ValueError, but a plain dict-style .get() can never raise ValueError, so the
 except clause -- the validator's entire reason for existing -- was dead code.
 A non-numeric TAXON_ID passed validation silently, no matter what it was.
+
+To execute these tests, run: $ pytest test/unit/validators/test_taxon_validators.py
 """
 
 import pandas as pd

@@ -15,8 +15,9 @@ ENA discards test submissions after 24 hours.
 Requirements: java, tools/reposit/ena_cli/webin-cli.jar and the WEBIN_USER
 and WEBIN_USER_PASSWORD environment variables (or their *_FILE variants).
 
-These are opt-in. A plain `pytest` skips them; run them with:
-    $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
+These are opt-in. A plain `pytest` skips them.
+
+To execute these tests, run: $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
 '''
 
 import gzip
@@ -29,9 +30,27 @@ from unittest import mock
 import pytest
 from django.test import override_settings
 
-from common.ena_utils import ena_helper
 from common.lookup.lookup import ENA_CLI
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
+from common.repositories.ena import submission
+from common.repositories.ena.upload.webin_upload_area import (
+    webin_cli_test_upload_folder,
+)
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation
+from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
+    delete_uploads_afterwards,
+)
+
+# Helpers that submission.py imports from common.utils.helpers (DB handles and
+# submission status updates); patched together so tests never touch MongoDB.
+SUBMISSION_HELPERS = (
+    'get_datafiles_handle',
+    'get_person_handle',
+    'get_samples_handle',
+    'get_sources_handle',
+    'get_study_status',
+    'get_submission_handle',
+    'update_submission_status',
+)
 
 # ── Fill these in ───────────────────────────────────────────────────────
 
@@ -96,11 +115,11 @@ def only_when_asked_for(request):
         pytest.skip('java is not installed')
     if not Path(ENA_CLI).is_file():
         pytest.skip(f'Webin-CLI jar not found at {ENA_CLI}')
-    if not (ena_helper.user_token and ena_helper.pass_word):
+    if not (submission.user_token and submission.pass_word):
         pytest.skip('WEBIN_USER and WEBIN_USER_PASSWORD are not set')
     if not STUDY_ACCESSION:
         pytest.skip('Set STUDY_ACCESSION at the top of this file')
-    if ALSO_SUBMIT and 'dev' not in ena_helper.ena_service:
+    if ALSO_SUBMIT and 'dev' not in submission.ena_service:
         pytest.fail(
             'ALSO_SUBMIT would create a real submission: ENA_SERVICE is not the dev server'
         )
@@ -130,17 +149,16 @@ def write_gff3(gff3_path, work_dir):
 
 
 @pytest.fixture
-def run_copo_submission(tmp_path):
-    '''Run EnaAnnotation.submit_decoupled_annotation with real Webin-CLI.
+def run_copo_submission(tmp_path, delete_uploads_afterwards):
+    '''Run ena_annotation.submit_decoupled_annotation with real Webin-CLI.
 
     Returns a function taking (gca, gff3_path) and returning what happened:
     the Webin-CLI calls made, and the accession or error COPO saved.
     '''
 
     def run(gca, gff3_path):
-        annotation_id = (
-            f'copotest{uuid.uuid4().hex[:12]}'  # ENA needs a new NAME each time
-        )
+        # ENA needs a new NAME each time
+        annotation_id = f'copo_test_annotation_{uuid.uuid4().hex[:12]}'
         gff3 = write_gff3(gff3_path, tmp_path)
         seq_annotation = {
             '_id': annotation_id,
@@ -150,9 +168,19 @@ def run_copo_submission(tmp_path):
             'description': f'COPO Webin-CLI external test against {gca}',
             'files': ['file1'],
         }
-        sub = {'_id': 'sub1', 'profile_id': 'profile1'}
+        if ALSO_SUBMIT:
+            # Webin-CLI uploads the GFF3 on -submit, in a folder named after the
+            # manifest NAME, which ena_annotation builds as '<title>_<id>'
+            name = f"{seq_annotation['title']}_{annotation_id}"
+            delete_uploads_afterwards.append(
+                webin_cli_test_upload_folder('annotation', name)
+            )
+        sub = {
+            '_id': '676b8f2a9c4d1e7f3a5b8c21',
+            'profile_id': '694a2f8c7d1e5b3a9f6c0d42',
+        }
         calls = []
-        real_run_webin_cli = ena_helper.EnaSubmissionHelper.run_webin_cli
+        real_run_webin_cli = submission.EnaSubmissionHelper.run_webin_cli
 
         def run_webin_cli(helper, manifest_path, context, action, output_dir=None):
             if action == 'submit' and not ALSO_SUBMIT:
@@ -165,24 +193,26 @@ def run_copo_submission(tmp_path):
             return return_code, output
 
         with override_settings(MEDIA_ROOT=str(tmp_path)), mock.patch.object(
-            ena_helper, 'Profile'
-        ), mock.patch.object(ena_helper, 'ghlper'), mock.patch.object(
-            ena_helper.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
+            submission, 'Profile'
+        ), mock.patch.multiple(
+            submission, **dict.fromkeys(SUBMISSION_HELPERS, mock.DEFAULT)
         ), mock.patch.object(
-            EnaAnnotation, 'l'
+            submission.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
         ), mock.patch.object(
-            EnaAnnotation, 'notify_annotation_status'
+            ena_annotation, 'logger'
         ), mock.patch.object(
-            EnaAnnotation, 'Submission'
+            ena_annotation, 'notify_annotation_status'
         ), mock.patch.object(
-            EnaAnnotation, 'DataFile'
+            ena_annotation, 'Submission'
+        ), mock.patch.object(
+            ena_annotation, 'DataFile'
         ) as data_file, mock.patch.object(
-            EnaAnnotation, 'SequenceAnnotation'
+            ena_annotation, 'SequenceAnnotation'
         ) as seq_annotation_da:
             data_file.return_value.get_record.return_value = {
                 'file_location': str(gff3)
             }
-            EnaAnnotation.submit_decoupled_annotation(seq_annotation, sub)
+            ena_annotation.submit_decoupled_annotation(seq_annotation, sub)
 
         work_dir = tmp_path / 'ena_annotation_files' / sub['profile_id'] / annotation_id
         da = seq_annotation_da.return_value

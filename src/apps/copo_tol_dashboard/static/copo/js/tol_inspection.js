@@ -86,7 +86,7 @@ $(document).ready(function () {
         .val();
 
       // Remove 'tol_project' field/key from searchQueryDict so
-      // that the aggregation is not inlude querying by project
+      // that the aggregation is not include querying by project
       // if (Object.keys(searchQueryDict).includes("tol_project")) {
       //     delete searchQueryDict["tol_project"]
       // }

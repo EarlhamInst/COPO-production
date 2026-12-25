@@ -1,11 +1,11 @@
 '''Look up the handler and spreadsheet classes, and the records collection, to use for schemas.
 
-Every schema, like `COPO_SINGLE_CELL`, uses the default
-classes and records collection unless it registers its own. Apps register
-them in their `AppConfig.ready()` so, this module never imports an app:
+Every schema uses the default classes and records collection unless it
+registers its own. Apps register them in their `AppConfig.ready()` so,
+this module never imports an app:
 
     register_default_schema_classes(
-        handler=..., spreadsheet=..., records_component='singlecell'
+        handler=..., spreadsheet=..., records_component='default_records'
     )
     register_schema_classes(
         'SOME_SCHEMA', handler=..., spreadsheet=..., records_component='some_records'

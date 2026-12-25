@@ -12,7 +12,8 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import ena_helper
+from common.repositories.ena import submission
+from common.repositories.ena import webin_cli as webin_cli_module
 
 PASSWORD = 's3cret'
 ASPERA_FAILED = (
@@ -33,12 +34,12 @@ def webin_cli():
     success, or (return code, output bytes) for failure. It returns run_webin_cli's
     result and the commands that were run.
     '''
-    helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+    helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
     helper.user_token = 'Webin-1'
     helper.pass_word = PASSWORD
     helper.logging_debug = mock.Mock()
 
-    with mock.patch.object(ena_helper.subprocess, 'check_output') as check_output:
+    with mock.patch.object(webin_cli_module.subprocess, 'check_output') as check_output:
 
         def run(*webin_cli_runs, action='submit'):
             results = iter(webin_cli_runs)
@@ -59,7 +60,12 @@ def webin_cli():
             return result, commands
 
         run.helper = helper
+        run.check_output = check_output
         yield run
+
+
+def check_output_kwargs(webin_cli):
+    return webin_cli.check_output.call_args.kwargs
 
 
 def test_files_are_uploaded_with_aspera_first(webin_cli):
@@ -68,7 +74,8 @@ def test_files_are_uploaded_with_aspera_first(webin_cli):
     assert return_code == 0
     assert 'ERZ12345678' in output
     assert len(commands) == 1
-    assert commands[0].endswith(' -submit -ascp')
+    assert 'shell' not in check_output_kwargs(webin_cli)
+    assert commands[0][-2:] == ['-submit', '-ascp']
 
 
 def test_failed_aspera_upload_is_retried_with_ftp(webin_cli):
@@ -76,9 +83,9 @@ def test_failed_aspera_upload_is_retried_with_ftp(webin_cli):
 
     assert return_code == 0
     assert 'ERZ12345678' in output
-    assert commands[0].endswith(' -submit -ascp')
-    assert commands[1].endswith(' -submit')  # without -ascp, Webin-CLI uploads with FTP
-    assert commands[1] == commands[0][: -len(' -ascp')]
+    assert commands[0][-2:] == ['-submit', '-ascp']
+    assert commands[1][-1] == '-submit'  # without -ascp, Webin-CLI uploads with FTP
+    assert commands[1] == commands[0][:-1]
 
 
 def test_ftp_errors_are_returned_when_the_retry_also_fails(webin_cli):
@@ -116,3 +123,22 @@ def test_password_is_not_logged_on_either_attempt(webin_cli):
     )
     assert PASSWORD not in logged
     assert 'trying again with FTP' in logged
+
+
+def test_password_is_passed_in_the_environment_not_the_command(webin_cli):
+    webin_cli(SUBMITTED)
+
+    command = webin_cli.check_output.call_args.args[0]
+    assert PASSWORD not in command
+    assert check_output_kwargs(webin_cli)['env']['WEBIN_CLI_PASSWORD'] == PASSWORD
+
+
+def test_a_missing_java_is_reported_as_a_failure(webin_cli):
+    webin_cli.check_output.side_effect = FileNotFoundError('java')
+
+    return_code, output = webin_cli.helper._run_webin_cli_command(
+        '/work/manifest.txt', 'annotation', 'validate', None, use_aspera=False
+    )
+
+    assert return_code == -1
+    assert 'Webin-CLI could not be run' in output

@@ -69,15 +69,15 @@ def carry_over(existing, uploaded):
             c: pd.DataFrame(d).to_dict('records') for c, d in existing.items()
         }
     }
-    singlecell_record = {
+    schema_record = {
         'components': {c: pd.DataFrame(d) for c, d in uploaded.items()}
     }
     with mock.patch.object(edp_module, 'Profile') as profile:
         profile.return_value.get_record.return_value = {'sapio_project_id': PROJECT_ID}
         EDPSchemaHandler().carry_over_existing_rows(
-            PROFILE_ID, {}, existing_record, singlecell_record
+            PROFILE_ID, {}, existing_record, schema_record
         )
-    return singlecell_record['components']
+    return schema_record['components']
 
 
 def test_keeps_submitted_samples_the_upload_leaves_out(lims):
@@ -113,7 +113,7 @@ def test_does_not_duplicate_rows_that_are_in_the_upload(lims):
 
 def test_keeps_only_the_manifest_columns_of_carried_over_rows(lims):
     # Repository status columns are merged back in from the existing record
-    # later by save_singlecell_records, so they aren't carried over here
+    # later by save_schema_records, so they aren't carried over here
     existing = {
         'sample': {'sample_id': ['S1'], 'volumn': ['1'], 'status_ena': ['accepted']}
     }
@@ -175,7 +175,7 @@ def load(path):
     spreadsheet.profile_id = PROFILE_ID
     spreadsheet.schema_name = 'EI_EDP'
     spreadsheet.checklist_id = 'version_tissue'
-    spreadsheet.component_info = 'singlecell_info'
+    spreadsheet.info_html_id = 'schema_info'
     spreadsheet.data = {}
     spreadsheet.new_data = {}
     spreadsheet.schemas = {
@@ -190,7 +190,7 @@ def load(path):
     }
     with mock.patch.object(edp_module, 'Profile') as profile, mock.patch.object(
         edp_module, 'Schemas'
-    ), mock.patch.object(edp_module, 'notify_singlecell_status') as notify:
+    ), mock.patch.object(edp_module, 'notify_schema_status') as notify:
         profile.return_value.get_record.return_value = {
             'sapio_project_id': PROJECT_ID,
             'sample_batches': [
@@ -231,7 +231,7 @@ def test_rejects_changed_submitter_reference(lims, tmp_path):
         data={'profile_id': PROFILE_ID},
         msg=MESSAGES['submitter_sample_reference_changed'].format(sample_ids='S2'),
         action='error',
-        html_id='singlecell_info',
+        html_id='schema_info',
         checklist_id='version_tissue',
     )
 
@@ -249,7 +249,7 @@ def test_rejects_samples_from_another_batch(lims, tmp_path):
             study_id=PROJECT_ID, sample_ids='S9'
         ),
         action='error',
-        html_id='singlecell_info',
+        html_id='schema_info',
         checklist_id='version_tissue',
     )
 

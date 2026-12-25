@@ -1,12 +1,12 @@
 import json
 import re
 
-import requests
 from bson import ObjectId
 from django.core.management import BaseCommand, CommandError
 
 from common.dal.sample_da import Sample
 from common.dal.submission_da import Submission
+from common.repositories.ena import webin_requests as ena_requests
 from common.utils.helpers import get_datetime, get_env
 
 # Records EXPERIMENT/RUN accessions that ENA registered for a read submission but was never
@@ -75,12 +75,12 @@ class Command(BaseCommand):
         pass_word = get_env('WEBIN_USER_PASSWORD')
 
         try:
-            response = requests.get(
+            response = ena_requests.get(
                 url,
+                user_token,
+                pass_word,
                 headers={'accept': '*/*'},
                 params={'format': 'json', 'max-results': self.PROJECT_RUNS_LIMIT},
-                auth=(user_token, pass_word),
-                timeout=300,
             )
         except Exception as e:
             raise CommandError(
@@ -116,12 +116,12 @@ class Command(BaseCommand):
         pass_word = get_env('WEBIN_USER_PASSWORD')
 
         try:
-            response = requests.get(
+            response = ena_requests.get(
                 url,
+                user_token,
+                pass_word,
                 headers={'accept': '*/*'},
                 params={'format': 'json'},
-                auth=(user_token, pass_word),
-                timeout=300,
             )
         except Exception as e:
             raise CommandError(

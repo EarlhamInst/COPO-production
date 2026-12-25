@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 
 import pymongo
 from bson.errors import InvalidId
@@ -14,13 +15,11 @@ from common.lookup.lookup import (
 )
 from common.utils import helpers
 from common.utils.helpers import get_class
-from common.utils.logger import Logger
-from src.apps.copo_core.models import ProfileType
+from common.utils.logger import logger
+from src.apps.copo_core.models import Component, ProfileType
 
 from .collections import handle_dict
 from .copo_base_da import DAComponent
-
-logger = Logger()
 
 # These are MongoDB database collections whose records
 # for a profile do not prevent it from being deleted
@@ -39,65 +38,129 @@ COLLECTIONS_NOT_BLOCKING_PROFILE_DELETION = {
 }
 
 
+def _count_data_files(profile_ids):
+    # Data files are listed from each profile's S3 bucket (which is
+    # named after the profile ID)
+    # `None` is returned if S3 cannot be reached so that no count is
+    # shown instead of a misleading 0 count
+    from common.s3.s3_connection import S3Connection
+
+    s3 = S3Connection()
+    try:
+        buckets = {bucket['Name'] for bucket in s3.s3_client.list_buckets()['Buckets']}
+    except Exception as e:
+        logger.error(f'Could not list S3 buckets to count data files: {e}')
+        return None
+
+    counts = {}
+    for profile_id in profile_ids:
+        if profile_id in buckets:
+            files = s3.list_objects(profile_id)
+            if files is not False:  # `False` if the bucket could not be listed
+                counts[profile_id] = len(files)
+    return counts
+
+
 class ProfileInfo:
+    # Components whose number of records is not a count of records in their
+    # `COMPONENT_COLLECTIONS` entry, in the format,
+    # component name: (COMPONENT_COLLECTIONS key, extra filter, value summed per record)
+    SPECIAL_COUNT_QUERIES = {
+        # Data files are stored in S3/MinIO
+        'files': _count_data_files,
+        # Biodata samples are stored with Tree of Life (ASG/DTOL/ERGA)
+        # samples in the `SampleCollection`
+        'general_sample': ('sample', {}, 1),
+        # Tree of Life (ASG/DTOL/ERGA) reads are stored in the `read` list on their
+        # sample record so the reads are counted in this case not the samples
+        'read': ('read', {'read.0': {'$exists': True}}, {'$size': '$read'}),
+    }
+
     def __init__(self, profile_id=None):
         self.profile_id = profile_id
 
-    def get_counts(self):
-        status = dict()
-        """
-        Method to return current numbers of Publication, Person, Data,
-        Sample, Accessions and Submission objects in the given profile
-        :return: Dictionary containing the data
-        """
-        """
-        num_dict = dict(num_pub="publication",
-                        num_person="person",
-                        num_data="datafile",
-                        num_sample="sample",
-                        num_accessions="accessions",
-                        num_submission="submission",
-                        num_annotation="annotation",
-                        num_temp="metadata_template",
-                        num_seqannotation="seqannotation",
-                        num_assembly="assembly",
-                        num_read="sample"
-                        )
+    @staticmethod
+    def _count_query(component):
+        # Schema components are counted by their schema since some of
+        # them share a collection
+        # e.g. REMBI and ST FISH images share the `ImageCollection`
+        if component.schema_name:
+            from common.schemas.schema_handlers.registry import get_records_component
 
-
-        profile_type = Profile().get_type(self.profile_id)
-        for k, v in num_dict.items():
-
-            if v in handle_dict:
-                if v == "accessions":
-                    if "Stand-alone" in profile_type:
-                        # Stand-alone projects
-                        status[k] = handle_dict["submission"].count_documents({"$and": [
-                            {"profile_id": self.profile_id, "repository": "ena",
-                             "accessions": {"$exists": True, "$ne": {}}}]})
-
-                    if any(x.upper() in profile_type for x in helpers.get_tol_profile_types(is_uppercase=True)):
-                        # Other projects
-                        status[k] = handle_dict.get(v).count_documents({"$and": [
-                            {'profile_id': self.profile_id, "biosampleAccession": {"$exists": True, "$ne": ""}}]})
-                else:
-                    status[k] = handle_dict.get(v).count_documents(
-                        {'profile_id': self.profile_id})
-        """
-        return status
-
-    def source_count(self):
-        return handle_dict["source"].count_documents(
-            {'profile_id': self.profile_id, 'deleted': helpers.get_not_deleted_flag()}
+            return (
+                get_records_component(component.schema_name),
+                {'schema_name': component.schema_name},
+                1,
+            )
+        return ProfileInfo.SPECIAL_COUNT_QUERIES.get(
+            component.name, (component.name, {}, 1)
         )
+
+    @staticmethod
+    def _count_records(component, query, profile_ids):
+        # {profile ID: count} of the component's records in MongoDB
+        key, extra_filter, value = query
+        collection = handle_dict.get(key)
+        if collection is None:
+            logger.error(f'No collection to count {component.name} records in')
+            return None
+
+        totals = collection.aggregate(
+            [
+                {
+                    '$match': {
+                        'profile_id': {'$in': profile_ids},
+                        'deleted': helpers.get_not_deleted_flag(),
+                        **extra_filter,
+                    }
+                },
+                {'$group': {'_id': '$profile_id', 'count': {'$sum': value}}},
+            ]
+        )
+        return {total['_id']: total['count'] for total in totals}
+
+    def get_counts(self):
+        profile = Profile().get_record(self.profile_id)
+        if not profile:
+            return {}
+        return self.get_profiles_counts([profile]).get(str(profile['_id']), {})
+
+    @staticmethod
+    def get_profiles_counts(profiles):
+        # Returns the number of records for each component that
+        # have `show_count` boolean field set.
+
+        profile_ids_by_type = defaultdict(list)
+        for profile in profiles:
+            profile_type = profile.get('type', '').lower()
+            profile_ids_by_type[profile_type].append(str(profile['_id']))
+
+        counts = defaultdict(dict)
+
+        for profile_type, profile_ids in profile_ids_by_type.items():
+            components = Component.objects.filter(
+                profiletype__type__iexact=profile_type, show_count=True
+            )
+            for component in components:
+                query = ProfileInfo._count_query(component)
+
+                if callable(query):
+                    found = query(profile_ids)
+                else:
+                    found = ProfileInfo._count_records(component, query, profile_ids)
+
+                if found is None:
+                    continue  # The count could not be calculated so none is shown
+
+                for profile_id in profile_ids:
+                    counts[profile_id][component.name] = found.get(profile_id, 0)
+
+        return dict(counts)
 
 
 class Profile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Profile, self).__init__(None, "profile", subcomponent=subcomponent)
-
-    def get_num(self):
-        return self.get_collection_handle().count_documents({})
 
     def get_all_profiles(self, user=None, id_only=False):
         mine = list(self.get_for_user(user, id_only))
@@ -111,16 +174,6 @@ class Profile(DAComponent):
             return p.get("type", "").upper()
         else:
             return False
-
-    def get_associated_type(self, profile_id):
-        p = self.get_collection_handle().find_one({"_id": ObjectId(profile_id)})
-
-        associated_type = []
-
-        if p:
-            associated_type = p.get("associated_type", [])
-
-        return associated_type
 
     def get_for_user(self, user=None, id_only=False):
         if not user:
@@ -233,28 +286,6 @@ class Profile(DAComponent):
                 if new_record and rec.get("status") != "error":
                     Person(profile_id=str(rec["_id"])).create_sra_person()
         return rec
-
-    def add_dataverse_details(self, profile_id, dataverse):
-        handle_dict['profile'].update_one(
-            {'_id': ObjectId(profile_id)}, {'$set': {'dataverse': dataverse}}
-        )
-
-    def check_for_dataverse_details(self, profile_id):
-        p = self.get_record(profile_id)
-        if 'dataverse' in p:
-            return p['dataverse']
-
-    def add_dataverse_dataset_details(self, profile_id, dataset):
-        handle_dict['profile'].update_one(
-            {'_id': profile_id}, {'$push': {'dataverse.datasets': dataset}}
-        )
-        return [dataset]
-
-    def check_for_dataset_details(self, profile_id):
-        p = self.get_record(profile_id)
-        if 'dataverse' in p:
-            if 'datasets' in p['dataverse']:
-                return p['dataverse']['datasets']
 
     def get_profiles(
         self,
@@ -550,22 +581,14 @@ class Profile(DAComponent):
             if f.get("type", "string") == "string":
                 regex = f.get("regex", str())
                 if regex and field_value and not re.match(regex, field_value):
-                    error_message = f.get("error_message") or f"{label}: Invalid value. It should be in the format {regex}"
+                    error_message = (
+                        f.get("error_message")
+                        or f"{label}: Invalid value. It should be in the format {regex}"
+                    )
                     local_result["message"] = error_message
                     is_error_found = True
                     break
 
-        '''
-        locus_tags = auto_fields["copo.profile.ena_locus_tags"]
-        if not is_error_found and locus_tags:
-            regex = "^[A-Z][A-Z0-9]{2,11}(,[A-Z][A-Z0-9]{2,11})*$"
-            if not re.match(regex, locus_tags):
-                local_result["message"] = "ENA locus tag format error : It should start with a captial letter and follow by 2 to 11 captial letters or digits"
-                is_error_found = True
-            elif not profile_id:
-                local_result["status"] = "warning"
-                local_result["message"] = "ENA locus tag will be submitted to ENA with the READ submission"
-        '''
         if is_error_found:
             local_result["status"] = "error"
         return super(Profile, self).validate_record(
@@ -577,7 +600,7 @@ class Profile(DAComponent):
         profile_type = kwargs.get("profile_type", "")
         schema = super(Profile, self).get_component_schema()
         for f in schema:
-            # Filter schema based on manfest type and manifest version
+            # Filter schema based on manifest type and manifest version
             f_specifications = f.get("specifications", "")
 
             if f.get("id", "") == "copo.profile.type":

@@ -24,10 +24,10 @@ def broker(profile_id='p1'):
 def submit(profile, result=SUCCESS):
     with mock.patch.object(record_actions, 'Profile') as profile_da, mock.patch.object(
         record_actions.edp_utils, 'submit_lims_manifest_to_sapio', return_value=result
-    ) as sapio, mock.patch.object(record_actions, 'copo_single_cell') as copo_single_cell:
+    ) as sapio, mock.patch.object(record_actions, 'copo_schema') as copo_schema:
         profile_da.return_value.get_record.return_value = profile
         context = record_actions.submit_lims_sapio(broker())
-    return context, sapio, copo_single_cell
+    return context, sapio, copo_schema
 
 
 def test_the_edp_app_registers_the_lims_submission():
@@ -35,23 +35,23 @@ def test_the_edp_app_registers_the_lims_submission():
 
 
 def test_an_edp_manifest_is_submitted_to_sapio_and_the_table_redraws():
-    context, sapio, copo_single_cell = submit(EDP_PROFILE)
+    context, sapio, copo_schema = submit(EDP_PROFILE)
 
     sapio.assert_called_once_with(profile_id='p1', study_id='STUDY1')
     assert context['action_feedback'] == SUCCESS
-    copo_single_cell.generate_singlecell_record.assert_called_once_with(
+    copo_schema.generate_schema_record.assert_called_once_with(
         profile_id='p1', checklist_id='C1', study_id='STUDY1'
     )
     assert context['component'] == 'singlecell'
 
 
 def test_a_failed_submission_does_not_redraw_the_table():
-    context, _, copo_single_cell = submit(
+    context, _, copo_schema = submit(
         EDP_PROFILE, {'status': 'error', 'message': 'Sapio is down'}
     )
 
     assert context['action_feedback'] == {'status': 'error', 'message': 'Sapio is down'}
-    copo_single_cell.generate_singlecell_record.assert_not_called()
+    copo_schema.generate_schema_record.assert_not_called()
 
 
 def test_other_profile_types_are_not_submitted_to_sapio():

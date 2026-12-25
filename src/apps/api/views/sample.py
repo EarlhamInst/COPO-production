@@ -5,7 +5,6 @@ import sys
 from io import BytesIO
 
 import bson.json_util as jsonb
-import requests
 from bson.errors import InvalidId
 from dateutil.parser import parse as parse_date
 from django.conf import settings
@@ -21,9 +20,9 @@ from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
 from common.lookup.lookup import API_ERRORS
 from common.schema_versions.lookup import dtol_lookups as lookup
-from common.utils.helpers import get_tol_profile_types
-
-from common.utils.logger import Logger
+from common.services.local_contexts_hub import query_local_contexts_hub
+from common.utils.helpers import get_datetime, get_tol_profile_types
+from common.utils.logger import logger
 from src.apps.api.utils import (
     extract_to_template,
     finish_request,
@@ -34,7 +33,7 @@ from src.apps.api.utils import (
 )
 from src.apps.api.views.mapping import get_mapped_field_by_standard
 from src.apps.copo_dtol_upload.utils.da import ValidationQueue
-from src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet import DtolSpreadsheet
+from src.apps.copo_dtol_upload.utils.dtol_spreadsheet import DtolSpreadsheet
 
 from ..enums import (
     AssociatedProjectEnum,
@@ -101,7 +100,7 @@ def format_date(input_date):
         # Format of date fields exported to STS
         return input_date.replace(tzinfo=datetime.timezone.utc).isoformat()
     except Exception as e:
-        Logger().exception(f'An error occurred while formatting the date: {e}')
+        logger.exception(f'An error occurred while formatting the date: {e}')
         return None
 
 
@@ -282,14 +281,6 @@ def get_current_manifest_version(request):
         out.append(manifest_versions)
 
     return HttpResponse(json.dumps(out, indent=2))
-
-
-def query_local_contexts_hub(project_id):
-    lch_url = 'https://localcontextshub.org/api/v1/projects/' + project_id
-    resp = requests.get(lch_url)
-    j_resp = json.loads(resp.content)
-    print(j_resp)
-    return j_resp
 
 
 def get_all_manifest_between_dates(request, d_from, d_to):
@@ -671,14 +662,6 @@ def get_samples_by_taxon_id(request, taxon_ids):
 #     return finish_request(to_finish, num_found=sample_count)
 
 
-def query_local_contexts_hub(project_id):
-    lch_url = 'https://localcontextshub.org/api/v1/projects/' + project_id
-    resp = requests.get(lch_url)
-    j_resp = json.loads(resp.content)
-    print(j_resp)
-    return j_resp
-
-
 def get_all(request):
     '''
     Method to handle a request for all
@@ -720,7 +703,7 @@ def get_all(request):
 
 class APIValidateManifest(APIView):
 
-    def sample_spreadsheet(request, report_id=''):
+    def sample_spreadsheet(self, request, report_id=''):
         file = request.FILES['file']
         name = file.name
         if 'profile_id' in request.POST:
@@ -737,7 +720,7 @@ class APIValidateManifest(APIView):
                 'Unrecognised file format for spreadsheet. '
                 'File format should be either <strong>.xls</strong>, <strong>.xlsx</strong> or <strong>.csv</strong>.'
             )
-            Logger().error('Unrecognised file format for sample spreadsheet')
+            logger.error('Unrecognised file format for sample spreadsheet')
             return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=msg)
 
         if dtol.load_manifest(m_format=fmt):
@@ -755,10 +738,11 @@ class APIValidateManifest(APIView):
                     'schema_validation_status': 'pending',
                     'taxon_validation_status': 'pending',
                     'err_msg': [],
-                    'time_added': datetime.utcnow(),
+                    'time_added': get_datetime(),
                     'file_name': name,
                     'isupdate': False,
                     'report_id': report_id,
+                    'user_id': request.user.id,
                 }
             }
             ValidationQueue().get_collection_handle().update_one(
@@ -776,7 +760,7 @@ class APIValidateManifest(APIView):
                     'profile_id': request.POST['profile_id'],
                     'status': 'pending',
                     'content': '',
-                    'submitted': datetime.datetime.utcnow(),
+                    'submitted': get_datetime(),
                     'user_id': request.user.id,
                 }
             )

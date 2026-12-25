@@ -5,9 +5,10 @@ import validators
 import common.schemas.utils.data_utils as d_utils
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
+from common.repositories.ena.biocollection import check_biocollection
 from common.schema_versions.lookup import dtol_lookups as lookup
-from common.utils.helpers import notify_frontend
-from common.validators.helpers import check_biocollection, validate_date
+from common.utils.helpers import validate_date
+from common.utils.notifications import notify_frontend
 from common.validators.validator import Validator
 
 from .validation_messages import MESSAGES as msg
@@ -175,16 +176,6 @@ class DtolEnumerationValidator(Validator):
         regex_human_readable = ""
         flag_symbiont = False
         p_type = Profile().get_type(profile_id=self.profile_id).upper()
-        """
-        if "ERGA" in p_type:
-            p_type = "ERGA"
-        elif "DTOLENV" in p_type:
-            p_type = "DTOLENV"
-        elif "DTOL" in p_type:
-            p_type = "DTOL"
-        elif "ASG" in p_type:
-            p_type = "ASG"
-        """
         barcoding_fields = [
             "PLATE_ID_FOR_BARCODING",
             "TUBE_OR_WELL_ID_FOR_BARCODING",

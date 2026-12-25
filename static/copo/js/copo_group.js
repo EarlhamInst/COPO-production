@@ -51,8 +51,6 @@ $(document).ready(function () {
   var copoFormsURL = '/copo/copo_forms/';
   var csrftoken = $.cookie('csrftoken');
 
-  do_global_help(component);
-
   refresh_tool_tips();
 
   //handle task button event
@@ -543,29 +541,6 @@ function remove_user_from_group(row) {
       user_id: user_details.id,
     },
     dataType: 'json',
-  });
-}
-
-function get_repos_in_group_data() {
-  var group_id = $('#selected_group').data('selected_group_id');
-  $.ajax({
-    url: '/copo/get_repos_for_user/',
-    method: 'GET',
-    data: { group_id: group_id },
-    dataType: 'json',
-  }).done(function (data) {
-    $('#repos_in_group option').remove();
-    $(data.resp).each(function (idx, el) {
-      console.log(el);
-      $('#repos_in_group').multiSelect('addOption', {
-        value: el._id.$oid,
-        text: el.url,
-      });
-      if (el.selected) {
-        $('#repos_in_group').multiSelect('select', el._id.$oid);
-      }
-    });
-    $('#repos_in_group').multiSelect('refresh');
   });
 }
 

@@ -1,13 +1,15 @@
-"""Unit tests for parsing curl's FTP upload progress in common.ena_utils.generic_helper.
+"""Unit tests for parsing curl's FTP upload progress in common.repositories.ena.upload.file_transfer.
 
 curl -# prints a progress bar ending in a one-decimal percentage, e.g. "23.7%".
 _PCT_RE previously captured only the digits immediately before '%', so it read
 the tenths digit and users saw progress cycle 0-9% every ~0.1% of the file.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_ftp_progress.py
 """
 
 import pytest
 
-from common.ena_utils.generic_helper import _PCT_RE
+from common.repositories.ena.upload.file_transfer import _PCT_RE
 
 
 @pytest.mark.parametrize(

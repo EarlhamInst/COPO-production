@@ -3,14 +3,16 @@
 ENA returns an empty body or an HTML/plain-text error page when it encounters an HTTP
 error instead of an XML receipt. As such, these tests check that such responses are
 reported as a clear error message instead of a crash in the lxml.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_parse_ena_receipt.py
 '''
 
 from unittest import mock
 
 import pytest
 
-from common.ena_utils import ena_helper
-from common.ena_utils.ena_helper import EnaSubmissionHelper
+from common.repositories.ena import submission
+from common.repositories.ena.submission import EnaSubmissionHelper
 
 RECEIPT_OK = b'<?xml version="1.0" encoding="UTF-8"?><RECEIPT success="true"><PROJECT accession="PRJEB1" alias="x:STUDY001" status="PRIVATE"/></RECEIPT>'
 
@@ -91,15 +93,15 @@ def test_process_project_rejects_study_instead_of_crashing(
 
     with mock.patch.object(
         helper, 'submit_xml_to_ena', return_value=(body, str(http_code))
-    ), mock.patch.object(ena_helper, 'SchemaRecords') as singlecell, mock.patch.object(
-        ena_helper.ghlper, 'update_submission_status'
+    ), mock.patch.object(submission, 'SchemaRecords') as singlecell, mock.patch.object(
+        submission, 'update_submission_status'
     ) as update_status:
         result = helper.process_project(
             str(tmp_path),
             root=None,
             submission_xml_path='submission.xml',
             study=study,
-            singlecell_id='sc1',
+            schema_record_id='sc1',
         )
 
     assert result['status'] is False
@@ -116,25 +118,25 @@ def test_process_project_rejects_study_instead_of_crashing(
 
 
 def test_xml_files_are_posted_to_ena_with_requests(helper, tmp_path):
-    submission = tmp_path / 'submission.xml'
+    submission_xml = tmp_path / 'submission.xml'
     sample = tmp_path / 'sample.xml'
-    submission.write_bytes(b'<SUBMISSION/>')
+    submission_xml.write_bytes(b'<SUBMISSION/>')
     sample.write_bytes(b'<SAMPLE_SET/>')
     response = mock.Mock(content=RECEIPT_OK, status_code=200)
 
     with mock.patch.object(
-        ena_helper.requests, 'post', return_value=response
-    ) as post, mock.patch.object(ena_helper.subprocess, 'check_output') as check_output:
+        submission.requests, 'post', return_value=response
+    ) as post, mock.patch('subprocess.check_output') as check_output:
         body, http_code = helper.submit_xml_to_ena(
-            {'SUBMISSION': str(submission), 'SAMPLE': str(sample)}
+            {'SUBMISSION': str(submission_xml), 'SAMPLE': str(sample)}
         )
 
     assert (body, http_code) == (RECEIPT_OK, '200')
     check_output.assert_not_called()  # no command line that `ps` could show the password on
     kwargs = post.call_args.kwargs
-    assert post.call_args.args == (ena_helper.ena_service,)
+    assert post.call_args.args == (submission.ena_service,)
     assert kwargs['auth'] == ('Webin-1', 'secret')
-    assert kwargs['timeout'] == ena_helper.ENA_SUBMIT_TIMEOUT
+    assert kwargs['timeout'] == submission.ENA_SUBMIT_TIMEOUT
     assert {
         name: (file_name, content_type)
         for name, (file_name, _, content_type) in kwargs['files'].items()
@@ -146,8 +148,8 @@ def test_xml_files_are_posted_to_ena_with_requests(helper, tmp_path):
 
 
 def test_xml_files_are_closed_when_the_request_fails(helper, tmp_path):
-    submission = tmp_path / 'submission.xml'
-    submission.write_bytes(b'<SUBMISSION/>')
+    submission_xml = tmp_path / 'submission.xml'
+    submission_xml.write_bytes(b'<SUBMISSION/>')
     opened = []
     real_open = open
 
@@ -157,8 +159,8 @@ def test_xml_files_are_closed_when_the_request_fails(helper, tmp_path):
         return handle
 
     with mock.patch('builtins.open', side_effect=tracking_open), mock.patch.object(
-        ena_helper.requests, 'post', side_effect=ena_helper.requests.Timeout('slow')
-    ), pytest.raises(ena_helper.requests.Timeout):
-        helper.submit_xml_to_ena({'SUBMISSION': str(submission)})
+        submission.requests, 'post', side_effect=submission.requests.Timeout('slow')
+    ), pytest.raises(submission.requests.Timeout):
+        helper.submit_xml_to_ena({'SUBMISSION': str(submission_xml)})
 
     assert opened and all(handle.closed for handle in opened)

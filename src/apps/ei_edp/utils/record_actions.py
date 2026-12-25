@@ -2,7 +2,7 @@
 # (see `src/apps/copo_core/record_actions.py`)
 
 from common.dal.profile_da import Profile
-from src.apps.copo_schema_submission.utils import copo_single_cell
+from src.apps.copo_schema_submission.utils import copo_schema
 
 from . import edp_utils
 from .constants import EDP_PROFILE_TYPE
@@ -34,7 +34,7 @@ def submit_lims_sapio(broker):
     # Refresh on both 'success' and 'warning' messages so that
     # the 'Status' and 'Error' columns redraw
     if status in ('success', 'warning'):
-        broker.context['table_data'] = copo_single_cell.generate_singlecell_record(
+        broker.context['table_data'] = copo_schema.generate_schema_record(
             profile_id=broker.profile_id, checklist_id=checklist_id, study_id=study_id
         )
         broker.context['component'] = 'singlecell'
