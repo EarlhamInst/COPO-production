@@ -148,6 +148,9 @@ and the end of the test output lists them:
 - Emails to reserved test addresses, e.g. `someone@example.invalid`, are not
   counted because COPO never sends them. The count is also 0 where no mail server
   is set up, e.g. on GitHub Actions.
+- The record is a temporary MongoDB collection (`PlaywrightHeldEmails`). It is removed
+  when the run ends, whether the tests passed or failed. If a run crashes, the next
+  one removes it.
 - Only emails about profiles owned by the test user (`copo_browser_test_user`) are
   held back. Your own work in COPO sends emails as normal, even during a test run.
 - Code that sends an email about a profile has to pass that profile to

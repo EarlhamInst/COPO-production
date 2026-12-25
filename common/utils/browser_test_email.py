@@ -2,21 +2,18 @@
 
 The tests drive a COPO that is already running, so the emails that they cause
 are sent by the web server and the Celery workers and cannot be blocked from
-within pytest. The tests use a COPO user of their own, so an email about a
-profile that this user owns is recorded in MongoDB instead of being sent. The
-test run lists the recorded emails when it ends.
+within pytest. The tests use a COPO user of their own, so emails about a
+profile that this user owns are not sent. Emails about anyone else's profile
+are always sent, even during a test run.
 
-Emails about anyone else's profile are always sent, even during a test run.
+This is part of the app rather than of the tests because the app has to decide
+whether to send an email. The rest is in `test/playwright/e2e/utils/email_helpers.py`.
 '''
 
 from django.conf import settings
 
-from common.dal.mongo_util import get_collection_ref
-
+# Exists only during a test run, which creates it and removes it again
 HELD_EMAILS_COLLECTION = 'PlaywrightHeldEmails'
-
-# Seconds to wait for the Celery workers to reply
-WORKER_REPLY_TIMEOUT = 5
 
 
 def is_browser_test_profile(profile):
@@ -37,37 +34,16 @@ def is_browser_test_profile(profile):
 
 
 def hold_email(profile, subject, recipients):
-    '''Record an email if the browser tests caused it. Returns whether they did.'''
+    '''Return whether the browser tests caused an email so, it must not be sent.
+
+    It is also recorded if a test run is there to list it.
+    '''
     if not is_browser_test_profile(profile):
         return False
-    get_collection_ref(HELD_EMAILS_COLLECTION).insert_one(
-        {'subject': subject, 'recipients': list(recipients)}
-    )
+    db = settings.MONGO_CLIENT
+    # MongoDB would create a missing collection again after the run removed it
+    if db.list_collection_names(filter={'name': HELD_EMAILS_COLLECTION}):
+        db[HELD_EMAILS_COLLECTION].insert_one(
+            {'subject': subject, 'recipients': list(recipients)}
+        )
     return True
-
-
-def clear_held_emails():
-    get_collection_ref(HELD_EMAILS_COLLECTION).delete_many({})
-
-
-def get_held_emails():
-    return list(get_collection_ref(HELD_EMAILS_COLLECTION).find({}, {'_id': 0}))
-
-
-def check_workers():
-    '''Return whether each Celery worker that replied holds these emails, by name.
-
-    A worker keeps running the code that it was started with. One that was
-    started before this module existed does not know the command (see
-    `src/celery.py`) and replies with an error.
-    '''
-    from src.celery import app
-
-    replies = app.control.broadcast(
-        'holds_browser_test_emails', reply=True, timeout=WORKER_REPLY_TIMEOUT
-    )
-    return {
-        worker: answer is True
-        for reply in replies or []
-        for worker, answer in reply.items()
-    }

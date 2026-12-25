@@ -47,14 +47,11 @@ def no_email(_one_run_at_a_time, pytestconfig):
     Check that COPO will not send the emails that the tests cause and list them.
 
     The web server and the Celery workers send the emails, not the tests. They
-    record those about the test user's profiles instead of sending them. See
-    `common/utils/browser_test_email.py`.
+    record those about the test user's profiles instead of sending them. The
+    MongoDB collection for this only exists during the run.
     '''
-    module = 'from common.utils import browser_test_email\n'
-    workers = query_django_shell(
-        f'{module}browser_test_email.clear_held_emails()\n'
-        'result = browser_test_email.check_workers()'
-    )
+    module = 'from test.playwright.e2e.utils import email_helpers\n'
+    workers = query_django_shell(f'{module}result = email_helpers.check_workers()')
     outdated = [name for name, holds_emails in workers.items() if not holds_emails]
     if outdated:
         pytest.exit(
@@ -68,9 +65,10 @@ def no_email(_one_run_at_a_time, pytestconfig):
             'No Celery worker replied so, it is not known whether they would send '
             'real emails. Check that they are running the current code.'
         )
+    query_django_shell(f'{module}result = email_helpers.start_recording()')
     yield
     pytestconfig.stash[HELD_EMAILS] = query_django_shell(
-        f'{module}result = browser_test_email.get_held_emails()'
+        f'{module}result = email_helpers.stop_recording()'
     )
 
 
