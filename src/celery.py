@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from celery import Celery
 from celery.signals import worker_ready
+from celery.worker.control import inspect_command
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'src.main_config.settings.all')
 # crontab(minute="*/1")
@@ -147,6 +148,19 @@ app.conf.task_routes = {
 @app.task(bind=True)
 def debug_task(self):
     print('Request: {0!r}'.format(self.request))
+
+
+@inspect_command()
+def email_hold(state, **kwargs):
+    """Tell the Playwright tests which email hold this worker follows, if any.
+
+    A worker keeps running the code that it was started with. One that was
+    started before `common.utils.email_hold` existed does not know this command,
+    which is how the tests detect that it would still send emails.
+    """
+    from common.utils.email_hold import get_email_hold
+
+    return get_email_hold()
 
 
 @worker_ready.connect

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 
+from common.utils.email_hold import hold_email
 from common.utils.logger import logger
 
 # These email domains are reserved for testing and documentation only.
@@ -84,6 +85,13 @@ class CopoEmail:
             )
             to = [address for address in to if not is_reserved_email_address(address)]
         if not to:
+            return True
+
+        # Emails are recorded instead of sent while the Playwright tests are running
+        if hold_email(msg['Subject'], to):
+            logger.log(
+                f"Not sending email '{msg['Subject']}' because the Playwright tests are running"
+            )
             return True
 
         self.mailserver = smtplib.SMTP(settings.MAIL_SERVER, settings.MAIL_SERVER_PORT)

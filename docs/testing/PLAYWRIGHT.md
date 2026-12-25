@@ -135,6 +135,26 @@ To record a trace, add `-t` anywhere in the arguments (it expands to
 test/playwright/scripts/run_playwright_tests.sh -t test/playwright/e2e/test_case_login.py
 ```
 
+### Emails
+
+COPO does not send any emails while the tests run. They are recorded instead
+and the end of the test output lists them:
+
+```text
+2 emails would have been sent live
+  [LOCAL SERVER NOTIFICATION] - <subject> -> <recipient>, <recipient>
+```
+
+- Emails to reserved test addresses, e.g. `someone@example.invalid`, are not
+  counted because COPO never sends them. The count is also 0 where no mail server
+  is set up, e.g. on GitHub Actions.
+- All emails from the COPO instance under test are held back, not just those that
+  the tests cause. Sending resumes five minutes after the run ends, or 12 hours
+  after it started if the run crashed.
+- Celery workers only load code when they start. If a worker would still send
+  emails, the run stops before any test and asks you to restart that worker. If no
+  worker replies, the run continues with a warning.
+
 ### Trace size and overhead
 
 One data point: a trivial test (one page load, one assertion, ~2s) produced
