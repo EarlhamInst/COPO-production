@@ -2,6 +2,7 @@
 
 import pytest
 from django.conf import settings
+from django.test import Client, override_settings
 from django.urls import Resolver404, resolve, reverse
 
 JS_PATH = 'src/apps/copo_schema_submission/static/copo/js/copo_schema.js'
@@ -59,10 +60,9 @@ def test_the_old_prefix_no_longer_serves_the_schema_pages():
         ('COPO_IMAGE_REMBI', 'rembi_annotations'),
     ],
 )
-def test_an_old_term_uri_permanently_redirects_to_the_new_prefix(
-    client, schema_name, term
-):
-    response = client.get(f'/copo/copo_single_cell/term/{schema_name}/{term}')
+@override_settings(ALLOWED_HOSTS=['testserver'])
+def test_an_old_term_uri_permanently_redirects_to_the_new_prefix(schema_name, term):
+    response = Client().get(f'/copo/copo_single_cell/term/{schema_name}/{term}')
 
     assert response.status_code == 301
     assert response['Location'] == f'/copo/schemas/term/{schema_name}/{term}'
