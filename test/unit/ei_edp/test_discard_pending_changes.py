@@ -5,6 +5,8 @@ only clears the changes queued in it after a successful commit. If a sync or
 manifest submission fails, its changes must be rolled back. Otherwise, they
 are sent again with the next commit, which then fails as well (e.g. on a
 project that has since been deleted).
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_discard_pending_changes.py
 '''
 
 from unittest import mock

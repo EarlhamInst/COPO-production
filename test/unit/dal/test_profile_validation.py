@@ -4,6 +4,8 @@ Only the fields shown in the profile form are checked. Fields left out of the
 form (e.g. an EDP profile's sample batch fields, which are entered in a
 separate dialog) aren't sent when a profile is edited, so whatever sets them
 checks them instead.
+
+To execute these tests, run: $ pytest test/unit/dal/test_profile_validation.py
 '''
 
 from unittest import mock

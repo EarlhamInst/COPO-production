@@ -4,6 +4,8 @@ A transfer that a stopped worker left as 'processing' can't still be running
 once a 'file_transfers' worker starts so, it is put back to 'pending'.
 Otherwise, it waits up to 12 hours for `check_for_stuck_transfers`, and no
 other upload starts while two uploads are 'processing'.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_reset_interrupted_transfers.py
 """
 
 from types import SimpleNamespace

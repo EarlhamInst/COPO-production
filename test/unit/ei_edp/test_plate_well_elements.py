@@ -6,6 +6,8 @@ through Sapio's Plate Designer, so without these records the wells are shown
 black and the sample details are missing on hover. After each project sync,
 every sample on a plate should have exactly one element, and elements whose
 sample is no longer on the plate should be deleted.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_plate_well_elements.py
 '''
 
 from unittest import mock

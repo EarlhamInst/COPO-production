@@ -5,6 +5,8 @@ lets users fill in as many rows, below the manifest's guide rows, as there are
 samples left to upload. The rows below them are greyed out and protected. Users are warned if all the requested
 samples have already been uploaded, and an uploaded manifest cannot add more
 samples than are left. No more samples can be submitted than the profile requests.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_blank_sample_manifest.py
 '''
 
 from io import BytesIO

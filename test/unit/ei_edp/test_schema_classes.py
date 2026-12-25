@@ -6,6 +6,8 @@ registered for the `EI_EDP` schema when the EDP app is ready.
 
 An EDP method that is meant to replace a shared one must keep the shared
 method's name. Otherwise, it is never called if the shared method is renamed.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_schema_classes.py
 '''
 
 import inspect

@@ -5,6 +5,8 @@ a project is created on first save with one sample per requested sample,
 plate batches are placed on 96-well plates, submitted samples can't be
 removed, manifests are pre-filled from the samples and written back to them,
 and deleting a project deletes its samples.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_fake_sapio_adapter.py
 '''
 
 import copy

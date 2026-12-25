@@ -1,6 +1,8 @@
 """
 The EDP app registers the LIMS submission button's action
 (`submit_lims_sapio`) itself, so COPO's own action list does not name it.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_record_actions.py
 """
 
 from types import SimpleNamespace

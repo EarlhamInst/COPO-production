@@ -4,6 +4,8 @@ Shared code asks a profile type's hooks (`get_profile_type_hooks`) and a
 schema's handler (`get_schema_class`) rather than checking for EDP itself.
 The defaults change nothing. Under EDP profiles, a manifest is for one of the
 profile's batches of samples.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_profile_type_hooks.py
 '''
 
 from unittest import mock

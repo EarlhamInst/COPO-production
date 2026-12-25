@@ -6,6 +6,8 @@ LIMS manifest lists only the batch's samples that are yet to be submitted.
 Users are warned if there are no more samples remaining to be submitted and
 shown an error message if the profile has no Sapio project to take the
 samples from before the blank manifest can be downloaded.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_blank_manifest.py
 '''
 
 from unittest import mock

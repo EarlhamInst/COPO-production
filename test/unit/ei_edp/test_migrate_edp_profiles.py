@@ -4,6 +4,8 @@ The command renames and removes old profile fields, moves the sample fields
 into a batch, renames old fields in saved LIMS manifests, upgrades the Sapio
 project and reports values that someone has to fill in. It only saves the
 changes when it is given --commit.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_migrate_edp_profiles.py
 '''
 
 from io import StringIO

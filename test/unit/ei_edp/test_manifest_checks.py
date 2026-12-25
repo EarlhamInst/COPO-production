@@ -5,6 +5,8 @@ schema used by LIMS manifests, samples must be submitted before a LIMS
 manifest can be downloaded or uploaded and a blank LIMS manifest also needs
 samples still remaining to be submitted in its LIMS project.
 Other schemas have no checks, so the download or upload goes ahead.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_manifest_checks.py
 '''
 
 from types import SimpleNamespace

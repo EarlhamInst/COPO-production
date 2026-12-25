@@ -13,6 +13,8 @@ as one of:
   naming the addresses that weren't emailed.
 
 Emails are only sent once the profile has been synced to Sapio.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_share_emails.py
 '''
 
 from unittest import mock

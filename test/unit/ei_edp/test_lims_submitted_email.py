@@ -4,6 +4,8 @@ Once a LIMS manifest has been written to the profile's Sapio project, one
 email is sent about it with the submitted manifest attached. No email is sent
 when the submission failed, and an email that fails to send never changes how
 the submission is reported.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_lims_submitted_email.py
 '''
 
 from io import BytesIO

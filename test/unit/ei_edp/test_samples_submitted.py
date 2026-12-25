@@ -3,6 +3,8 @@
 A LIMS manifest describes the samples submitted under an EDP profile so, users
 are warned if no samples have been submitted yet before a blank LIMS manifest
 can be downloaded or a LIMS manifest can be uploaded.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_samples_submitted.py
 '''
 
 from unittest import mock

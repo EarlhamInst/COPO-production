@@ -1,6 +1,7 @@
 '''
 To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_profile.py
 Add `--headed` to run them live i.e. see the tests live.
+Add `-e` to include the tests marked `external`.
 '''
 
 import re

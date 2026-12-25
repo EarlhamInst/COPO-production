@@ -6,6 +6,8 @@ is only created along with its first batch. A batch can be changed until any of
 its samples have been submitted (their `C_CustomerSampleName` field is set in
 Sapio). If the Sapio sync fails, nothing is kept: a new profile is removed
 along with its partly created Sapio project, and a batch change is undone.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_sample_batches.py
 '''
 
 from unittest import mock

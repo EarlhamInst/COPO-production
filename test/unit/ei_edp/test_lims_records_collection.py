@@ -4,6 +4,8 @@ The EDP schema registers the `lims` records component when the EDP app is
 ready, so its records are stored in `LimsCollection` instead of
 `SingleCellCollection`. The `migrate_collections` management command
 moves the records saved before that to `LimsCollection`.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_lims_records_collection.py
 '''
 
 from common.dal.collections import COMPONENT_COLLECTIONS

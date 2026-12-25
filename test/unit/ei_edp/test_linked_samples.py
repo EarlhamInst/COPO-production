@@ -6,6 +6,8 @@ that the user can access (this profile's first) or by accessions that are
 looked up in ENA. Each LIMS sample in the batch's LIMS manifest is then from
 one of the linked BioSamples, chosen by its accession from a dropdown menu.
 One BioSample can be chosen for several LIMS samples.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_linked_samples.py
 '''
 
 from io import BytesIO

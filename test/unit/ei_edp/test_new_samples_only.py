@@ -12,6 +12,8 @@ submitted to the LIMS, the customer submits only the new samples:
 
 A sample counts as submitted once the LIMS holds its Submitter Sample
 Reference (`C_CustomerSampleName` in Sapio).
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_new_samples_only.py
 '''
 
 from unittest import mock

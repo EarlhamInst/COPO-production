@@ -4,6 +4,8 @@ Some answers in a LIMS manifest are worded differently from the matching value
 in Sapio's picklist (e.g. 'UK-GDPR' in the manifest is 'GDPR' in Sapio). Those
 values are listed per field in `COPO_TO_SAPIO_VALUES` and swapped before they
 are submitted. Any other value is submitted as it is.
+
+To execute these tests, run: $ pytest test/unit/ei_edp/test_sapio_values.py
 '''
 
 from unittest import mock
