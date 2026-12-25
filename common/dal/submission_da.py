@@ -15,7 +15,7 @@ from .copo_da import EnaFileTransfer
 from .sample_da import Sample
 
 
-# What is needed to work out which Webin account 
+# What is needed to work out which Webin account
 # to use for a submission for the projection of a query.
 ACCOUNT_FIELDS = {
     'submitter': 1,

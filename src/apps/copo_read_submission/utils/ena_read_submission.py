@@ -241,7 +241,7 @@ class EnaReads:
             return dict(status=True, message=message)
 
         self.profile_id = submission_record.get("profile_id", str())
-        
+
         try:
             self._use_account(submission_record)
         except ena_accounts.EnaAccountError as e:
@@ -922,7 +922,7 @@ class EnaReads:
         dt = get_datetime()
 
         self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
-        
+
         try:
             self._use_account(
                 self.submission_helper.collection_handle.find_one(
@@ -1958,7 +1958,7 @@ class EnaReads:
         dt = get_datetime()
         # instantiate helper object - performs most auxiliary tasks associated with the submission
         self.submission_helper = EnaSubmissionHelper(submission_id=self.submission_id)
-        
+
         try:
             self._use_account(
                 self.submission_helper.collection_handle.find_one(

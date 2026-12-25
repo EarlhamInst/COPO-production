@@ -114,7 +114,7 @@ def _registered(sub, study, samples_first):
 
     accessions = sub.get('accessions') or dict()
     project = next(iter(accessions.get('project') or []), dict()).get('accession')
-    
+
     # Only samples that is registered for this profile will have an alias. The others were
     # registered elsewhere or are DToL samples, whose account is on their specimen.
     sample = next(
@@ -173,7 +173,7 @@ def find_owner(report, accession, submitter, profile_id):
         return account_of(None)
 
     is_unsure = False
-    
+
     for user_id in _profile_users(submitter, profile_id):
         try:
             credentials = _load_login(user_id)
@@ -183,7 +183,7 @@ def find_owner(report, accession, submitter, profile_id):
                 return account_of(credentials)
         except EnaAccountError:
             is_unsure = True
-            
+
     if is_unsure:
         raise EnaAccountCheckError(
             MESSAGES['ena_account_check_failed'].format(accession=accession)

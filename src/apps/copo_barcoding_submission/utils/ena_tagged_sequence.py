@@ -46,7 +46,7 @@ class EnaTaggedSequence:
     submission_helper = None
     submission_path = os.path.join(Path(settings.MEDIA_ROOT), "ena_tagged_seq_files")
     the_submission = None
-    
+
     # The Webin credentials in use or `None` for COPO's credentials
     credentials = None
 

@@ -61,7 +61,7 @@ class ZenodoDeposition:
 
     def open_for_editing(self, _id):
         # Return a deposition that can be edited.
-        # A published deposition cannot be be edited so, a new 
+        # A published deposition cannot be be edited so, a new
         # version of it is made and returned which has its own ID
         deposition = self.read(_id=_id)
         if deposition.get('state', '') != 'done':

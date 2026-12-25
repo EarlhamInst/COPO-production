@@ -1,7 +1,7 @@
 '''Look up the handler and spreadsheet classes, and the records collection, to use for schemas.
 
 Every schema uses the default classes and records collection unless it
-registers its own. Apps register them in their `AppConfig.ready()` so, 
+registers its own. Apps register them in their `AppConfig.ready()` so,
 this module never imports an app:
 
     register_default_schema_classes(

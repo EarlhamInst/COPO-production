@@ -1014,8 +1014,8 @@ def _resolve_transfer_credentials(tx):
 
     A transfer record only carries a `submission_id` (the SubmissionCollection
     ObjectId), so we fetch that submission and work out its account.
-    
-    Data files of a schema's study (like single-cell etc.) also carries the 
+
+    Data files of a schema's study (like single-cell etc.) also carries the
     study's accession and submitter, as each study can have its
     account. Returns the canonical credential dict (keys: webin_user, user_token,
     webin_domain, password) or None so the transfer functions fall back to COPO's
@@ -1044,11 +1044,11 @@ def _resolve_transfer_credentials(tx):
 
 
 def assign_files_to_account(submission_id, file_ids, study=None, submitter=None):
-    '''Make sure that data files are or will be in the upload area of the ENA 
-    Webin account that they will be submitted from. Those in another 
+    '''Make sure that data files are or will be in the upload area of the ENA
+    Webin account that they will be submitted from. Those in another
     Webin account's upload area are uploaded again.
 
-    ENA only finds the data files in the area of the account that submits them. 
+    ENA only finds the data files in the area of the account that submits them.
     Files can be uploaded before that is known and the user may save their
     Webin login later.
 
@@ -1080,13 +1080,13 @@ def assign_files_to_account(submission_id, file_ids, study=None, submitter=None)
         }
     )
     for record in uploaded:
-        # Records from before the account was saved were 
+        # Records from before the account was saved were
         # uploaded to COPO's Webin account
         is_failed = record['status'] == 'failed'
         if not is_failed and record.get('webin_user', WEBIN_USER) == account:
             continue
-        
-        # Archived data files are no longer on disk so retrieve 
+
+        # Archived data files are no longer on disk so retrieve
         # them from the S3 bucket again
         is_local = not (is_failed or record.get('is_archived'))
         handle.update_one(
@@ -1107,7 +1107,7 @@ def to_ena(user_details, tx, user=None):
     profile_id = tx.get('profile_id', '')
     submission_id = tx.get('submission_id', '')
     kwargs = dict(profile_id=profile_id, submission_id=submission_id)
-    
+
     try:
         creds = _resolve_transfer_credentials(tx)
     except ena_accounts.EnaAccountCheckError:
@@ -1121,7 +1121,7 @@ def to_ena(user_details, tx, user=None):
         kwargs["webin_user"] = creds.get("webin_user")
         kwargs["webin_password"] = creds.get("password")
 
-    # Saved with the record so that a data file can be 
+    # Saved with the record so that a data file can be
     # uploaded again if it is submitted from another account
     tx['webin_user'] = kwargs.get('webin_user') or WEBIN_USER
 
