@@ -38,6 +38,7 @@ services:
       - ECS_ENDPOINT=http://minio:9000 #http://minio.copodev.cyverseuk.org
       - ECS_ENDPOINT_EXTERNAL=http://localhost:9000 # http://minio.copodev.cyverseuk.org
       - ECS_SECRET_KEY=${vault_ecs_secret_key}
+      - ENA_BROWSER_SERVICE=https://www.ebi.ac.uk/ena/browser/api # Has to be production ENA browser API endpoint
       - ENA_URL_HOSTNAME=wwwdev.ebi.ac.uk
       - ENVIRONMENT_TYPE=test
       - http_protocol=http

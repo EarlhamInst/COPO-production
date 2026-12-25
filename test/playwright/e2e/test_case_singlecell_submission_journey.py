@@ -196,7 +196,7 @@ def _click_singlecell_study_action(page, action):
 
 
 def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
-    page: Page, ena_dev_sandbox
+    page: Page, ena_public_samples
 ):
     # Entirely local/synchronous — no real ENA or Zenodo submissions. See
     # test_singlecell_ena_submission_journey / test_singlecell_zenodo_submission_journey
