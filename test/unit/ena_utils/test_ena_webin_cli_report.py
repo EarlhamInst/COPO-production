@@ -5,7 +5,7 @@ and '<outputDir>/<context>/<name>/validate/*.report' for file validation errors.
 get_webin_cli_report collects the ERROR and WARNING lines from all of them, so
 users see why ENA rejected a submission without Java stack traces.
 
-To execute these tests, run: $ pytest test/unit/ena_utils/test_webin_cli_report.py
+To execute these tests, run: $ pytest test/unit/ena_utils/test_ena_webin_cli_report.py
 '''
 
 from common.repositories.ena.webin_cli import get_webin_cli_report

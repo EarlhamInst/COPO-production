@@ -17,8 +17,9 @@ Requirements: java, ascp on PATH, tools/reposit/ena_cli/webin-cli.jar, and the
 WEBIN_USER and WEBIN_USER_PASSWORD environment variables (or their *_FILE
 variants). STUDY_ACCESSION and PRIMARY_ID must belong to that Webin account.
 
-This is opt-in. A plain `pytest` skips it; run it with:
-    $ pytest test/unit/ena_utils/test_webin_cli_aspera_external.py -m external -s
+This is opt-in. A plain `pytest` skips it.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_webin_cli_aspera_external.py -m external -s
 '''
 
 import gzip

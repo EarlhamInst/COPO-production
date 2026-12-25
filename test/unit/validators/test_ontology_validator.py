@@ -10,6 +10,8 @@ must be reported as row 2.
 The validator used to loop over `range(len(data))` and look values up by
 index label, so it raised `KeyError: 0` once the guide rows were removed, and
 it reported `i + 1` instead of `i + 2`.
+
+To execute these tests, run: $ pytest test/unit/validators/test_ontology_validator.py
 '''
 
 from unittest import mock

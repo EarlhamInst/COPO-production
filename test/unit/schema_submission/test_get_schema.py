@@ -4,6 +4,8 @@ A field is included in a checklist when its checklist column is filled in
 (e.g. 'M' or 'O'). Filtering must leave the schemas passed in unchanged so
 that the same schemas can be filtered for more than one checklist, such as
 when a field is split into one row per checklist, each with its own regex.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_get_schema.py
 '''
 
 import copy

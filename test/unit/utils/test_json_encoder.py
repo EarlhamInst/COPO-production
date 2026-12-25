@@ -3,6 +3,8 @@
 `JsonEncoder` replaced `jsonpickle.encode(data, unpicklable=False)`.
 The expected values of `test_values_are_encoded_as_they_were` were recorded
 from jsonpickle 4.1.4 so that the responses stay the same.
+
+To execute these tests, run: $ pytest test/unit/utils/test_json_encoder.py
 '''
 
 import json

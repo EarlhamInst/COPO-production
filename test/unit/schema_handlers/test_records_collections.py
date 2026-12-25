@@ -5,6 +5,8 @@ stored in the collection of the records component that the schema registers,
 or in `SingleCellCollection` by default. `SchemaRecords` uses the schema's
 collection when the schema is known and searches every schema's collection
 when only a study or record ID is known.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_records_collections.py
 '''
 
 from unittest import mock

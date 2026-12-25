@@ -5,6 +5,8 @@ single-cell app registers those defaults in its `AppConfig.ready()`. The
 shared base classes take their schema-specific pieces like data access class,
 schema checks, validators and term URL, from the subclass, so `common/` never
 imports the single-cell app.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_schema_class_registry.py
 '''
 
 from unittest import mock

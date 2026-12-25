@@ -8,6 +8,8 @@ respective collection there.
 Each collection in `COMPONENT_COLLECTIONS` must be either 
 cleaned up on test environments (local, demo and dev) or 
 deliberately kept there.
+
+To execute these tests, run: $ pytest test/unit/dal/test_collections.py
 '''
 
 from common.dal import collections

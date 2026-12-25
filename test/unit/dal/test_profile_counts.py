@@ -4,6 +4,8 @@ on the components' buttons of a profile
 Each component that `setup_profile_types` creates with `show_count` must
 have somewhere to count its records: a collection in `COMPONENT_COLLECTIONS`
 or a function in `ProfileInfo.SPECIAL_COUNT_QUERIES`
+
+To execute these tests, run: $ pytest test/unit/dal/test_profile_counts.py
 '''
 
 from types import SimpleNamespace

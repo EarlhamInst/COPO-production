@@ -8,6 +8,8 @@
 - Each manifest has a hidden worksheet with the checklist it was made for
   and an uploaded manifest made for another checklist is rejected.
 - The field that a blank manifest writes each sample's name to.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_shared_schema_features.py
 '''
 
 from io import BytesIO

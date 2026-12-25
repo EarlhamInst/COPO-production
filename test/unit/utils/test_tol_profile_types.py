@@ -4,6 +4,8 @@ i.e. ASG, DTOL, DTOLENV, and ERGA from the `ProfileType` table
 and falls back to `DEFAULT_TOL_PROFILE_TYPES` when the
 table has none (which can be the case before
 `setup_profile_types` has run).
+
+To execute these tests, run: $ pytest test/unit/utils/test_tol_profile_types.py
 '''
 
 from unittest import mock

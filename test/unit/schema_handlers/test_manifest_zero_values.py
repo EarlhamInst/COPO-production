@@ -7,6 +7,8 @@ done with `converters` in `pd.read_excel`, which pandas warned about because
 
 The expected values were recorded from the `converters` version, so these
 tests pass with it too except `test_pandas_does_not_warn_about_converters`.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_manifest_zero_values.py
 '''
 
 import warnings

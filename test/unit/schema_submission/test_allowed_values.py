@@ -3,6 +3,8 @@
 The `allowed_values` sheet lists the options for each dropdown menu field.
 Options such as 'None' or 'NA' are real answers, so they must not be treated
 as missing values and dropped. Only empty cells are left out.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_allowed_values.py
 '''
 
 import pandas as pd

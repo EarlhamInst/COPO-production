@@ -5,6 +5,8 @@ so any mail to them can never be delivered. The Playwright
 tests share EDP profiles with 'copo-playwright@example.invalid' but Office 365
 refused that address and the error broke every EDP profile save in the tests.
 The tests now drop reserved addresses before connecting to the mail server.
+
+To execute these tests, run: $ pytest test/unit/utils/test_copo_email.py
 '''
 
 from unittest import mock

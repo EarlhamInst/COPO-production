@@ -8,6 +8,8 @@ with the handler registered for it so, a schema with its own handler
 every schema spreadsheet has the same worksheets. A missing optional
 worksheet is logged as a warning and read as empty while a missing required one
 (like `checklists` and `data`) is logged as an error and stops the load.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_schema_updates_and_sheets.py
 '''
 
 from io import BytesIO

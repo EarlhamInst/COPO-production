@@ -2,6 +2,8 @@
 The shared schema app was renamed from `copo_single_cell_submission` to
 `copo_schema_submission`. Celery beat must only schedule task names that
 the renamed app registers.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_renamed_app_compatibility.py
 """
 
 

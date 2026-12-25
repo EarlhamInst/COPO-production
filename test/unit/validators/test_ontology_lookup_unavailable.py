@@ -4,6 +4,8 @@ A manifest value that can't be checked against EBI's Ontology Lookup Service
 (OLS) must not be reported as invalid, since it may well be valid. The
 manifest is rejected with one message saying that OLS couldn't be reached,
 and no more lookups are made since each would wait for OLS to time out.
+
+To execute these tests, run: $ pytest test/unit/validators/test_ontology_lookup_unavailable.py
 """
 
 from unittest import mock

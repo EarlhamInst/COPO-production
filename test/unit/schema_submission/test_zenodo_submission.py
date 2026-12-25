@@ -18,6 +18,8 @@ published record can't be edited.
 
 Every collaborator (Mongo data access, the Zenodo client, notifications) is
 patched, so these tests make no network or database calls.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_zenodo_submission.py
 '''
 
 from io import BytesIO

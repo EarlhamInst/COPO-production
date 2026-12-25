@@ -4,6 +4,8 @@ A failed upload of a 600GB read file used to restart from byte 0, so a
 transfer that died at 90% cost another full transfer. _remote_ftp_size asks
 ENA how much it already holds, and _build_ftp_upload_cmd adds curl's -C -
 (append from that offset) when there is something to resume from.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_ftp_upload_cmd.py
 """
 
 from unittest import mock

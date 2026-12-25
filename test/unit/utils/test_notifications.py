@@ -1,3 +1,7 @@
+'''
+To execute these tests, run: $ pytest test/unit/utils/test_notifications.py
+'''
+
 import asyncio
 import json
 from unittest import mock

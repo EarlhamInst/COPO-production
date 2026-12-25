@@ -1,4 +1,6 @@
 # Tests for the URL prefix shared by each schema's pages and endpoints
+#
+# To execute these tests, run: $ pytest test/unit/schema_submission/test_schema_url_prefix.py
 
 import pytest
 from django.conf import settings

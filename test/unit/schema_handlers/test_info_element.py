@@ -2,6 +2,8 @@
 
 The server sends the ID of the element to the page. If the page has no element
 with that ID, the message is not shown and nothing reports an error.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_info_element.py
 '''
 
 import re

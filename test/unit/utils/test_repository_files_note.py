@@ -1,4 +1,6 @@
 # Unit tests for making users aware which repository each data file will be submitted to.
+#
+# To execute these tests, run: $ pytest test/unit/utils/test_repository_files_note.py
 
 from common.schemas.utils.data_utils import render_repository_files_note
 

@@ -1,5 +1,7 @@
 # Unit tests for the description shown in the `Getting started` section of a
 # schema component's page like single-cell, LIMS, REMBI, ST FISH etc
+#
+# To execute these tests, run: $ pytest test/unit/schema_submission/test_component_descriptions.py
 
 import importlib
 import inspect

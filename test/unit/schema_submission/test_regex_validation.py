@@ -3,6 +3,8 @@
 A regex cell in a schema spreadsheet that is empty or only has whitespace
 means that the field has no regex. It must not be treated as an empty
 pattern, which no value can match.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_regex_validation.py
 '''
 
 from unittest import mock

@@ -11,6 +11,8 @@ Current repositories supported:
 
 These tests check that each repository only receives its own files, and that
 non-ENA files never leak into the ENA XML, e.g. as experiment attributes.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_file_repository_routing.py
 '''
 
 from unittest import mock

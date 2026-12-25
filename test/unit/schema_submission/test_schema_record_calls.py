@@ -1,4 +1,6 @@
 # Unit tests for calls that pass a record to the shared schema functions by name.
+#
+# To execute these tests, run: $ pytest test/unit/schema_submission/test_schema_record_calls.py
 from unittest import mock
 
 import pandas as pd

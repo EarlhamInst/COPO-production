@@ -9,6 +9,8 @@ A repository with a 'link_column' has its accession column hidden, and the
 instead. e.g. a LIMS manifest's Project ID links to its Sapio project.
 
 Repository columns are titled with the repository's label e.g. 'Status for CKAN'.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_accession_links.py
 '''
 
 import pytest

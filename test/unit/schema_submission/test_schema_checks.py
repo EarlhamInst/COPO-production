@@ -4,6 +4,8 @@ The `DefaultSchemaHandler` class logs a warning when issues like
 unknown repositories, stray whitespace, misspellings, examples that
 fail their rules and malformed term names are found in a schema
 spreadsheet when it is loaded.
+
+To execute these tests, run: $ pytest test/unit/schema_submission/test_schema_checks.py
 '''
 
 from unittest import mock

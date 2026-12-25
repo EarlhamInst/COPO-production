@@ -1,5 +1,7 @@
 '''Unit tests that the single-cell manifest layout is unchanged after its
 formatting was moved into common/utils/manifest_layout.py
+
+To execute these tests, run: $ pytest test/unit/manifests/test_singlecell_manifest_layout.py
 '''
 
 from io import BytesIO

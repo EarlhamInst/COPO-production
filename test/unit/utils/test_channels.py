@@ -5,6 +5,8 @@ update_submission_status() -> notify_status_change(), because async_to_sync
 raises RuntimeError when the calling thread already has an event loop. The
 project had been registered; no run XML was ever sent. A cosmetic UI update
 must not be able to abort an ENA submission.
+
+To execute these tests, run: $ pytest test/unit/utils/test_channels.py
 """
 
 import subprocess

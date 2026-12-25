@@ -2,6 +2,8 @@
 The API manifest list (`populate_manifest_table`) lists each manifest
 group in a fixed order, and lists every schema in
 `settings.COPO_SCHEMA_URL` unless the schema opts out with `'in_api': False`.
+
+To execute these tests, run: $ pytest test/unit/api/test_manifest_list.py
 """
 
 import json

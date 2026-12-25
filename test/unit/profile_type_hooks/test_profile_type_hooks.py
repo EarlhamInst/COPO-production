@@ -4,6 +4,8 @@ Shared code asks the hooks of a profile's type (`get_profile_type_hooks`)
 rather than checking for particular profile types itself. The defaults change
 nothing, and a profile type listed in `PROFILE_TYPE_HOOKS` overrides only the
 hooks it needs. `FakeHooks` below stands in for such a profile type.
+
+To execute these tests, run: $ pytest test/unit/profile_type_hooks/test_profile_type_hooks.py
 '''
 
 from unittest import mock

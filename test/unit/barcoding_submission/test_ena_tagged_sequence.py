@@ -1,6 +1,6 @@
 '''Unit tests for how barcoding manifests are submitted to ENA.
 
-To execute these tests, run: $ pytest test/unit/barcoding_submission
+To execute these tests, run: $ pytest test/unit/barcoding_submission/test_ena_tagged_sequence.py
 '''
 
 import copy

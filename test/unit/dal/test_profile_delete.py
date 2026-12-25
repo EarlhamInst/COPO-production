@@ -4,6 +4,8 @@ A profile type's post-delete action can clean up after a deleted profile
 (e.g. remove what it created in another service). When that fails, the
 profile has already been deleted so, the action's warning reaches the page
 rather than "Profile deleted!".
+
+To execute these tests, run: $ pytest test/unit/dal/test_profile_delete.py
 '''
 
 from unittest import mock

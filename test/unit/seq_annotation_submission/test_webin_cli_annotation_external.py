@@ -15,8 +15,9 @@ ENA discards test submissions after 24 hours.
 Requirements: java, tools/reposit/ena_cli/webin-cli.jar and the WEBIN_USER
 and WEBIN_USER_PASSWORD environment variables (or their *_FILE variants).
 
-These are opt-in. A plain `pytest` skips them; run them with:
-    $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
+These are opt-in. A plain `pytest` skips them.
+
+To execute these tests, run: $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
 '''
 
 import gzip

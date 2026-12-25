@@ -5,6 +5,8 @@
   manifest (`requires_data_files`).
 - A profile type's hooks can add JavaScript files to the Work profiles page
   (`get_profile_page_scripts`).
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_page_extensions.py
 '''
 
 from unittest import mock

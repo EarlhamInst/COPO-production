@@ -7,6 +7,8 @@ images can be linked to their samples afterwards.
 In pandas 3, a column holding text is a string column, and storing an
 ObjectId in it raises "TypeError: len() of unsized object". This broke
 uploading and updating samples under ASG, DToL and ERGA profiles.
+
+To execute these tests, run: $ pytest test/unit/dtol_upload/test_dtol_spreadsheet_sample_ids.py
 """
 
 import pickle

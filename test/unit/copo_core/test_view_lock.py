@@ -1,3 +1,7 @@
+'''
+To execute these tests, run: $ pytest test/unit/copo_core/test_view_lock.py
+'''
+
 from datetime import timedelta
 from unittest import mock
 

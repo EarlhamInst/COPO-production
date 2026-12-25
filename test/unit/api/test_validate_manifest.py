@@ -1,3 +1,7 @@
+'''
+To execute these tests, run: $ pytest test/unit/api/test_validate_manifest.py
+'''
+
 from io import BytesIO
 from types import SimpleNamespace
 from unittest import mock
