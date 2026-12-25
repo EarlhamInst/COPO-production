@@ -1,6 +1,7 @@
 import fcntl
 import os
 import subprocess
+import warnings
 from urllib.parse import urlparse
 
 import pytest
@@ -16,6 +17,7 @@ from test.playwright.e2e.utils.helpers import (
     dismiss_onboarding_modals,
     dismiss_tour_if_present,
     fill_and_submit_login_form,
+    query_django_shell,
     run_django_shell,
 )
 
@@ -24,6 +26,9 @@ from test.playwright.e2e.utils.helpers import (
 # logged in, instead of each test re-driving the login form itself.
 STORAGE_STATE_PATH = "test/playwright/.auth_state.json"
 RUN_LOCK_PATH = 'test/playwright/.run.lock'
+
+# The emails that were held back during the run, for the summary at its end
+HELD_EMAILS = pytest.StashKey()
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -37,6 +42,52 @@ def _one_run_at_a_time():
     with open(RUN_LOCK_PATH, 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
+
+
+@pytest.fixture(scope='session', autouse=True)
+def no_email(_one_run_at_a_time, pytestconfig):
+    '''
+    Check that the system does not send the emails that the tests cause and list them.
+
+    The web server and the Celery workers send the emails, not the tests. They
+    record those about the test user's profiles instead of sending them. The
+    MongoDB collection for this only exists during the run.
+    '''
+    module = 'from test.playwright.e2e.utils import email_helpers\n'
+    workers = query_django_shell(f'{module}result = email_helpers.check_workers()')
+    outdated = [name for name, holds_emails in workers.items() if not holds_emails]
+    if outdated:
+        pytest.exit(
+            'No tests were run because these Celery workers would send real '
+            f"emails: {', '.join(outdated)}. Restart them so that they "
+            'load the current code then, run the tests again.',
+            returncode=1,
+        )
+    if not workers:
+        warnings.warn(
+            'No Celery worker replied so, it is not known whether they would send '
+            'real emails. Check that they are running the current code.'
+        )
+    query_django_shell(f'{module}result = email_helpers.start_recording()')
+    yield
+    pytestconfig.stash[HELD_EMAILS] = query_django_shell(
+        f'{module}result = email_helpers.stop_recording()'
+    )
+
+
+def pytest_terminal_summary(terminalreporter, config):
+    emails = config.stash.get(HELD_EMAILS, None)
+    if emails is None:
+        return
+    count = len(emails)
+    terminalreporter.section('emails')
+    terminalreporter.write_line(
+        f"{count} email{'' if count == 1 else 's'} would have been sent live"
+    )
+    for email in emails:
+        terminalreporter.write_line(
+            f"  {email['subject']} -> {', '.join(email['recipients'])}"
+        )
 
 
 @pytest.fixture(scope="session")

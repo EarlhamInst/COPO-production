@@ -71,11 +71,9 @@ EDP_PROFILE_FIELDS = {
     'budget_holder': 'copo-playwright-test-user',
     'related_pip': 'PIP-1',
     # The project team's development/test email address (which is set in
-    # docker-compose.playwright.yaml) will receive emails about the
-    # shared COPO profile which is sent during the tests.
-    # COPO skips sending emails when an email is not set up (like during CI). The
-    # profile creation will still proceed.
-    # The reserved `.invalid` fallback is never emailed.
+    # docker-compose.playwright.yaml). The emails about the shared profile
+    # are not sent. They are recorded and listed at the end of the test run
+    # The reserved `.invalid` fallback is never emailed so, it is not listed.
     'user_email': get_env('PROJECT_TEAM_EMAIL') or 'copo-playwright@example.invalid',
 }
 

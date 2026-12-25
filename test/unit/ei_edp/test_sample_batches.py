@@ -885,7 +885,9 @@ def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
         edp_utils, 'Schemas'
     ), mock.patch.object(
         edp_utils, 'get_lims_adapter'
-    ) as get_lims_adapter:
+    ) as get_lims_adapter, mock.patch.object(
+        edp_utils, 'Email'
+    ) as email:
         profile_da.return_value.get_record.return_value = {
             **STUDY_PROFILE,
             'title': 'p',
@@ -904,6 +906,7 @@ def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
         edp_utils.submit_lims_manifest_to_sapio('p1', f'{PROJECT_ID}-B2')
 
     assert get_lims_adapter.return_value.submit_manifest.call_args.args[0] == PROJECT_ID
+    email.return_value.notify_lims_manifest_submitted.assert_called_once()
 
 
 # --- The batches offered on the Samples and LIMS manifest pages ---

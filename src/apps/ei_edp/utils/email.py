@@ -34,7 +34,7 @@ class Email:
                 <p>Best regards,</p>
                 <p>Collaborative OPen Omics (COPO) Project Team</p>
                 '''
-                self._send(email, subj, msg)
+                self._send(profile, email, subj, msg)
 
     def notify_shared_profile_to_existing_user(self, profile, users):
         subj = 'COPO Profile Shared with You'
@@ -50,7 +50,7 @@ class Email:
                 <p>Best regards,</p>
                 <p>Collaborative OPen Omics (COPO) Project Team</p>
                 '''
-                self._send(user['email'], subj, msg)
+                self._send(profile, user['email'], subj, msg)
 
     def notify_lims_manifest_submitted(
         self,
@@ -99,7 +99,7 @@ class Email:
         '''
 
         if not manifest:
-            self._send(recipient, subj, msg)
+            self._send(profile, recipient, subj, msg)
             return
 
         # The manifest is attached under its file name so, it is written to
@@ -109,7 +109,9 @@ class Email:
                 manifest_file_name or f'lims_manifest_{study_id}.xlsx'
             )
             attachment_path.write_bytes(manifest)
-            self._send(recipient, subj, msg, attachment_path=str(attachment_path))
+            self._send(
+                profile, recipient, subj, msg, attachment_path=str(attachment_path)
+            )
 
     def _get_submitter(self):
         request = ThreadLocal.get_current_request()
@@ -119,7 +121,7 @@ class Email:
         name = f'{user.first_name} {user.last_name}'.strip()
         return f'{name} ({user.email})' if name else user.email
 
-    def _send(self, email, subj, msg, attachment_path=None):
+    def _send(self, profile, email, subj, msg, attachment_path=None):
         try:
             sent = CopoEmail().send(
                 to=[email],
@@ -127,6 +129,7 @@ class Email:
                 content=msg,
                 html=True,
                 attachment_path=attachment_path,
+                profile=profile,
             )
         except Exception as error:
             logger.exception(error)

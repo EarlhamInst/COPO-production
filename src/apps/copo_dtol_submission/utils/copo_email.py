@@ -151,6 +151,7 @@ class Email:
                         content=msg,
                         html=True,
                         cc=list(cc_email_addresses),
+                        profile=profile,
                     )
             else:
                 logger.log(
@@ -194,7 +195,11 @@ class Email:
             )
             try:
                 CopoEmail().send(
-                    to=list(email_addresses), sub=sub, content=msg, html=True
+                    to=list(email_addresses),
+                    sub=sub,
+                    content=msg,
+                    html=True,
+                    profile=profile,
                 )
             except Exception as e:
                 logger.exception(e)
@@ -230,7 +235,11 @@ class Email:
                 )
                 sub = "Manifest - " + kwargs["title"]
                 CopoEmail().send(
-                    to=list(email_addresses), sub=sub, content=msg, html=True
+                    to=list(email_addresses),
+                    sub=sub,
+                    content=msg,
+                    html=True,
+                    profile=profile,
                 )
                 return
         logger.log("No users found for associated_project_type_checker")
