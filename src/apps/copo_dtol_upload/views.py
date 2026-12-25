@@ -1,6 +1,5 @@
 import json
 import pickle
-from datetime import datetime
 from io import BytesIO
 
 from django.contrib.auth.decorators import login_required
@@ -9,6 +8,7 @@ from rest_framework import status
 
 from common.dal.sample_da import Sample
 from common.utils import html_tags_utils as htags
+from common.utils.helpers import get_datetime
 from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 
@@ -54,7 +54,7 @@ def sample_spreadsheet(request, report_id=""):
                 "schema_validation_status": "pending",
                 "taxon_validation_status": "pending",
                 "err_msg": [],
-                "time_added": datetime.utcnow(),
+                "time_added": get_datetime(),
                 "file_name": name,
                 "isupdate": False,
                 "report_id": report_id,

@@ -4,7 +4,7 @@ import re
 import shutil
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from xml.dom import minidom
 
@@ -12,7 +12,6 @@ import requests
 from bson import ObjectId
 from django.conf import settings
 
-import common.schemas.utils.data_utils as d_utils
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
@@ -1395,7 +1394,7 @@ def build_submission_xml(sample_id, hold="", release=False, modify=""):
     # set submission attributes
     root.set(
         "submission_date",
-        datetime.utcnow().replace(tzinfo=d_utils.simple_utc()).isoformat(),
+        datetime.now(timezone.utc).isoformat(),
     )
 
     # set SRA contacts

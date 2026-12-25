@@ -38,7 +38,6 @@ psycopg-binary==3.3.9
 PyLD==3.3.0
 pymongo==4.20.2
 python-dateutil==2.9.0.post0
-pytz==2026.6
 PyYAML==6.0.5
 redis==8.2.0
 requests==2.34.2

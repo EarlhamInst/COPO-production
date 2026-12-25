@@ -578,7 +578,7 @@ def check_for_stuck_transfers():
             '''
             tx_status = tx["transfer_status"]
             chk = tx["last_checked"]
-            delta = datetime.utcnow() - chk
+            delta = get_datetime() - chk
             if tx_status in (1, 3, 4):
                 # these are the processes which should be quick
                 if delta.total_seconds() > 60 * 10:

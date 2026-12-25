@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 import requests
@@ -49,7 +49,6 @@ from common.schemas.utils.data_utils import (
     is_valid_object_id,
     join_with_and,
     render_html_list,
-    simple_utc,
 )
 from common.utils import helpers
 from common.utils.helpers import (
@@ -228,7 +227,7 @@ class EnaSubmissionHelper:
         root.set("center_name", self.sra_settings["sra_center"])
         root.set(
             "submission_date",
-            datetime.utcnow().replace(tzinfo=simple_utc()).isoformat(),
+            datetime.now(timezone.utc).isoformat(),
         )
 
         # set SRA contacts
