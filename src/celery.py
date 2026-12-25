@@ -151,16 +151,14 @@ def debug_task(self):
 
 
 @inspect_command()
-def email_hold(state, **kwargs):
-    """Tell the Playwright tests which email hold this worker follows, if any.
+def holds_browser_test_emails(state, **kwargs):
+    """Tell the Playwright tests that this worker does not send their emails.
 
-    A worker keeps running the code that it was started with. One that was
-    started before `common.utils.email_hold` existed does not know this command,
-    which is how the tests detect that it would still send emails.
+    See `common/utils/browser_test_email.py`.
     """
-    from common.utils.email_hold import get_email_hold
+    from django.conf import settings
 
-    return get_email_hold()
+    return settings.IS_TEST_ENVIRONMENT
 
 
 @worker_ready.connect

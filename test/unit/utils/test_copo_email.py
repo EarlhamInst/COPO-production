@@ -83,19 +83,22 @@ def test_no_connection_when_every_recipient_is_reserved(smtp):
     smtp.assert_not_called()
 
 
-def test_email_is_recorded_instead_of_sent_while_emails_are_on_hold(smtp):
+def test_email_caused_by_the_browser_tests_is_recorded_instead_of_sent(smtp):
+    profile = {'user_id': 7}
     with mock.patch.object(copo_email, 'hold_email', return_value=True) as hold_email:
         sent = CopoEmail().send(
             to=['copo-playwright@example.invalid', 'team@earlham.ac.uk'],
             sub='Subject',
             content='Body',
             cc=['manager@earlham.ac.uk'],
+            profile=profile,
         )
 
     assert sent is True
     smtp.assert_not_called()
     # Only the people who would have received the email are recorded
-    subject, recipients = hold_email.call_args.args
+    held_profile, subject, recipients = hold_email.call_args.args
+    assert held_profile is profile
     assert subject.endswith('Subject')
     assert recipients == ['team@earlham.ac.uk', 'manager@earlham.ac.uk']
 

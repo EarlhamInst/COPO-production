@@ -8,7 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from common.utils.email_hold import hold_email
+from common.utils.browser_test_email import hold_email
 from common.utils.logger import logger
 
 # These email domains are reserved for testing and documentation only.
@@ -43,8 +43,19 @@ def is_email_configured():
 class CopoEmail:
 
     def send(
-        self, to, sub, content, html=False, cc=list(), bcc=list(), attachment_path=None
+        self,
+        to,
+        sub,
+        content,
+        html=False,
+        cc=list(),
+        bcc=list(),
+        attachment_path=None,
+        profile=None,
     ):
+        # `profile` is the COPO profile that the email is about, if any. Pass it so
+        # that emails caused by the Playwright tests can be told apart from real ones.
+        #
         # Returns `False` when an email is not set on a server so that nothing
         # is sent and `True` otherwise. A failure that occurs while sending
         # an email is raised.
@@ -87,10 +98,10 @@ class CopoEmail:
         if not to:
             return True
 
-        # Emails are recorded instead of sent while the Playwright tests are running
-        if hold_email(msg['Subject'], to):
+        # Emails caused by the Playwright tests are recorded instead of sent
+        if hold_email(profile, msg['Subject'], to):
             logger.log(
-                f"Not sending email '{msg['Subject']}' because the Playwright tests are running"
+                f"Not sending email '{msg['Subject']}' because the Playwright tests caused it"
             )
             return True
 

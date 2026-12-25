@@ -44,20 +44,18 @@ def _one_run_at_a_time():
 @pytest.fixture(scope='session', autouse=True)
 def no_email(_one_run_at_a_time, pytestconfig):
     '''
-    Stop COPO from sending emails while the tests run and record them instead.
+    Check that COPO will not send the emails that the tests cause and list them.
 
-    The web server and the Celery workers send the emails, not the tests, so they
-    are told to hold them back through MongoDB. See `common/utils/email_hold.py`.
+    The web server and the Celery workers send the emails, not the tests. They
+    record those about the test user's profiles instead of sending them. See
+    `common/utils/browser_test_email.py`.
     '''
-    module = 'from common.utils import email_hold\n'
-    hold = query_django_shell(
-        f'{module}run_id = email_hold.start_email_hold()\n'
-        'workers = email_hold.check_workers(run_id)\n'
-        'if not all(workers.values()):\n'
-        '    email_hold.end_email_hold(run_id)\n'
-        "result = {'run_id': run_id, 'workers': workers}"
+    module = 'from common.utils import browser_test_email\n'
+    workers = query_django_shell(
+        f'{module}browser_test_email.clear_held_emails()\n'
+        'result = browser_test_email.check_workers()'
     )
-    outdated = [name for name, follows in hold['workers'].items() if not follows]
+    outdated = [name for name, holds_emails in workers.items() if not holds_emails]
     if outdated:
         pytest.exit(
             'No tests were run because these Celery workers would send real '
@@ -65,14 +63,14 @@ def no_email(_one_run_at_a_time, pytestconfig):
             'load the current code then, run the tests again.',
             returncode=1,
         )
-    if not hold['workers']:
+    if not workers:
         warnings.warn(
             'No Celery worker replied so, it is not known whether they would send '
             'real emails. Check that they are running the current code.'
         )
     yield
     pytestconfig.stash[HELD_EMAILS] = query_django_shell(
-        f"{module}result = email_hold.end_email_hold({hold['run_id']!r})"
+        f'{module}result = browser_test_email.get_held_emails()'
     )
 
 
