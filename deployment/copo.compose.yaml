@@ -267,6 +267,7 @@ services:
       - SAPIO_API_TOKEN_FILE=/run/secrets/sapio_api_token
       - SAPIO_API_URL_FILE=/run/secrets/sapio_api_url
       - SAPIO_PASSWORD_FILE=/run/secrets/sapio_password
+      - SAPIO_USE_API_USER=true
       - SAPIO_USERNAME_FILE=/run/secrets/sapio_username
       - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
       - WEBIN_USER_FILE=/run/secrets/copo_webin_user
