@@ -266,12 +266,12 @@ COPO_SCHEMA_URL = {
     ),
     'COPO_IMAGE_REMBI': _copo_schema(
         'COPO_IMAGE_REMBI',
-        'images/rembi_image_schema_main',
+        'images/rembi/rembi_image_schema_main',
         api_manifest_type='rembi_images',
     ),
     'COPO_IMAGE_STX_FISH': _copo_schema(
         'COPO_IMAGE_STX_FISH',
-        'images/stx_fish_image_schema_main',
+        'images/stx_fish/stx_fish_image_schema_main',
         api_manifest_type='stx_fish_images',
     ),
     'COPO_READ': _copo_schema(
