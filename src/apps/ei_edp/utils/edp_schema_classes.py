@@ -1,5 +1,7 @@
 import os
+import re
 import uuid
+from collections import Counter
 from io import BytesIO
 
 import pandas as pd
@@ -17,6 +19,7 @@ from openpyxl.styles import (
     Side,
 )
 from openpyxl.utils.cell import get_column_letter
+from openpyxl.workbook.protection import WorkbookProtection
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.formula import ArrayFormula
 
@@ -38,10 +41,13 @@ from .constants import (
     PROFILE_BUDGET_HOLDER,
     PROFILE_RELATED_PIP,
     PROFILE_SAPIO_PROJECT_ID,
+    PROFILE_USER_ID,
     REQUIRED_LIMS_MANIFEST_WORKSHEETS,
     SAMPLE_ID,
+    SAMPLE_METADATA_SECTIONS,
     SAMPLE_RETURN,
     SCIENTIFIC_NAME,
+    SECTION_THIS_PROFILE,
     STUDY_ID,
     SUBMITTER_SAMPLE_REFERENCE,
     TAXON_ID,
@@ -50,12 +56,14 @@ from .constants import (
     TERM_LABEL,
     TERM_LENGTH,
     TERM_NAME,
+    TERM_REGEX,
     TERM_TYPE,
     USER_EMAIL,
     WORKSHEET_SAMPLE_METADATA,
 )
 from .validation_messages import MESSAGES
 from .lims import get_lims_adapter
+from .linked_samples import get_linked_sample_sections
 from .sample_batches import (
     find_batch,
     find_batch_by_study_id,
@@ -66,17 +74,26 @@ from .sample_batches import (
     resolve_batch_id,
 )
 
-# The name of a BioSample listed in a LIMS manifest's `sample_metadata`
-# worksheet. Shown next to its accession for users to tell BioSamples apart.
+# The name of a BioSample listed in a LIMS manifest's `sample_metadata` worksheet
 SAMPLE_NAME = 'sample_name'
 # Columns of the `sample_metadata` worksheet. The first one is the key that
-# the dropdown menu of each LIMS sample's `biosampleAccession` lists.
-SAMPLE_METADATA_COLUMNS = [BIOSAMPLE_ACCESSION, SAMPLE_NAME, TAXON_ID, SCIENTIFIC_NAME]
+# the other sample details in the LIMS manifest are looked up by.
+SAMPLE_METADATA_COLUMNS = [
+    SUBMITTER_SAMPLE_REFERENCE,
+    SAMPLE_NAME,
+    BIOSAMPLE_ACCESSION,
+    TAXON_ID,
+    SCIENTIFIC_NAME,
+]
+SAMPLE_METADATA_LAST_COLUMN = get_column_letter(len(SAMPLE_METADATA_COLUMNS))
+# A dropdown menu lists every cell of a range so, the section headings would be
+# in it too. The references are therefore repeated without them in a hidden column.
+SAMPLE_METADATA_DROPDOWN_COLUMN = get_column_letter(len(SAMPLE_METADATA_COLUMNS) + 1)
 # The LIMS manifest columns filled in from the `sample_metadata` worksheet
-# by the BioSample chosen, with their column numbers in that worksheet
+# by the sample chosen, with their column numbers in that worksheet
 SAMPLE_METADATA_LOOKUP_COLUMNS = {
-    TAXON_ID: SAMPLE_METADATA_COLUMNS.index(TAXON_ID) + 1,
-    SCIENTIFIC_NAME: SAMPLE_METADATA_COLUMNS.index(SCIENTIFIC_NAME) + 1,
+    column: SAMPLE_METADATA_COLUMNS.index(column) + 1
+    for column in (BIOSAMPLE_ACCESSION, TAXON_ID, SCIENTIFIC_NAME)
 }
 
 
@@ -117,6 +134,68 @@ def get_manifest_biosamples(batch, copo_samples_df):
                 SCIENTIFIC_NAME: _as_text(record.get(SCIENTIFIC_NAME)),
             }
     return list(biosamples.values())
+
+
+def add_submitter_references(biosamples, reference_regex=''):
+    '''Give each BioSample the `Submitter Sample Reference` that it is chosen by.
+
+    It is the sample's name. The accession is used instead if there is no name,
+    if the name is not a valid reference (names from ENA can be long) or if the
+    name is not unique as the wrong sample's details would then be looked up.
+    '''
+    # Spreadsheet lookups ignore case
+    uses = Counter(
+        value
+        for biosample in biosamples
+        for value in {
+            biosample[SAMPLE_NAME].lower(),
+            biosample[BIOSAMPLE_ACCESSION].lower(),
+        }
+    )
+
+    def get_reference(biosample):
+        name = biosample[SAMPLE_NAME]
+        is_valid = name and re.match(reference_regex, name)
+        if is_valid and uses[name.lower()] == 1:
+            return name
+        return biosample[BIOSAMPLE_ACCESSION]
+
+    return [
+        {**biosample, SUBMITTER_SAMPLE_REFERENCE: get_reference(biosample)}
+        for biosample in biosamples
+    ]
+
+
+def write_sample_metadata(worksheet, biosamples, sections):
+    '''List the BioSamples under a heading for where they are from.
+
+    `sections` maps their accessions to the headings.
+    '''
+    worksheet.protection.sheet = True
+    worksheet.append(SAMPLE_METADATA_COLUMNS)
+    references = []
+    for section in SAMPLE_METADATA_SECTIONS:
+        section_biosamples = [
+            biosample
+            for biosample in biosamples
+            if sections[biosample[BIOSAMPLE_ACCESSION]] == section
+        ]
+        if not section_biosamples:
+            continue
+        worksheet.append([section])
+        for column in range(1, len(SAMPLE_METADATA_COLUMNS) + 1):
+            cell = worksheet.cell(row=worksheet.max_row, column=column)
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill(fgColor='D3D3D3', fill_type='solid')
+        for biosample in section_biosamples:
+            worksheet.append([biosample[column] for column in SAMPLE_METADATA_COLUMNS])
+            references.append(biosample[SUBMITTER_SAMPLE_REFERENCE])
+
+    for row, reference in enumerate(references, 2):
+        worksheet[f'{SAMPLE_METADATA_DROPDOWN_COLUMN}{row}'] = reference
+    for column in range(1, len(SAMPLE_METADATA_COLUMNS) + 1):
+        worksheet.column_dimensions[get_column_letter(column)].width = 28
+    worksheet.column_dimensions[SAMPLE_METADATA_DROPDOWN_COLUMN].hidden = True
 
 
 def get_submitted_sample_ids(project_id, schemas):
@@ -373,14 +452,13 @@ class EDPSchemaHandler(DefaultSchemaHandler):
                 # TypeError); cast to object first so blank cells fill cleanly.
                 component_schema_df = component_schema_df.astype(object).fillna('')
                 if component_name == 'sample':
-                    # Users choose each LIMS sample's BioSample from a dropdown menu
-                    # so, the `biosampleAccession` column is not protected even
-                    # if the schema says it is. Several LIMS samples can be from
-                    # the same BioSample.
+                    # The schema describes the reference as text to be typed in but,
+                    # users choose each LIMS sample's reference from a dropdown
+                    # menu. Several LIMS samples can be from the same BioSample.
                     component_schema_df.loc[
-                        component_schema_df[TERM_NAME] == BIOSAMPLE_ACCESSION,
-                        TERM_ACCESS,
-                    ] = ''
+                        component_schema_df[TERM_NAME] == SUBMITTER_SAMPLE_REFERENCE,
+                        TERM_DESCRIPTION,
+                    ] = MESSAGES['submitter_sample_reference_description']
                 component_schema_df[CHOICE] = component_schema_df[
                     component_schema_df[TERM_TYPE].isin(['enum', 'suggested_enum'])
                 ][TERM_NAME].apply(
@@ -437,17 +515,38 @@ class EDPSchemaHandler(DefaultSchemaHandler):
                         lims_sample_records
                     )
 
-                    # The BioSamples that the LIMS samples can be from, listed in
-                    # the dropdown menu of the `biosampleAccession` column
-                    worksheet_sample = workbook.create_sheet(WORKSHEET_SAMPLE_METADATA)
-                    worksheet_sample.protection.sheet = True
-                    worksheet_sample.append(SAMPLE_METADATA_COLUMNS)
-                    for biosample in get_manifest_biosamples(
-                        batch, component_data_df
-                    ):
-                        worksheet_sample.append(
-                            [biosample[column] for column in SAMPLE_METADATA_COLUMNS]
+                    # The BioSamples that the LIMS samples can be from, listed in the
+                    # dropdown menu of the `submitter_sample_reference` column
+                    reference_regex = next(
+                        (
+                            field.get(TERM_REGEX)
+                            for field in schema
+                            if field[TERM_NAME] == SUBMITTER_SAMPLE_REFERENCE
+                        ),
+                        '',
+                    )
+                    biosamples = add_submitter_references(
+                        get_manifest_biosamples(batch, component_data_df),
+                        # A blank cell in the schema is read as `nan`
+                        reference_regex if isinstance(reference_regex, str) else '',
+                    )
+                    if is_existing_samples_batch(batch):
+                        user = getattr(request, 'user', None)
+                        sections = get_linked_sample_sections(
+                            profile,
+                            get_linked_samples(batch),
+                            user.id if user else profile.get(PROFILE_USER_ID),
                         )
+                    else:
+                        sections = {
+                            biosample[BIOSAMPLE_ACCESSION]: SECTION_THIS_PROFILE
+                            for biosample in biosamples
+                        }
+                    write_sample_metadata(
+                        workbook.create_sheet(WORKSHEET_SAMPLE_METADATA),
+                        biosamples,
+                        sections,
+                    )
                     component_data_df = sapio_component_data_df
 
                 # Individual libraries have one index per sample so, the `Sample ID`
@@ -476,13 +575,13 @@ class EDPSchemaHandler(DefaultSchemaHandler):
 
                 worksheet.protection.sheet = True
                 column_index = 0
-                # The column holding the BioSample accession (the VLOOKUP key).
+                # The column holding the submitter sample reference (the VLOOKUP key).
                 # It is found before the columns are written because the lookup
                 # columns can come before it.
                 term_names = list(component_schema_df[TERM_NAME])
                 key_column_letter = (
-                    get_column_letter(term_names.index(BIOSAMPLE_ACCESSION) + 1)
-                    if BIOSAMPLE_ACCESSION in term_names
+                    get_column_letter(term_names.index(SUBMITTER_SAMPLE_REFERENCE) + 1)
+                    if SUBMITTER_SAMPLE_REFERENCE in term_names
                     else ''
                 )
                 for _, field in component_schema_df.iterrows():
@@ -531,15 +630,19 @@ class EDPSchemaHandler(DefaultSchemaHandler):
 
                     type = field.get(TERM_TYPE, 'string')
                     formula1 = None
-                    is_biosample_key = (
+                    is_reference_key = (
                         component_name == 'sample'
-                        and field[TERM_NAME] == BIOSAMPLE_ACCESSION
+                        and field[TERM_NAME] == SUBMITTER_SAMPLE_REFERENCE
                     )
-                    if type in ['enum', 'suggested_enum'] or is_biosample_key:
+                    if type in ['enum', 'suggested_enum'] or is_reference_key:
                         # Create a data-validation object with list validation
-                        if is_biosample_key:
-                            # The BioSamples listed in the `sample_metadata` worksheet
-                            formula1 = f'{WORKSHEET_SAMPLE_METADATA}!$A$2:$A$1000'
+                        if is_reference_key:
+                            # The references listed in the `sample_metadata` worksheet. The
+                            # range has no blank cells because a spreadsheet application
+                            # might accept any value if it does.
+                            column = SAMPLE_METADATA_DROPDOWN_COLUMN
+                            last_row = max(len(biosamples), 1) + 1
+                            formula1 = f'{WORKSHEET_SAMPLE_METADATA}!${column}$2:${column}${last_row}'
 
                         else:
                             options = field[CHOICE]
@@ -553,6 +656,13 @@ class EDPSchemaHandler(DefaultSchemaHandler):
                                 allow_blank=True,
                                 # prompt = description if description else "",
                             )
+                            if is_reference_key:
+                                # Values that are not in the dropdown menu are refused
+                                dv.showErrorMessage = True
+                                dv.errorTitle = name
+                                dv.error = MESSAGES[
+                                    'submitter_sample_reference_not_listed'
+                                ]
                             # Add the data-validation object to the worksheet
                             cell_start_end = '%s%d:%s%d' % (
                                 get_column_letter(column_index),
@@ -585,7 +695,7 @@ class EDPSchemaHandler(DefaultSchemaHandler):
                             dv.add(cell_start_end)
 
                     # The columns filled in from the `sample_metadata` worksheet
-                    # by the BioSample chosen in each row
+                    # by the reference chosen in each row
                     lookup_mapping = (
                         SAMPLE_METADATA_LOOKUP_COLUMNS
                         if component_name == 'sample' and key_column_letter
@@ -600,21 +710,25 @@ class EDPSchemaHandler(DefaultSchemaHandler):
                             continue
                         cell = worksheet.cell(row=data_row_index, column=column_index)
                         cell.value = row.get(field[TERM_NAME], '')
+                        if is_reference_key:
+                            # Kept as text because a reference made of digits would
+                            # otherwise become a number and not be found by the lookup
+                            cell.number_format = '@'
 
                     if field[TERM_NAME] in lookup_mapping:
                         column_letter = get_column_letter(column_index)
-                        # Exact-match VLOOKUP keyed on the BioSample accession column
+                        # Exact-match VLOOKUP keyed on the submitter sample reference column
                         lookup_index = lookup_mapping[field[TERM_NAME]]
                         key_range = f'{key_column_letter}{title_row + 1}:{key_column_letter}{data_row_index}'
                         worksheet[f'{column_letter}{title_row + 1}'] = ArrayFormula(
                             f'{column_letter}{title_row + 1}:{column_letter}{data_row_index}',
                             # An appropriate error message is shown to users when a
-                            # BioSample accession is missing or unknown
+                            # submitter sample reference is missing or unknown
                             # rather than the default and automatic value `#N/A`
                             # NB: Double quotes must be used in spreadsheet formulas not single quotes.
-                            f'=IF({key_range}="","{MESSAGES["lookup_missing_biosample_accession"]}",'
-                            f'IFERROR(VLOOKUP({key_range},{WORKSHEET_SAMPLE_METADATA}!$A:$D,{lookup_index},FALSE),'
-                            f'"{MESSAGES["lookup_unknown_biosample_accession"]}"))',
+                            f'=IF({key_range}="","{MESSAGES["lookup_missing_submitter_sample_reference"]}",'
+                            f'IFERROR(VLOOKUP({key_range},{WORKSHEET_SAMPLE_METADATA}!$A:${SAMPLE_METADATA_LAST_COLUMN},{lookup_index},FALSE),'
+                            f'"{MESSAGES["lookup_unknown_submitter_sample_reference"]}"))',
                         )
 
         # Move the `sample_metadata` worksheet to the end
@@ -636,6 +750,11 @@ class EDPSchemaHandler(DefaultSchemaHandler):
         for worksheet in workbook.worksheets:
             if worksheet.protection.sheet:
                 worksheet.protection.password = sheet_password
+        # Worksheets cannot be renamed, deleted, moved or added either since the
+        # dropdown menu and lookups need the `sample_metadata` worksheet
+        workbook.security = WorkbookProtection(
+            workbookPassword=sheet_password, lockStructure=True
+        )
 
         workbook.save(file_path)
 
@@ -779,11 +898,11 @@ class EDPSchemaSpreadsheet(DefaultSchemaSpreadsheet):
                 component_df = component_df.astype(object).fillna('')
 
                 # The lookup columns might show a prompt instead of a value when the
-                # `biosampleAccession` field is missing a value or it is unknown
+                # `submitter_sample_reference` field is missing a value or it is unknown
                 # If this occurs, the value is treated as blank and the prompt text
                 # is never saved as the metadata for the sample.
-                # (Manifests downloaded before the BioSample accession became
-                # the key showed the prompts about the `Submitter Sample Reference`)
+                # (Manifests downloaded while the BioSample accession was the key
+                # showed the prompts about the BioSample accession)
                 component_df = component_df.replace(
                     [
                         MESSAGES['lookup_missing_biosample_accession'],

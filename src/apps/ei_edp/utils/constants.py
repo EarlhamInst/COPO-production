@@ -76,6 +76,18 @@ LINKED_SOURCE_ENA = 'ena'
 LINKED_SOURCE_SAMPLE_ID = 'source_sample_id'
 LINKED_SOURCE_PROFILE_ID = 'source_profile_id'
 LINKED_DATE_LINKED = 'date_linked'
+# Headings that the samples in a LIMS manifest's `sample_metadata` worksheet
+# are listed under, in the order that they are shown
+SECTION_THIS_PROFILE = 'Within this profile'
+SECTION_OTHER_PROFILES = 'From your other profiles'
+SECTION_SHARED_PROFILES = 'From profiles shared with you'
+SECTION_ENA = 'From ENA'
+SAMPLE_METADATA_SECTIONS = [
+    SECTION_THIS_PROFILE,
+    SECTION_OTHER_PROFILES,
+    SECTION_SHARED_PROFILES,
+    SECTION_ENA,
+]
 BIOSAMPLE_ACCESSION_REGEX = r'^SAM(EA|EG|N|D)[0-9]+$'
 # Field on COPO sample records that names the batch the sample was uploaded
 # for. Samples uploaded before batches existed have none and belong to the
@@ -92,6 +104,7 @@ TERM_DESCRIPTION = 'term_description'
 TERM_TYPE = 'term_type'
 TERM_LENGTH = 'term_length'
 TERM_ACCESS = 'term_access'
+TERM_REGEX = 'term_regex'
 # Maps a term to its Sapio field in the format "<SapioDataType>:<FieldName>"
 SAPIO_NAME = 'sapio_name'
 CHOICE = 'choice'  # Enum/dropdown menu options

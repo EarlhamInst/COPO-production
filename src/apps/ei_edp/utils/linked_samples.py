@@ -43,6 +43,10 @@ from .constants import (
     PROFILE_TITLE,
     PROFILE_USER_ID,
     SCIENTIFIC_NAME,
+    SECTION_ENA,
+    SECTION_OTHER_PROFILES,
+    SECTION_SHARED_PROFILES,
+    SECTION_THIS_PROFILE,
     TAXON_ID,
 )
 from .validation_messages import MESSAGES
@@ -216,6 +220,44 @@ def list_linkable_copo_samples(profile, user_id):
             for s in other_samples
             if s[LINKED_SOURCE_PROFILE_ID] not in owned_profile_ids
         ),
+    }
+
+
+def get_linked_sample_sections(profile, linked_samples, user_id):
+    '''The heading that each linked BioSample is listed under in a LIMS
+    manifest, by accession. It depends on whose profile the sample is from.
+    '''
+    profile_id = str(profile['_id'])
+    source_profile_ids = {
+        sample[LINKED_SOURCE_PROFILE_ID]
+        for sample in linked_samples
+        if sample.get(LINKED_SOURCE_PROFILE_ID)
+    } - {profile_id}
+    owned_profile_ids = set()
+    if source_profile_ids:
+        owned_profile_ids = {
+            str(source_profile['_id'])
+            for source_profile in Profile()
+            .get_collection_handle()
+            .find(
+                {'_id': {'$in': [ObjectId(i) for i in source_profile_ids]}},
+                {PROFILE_USER_ID: 1},
+            )
+            if str(source_profile.get(PROFILE_USER_ID)) == str(user_id)
+        }
+
+    def get_section(source_profile_id):
+        if not source_profile_id:
+            return SECTION_ENA
+        if source_profile_id == profile_id:
+            return SECTION_THIS_PROFILE
+        if source_profile_id in owned_profile_ids:
+            return SECTION_OTHER_PROFILES
+        return SECTION_SHARED_PROFILES
+
+    return {
+        sample[BIOSAMPLE_ACCESSION]: get_section(sample.get(LINKED_SOURCE_PROFILE_ID))
+        for sample in linked_samples
     }
 
 

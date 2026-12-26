@@ -13,7 +13,7 @@ class EiEdpConfig(AppConfig):
         from common.schemas.schema_handlers.registry import register_schema_classes
 
         from .utils.constants import EDP_SCHEMA_NAME
-        from .utils.EDPSchemaHandler import EDPSchemaHandler, EDPSchemaSpreadsheet
+        from .utils.edp_schema_classes import EDPSchemaHandler, EDPSchemaSpreadsheet
 
         register_schema_classes(
             EDP_SCHEMA_NAME,

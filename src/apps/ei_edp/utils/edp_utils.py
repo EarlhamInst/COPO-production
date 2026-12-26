@@ -48,7 +48,7 @@ from .constants import (
     STUDY_ID,
 )
 from .validation_messages import MESSAGES
-from .EDPSchemaHandler import get_pending_batch_samples
+from .edp_schema_classes import get_pending_batch_samples
 from .email import Email
 from .lims import get_lims_adapter
 from .sample_batches import (

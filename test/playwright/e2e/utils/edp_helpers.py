@@ -44,16 +44,16 @@ STUDY_CELLS = {'Email address': 'E6', 'Sample Return': 'L8', 'Health and Safety'
 # The sample sheet's EI-only block (Sample ID ... Project ID) ends where this
 # column starts; every column from here rightwards is the customer's.
 FIRST_SUBMITTER_LABEL = 'Submitter Sample Reference'
-# Each LIMS sample chooses its BioSample from a dropdown menu of the
-# accessions in the `sample_metadata` sheet which is automatically filled
-# with samples from ENA (or the BioSamples linked to a batch of existing samples)
-# from a profile
-BIOSAMPLE_ACCESSION_LABEL = 'Biosample Accession'
-# These two fields are VLOOKUP array formulas into the
-# `sample_metadata` sheet, keyed by the chosen accession.
+# Each LIMS sample chooses this reference from a dropdown menu of the samples
+# in the `sample_metadata` sheet which is automatically filled with a profile's
+# samples from ENA (or the BioSamples linked to a batch of existing samples).
+# These three fields are VLOOKUP array formulas into that sheet, keyed by the
+# chosen reference. A workbook saved by openpyxl has no formula results for COPO
+# to read so, they are looked up here instead.
 SAMPLE_METADATA_LOOKUPS = {
     'NCBI Taxon ID': 'taxon_id',
     'Scientific Name (Latin)': 'scientific_name',
+    'Biosample Accession': 'biosampleAccession',
 }
 
 # EDP profile form values agreed for the Sapio test instance. The Related ENQ
@@ -114,8 +114,8 @@ def build_lims_manifest(
     # label to the value this manifest submits for it.
     #
     # submitter_reference replaces the answers file's Submitter Sample
-    # Reference, so that one ENA sample can be submitted as several Sapio
-    # samples, each under its own customer name.
+    # Reference with one that is not in the dropdown menu, to test that COPO
+    # refuses it.
     downloaded = openpyxl.load_workbook(downloaded_path)
     answers = openpyxl.load_workbook(EDP_LIMS_MANIFEST)
 
@@ -151,9 +151,14 @@ def build_lims_manifest(
     metadata = {
         values[0]: dict(zip(metadata_header, values))
         for values in metadata_sheet.iter_rows(min_row=2, values_only=True)
-        if values[0]
+        # Section headings only have a value in the first column
+        if values[0] and values[1]
     }
-    assert accession in metadata, (
+    details = next(
+        (row for row in metadata.values() if row['biosampleAccession'] == accession),
+        None,
+    )
+    assert details, (
         f'BioSample {accession!r} is missing from the downloaded "{WORKSHEET_SAMPLE_METADATA}" sheet '
         f'(found {sorted(metadata)})'
     )
@@ -162,10 +167,8 @@ def build_lims_manifest(
     for label, column in columns.items():
         if column < first_submitter_column:
             continue
-        if label == BIOSAMPLE_ACCESSION_LABEL:
-            value = accession
-        elif label in SAMPLE_METADATA_LOOKUPS:
-            value = metadata[accession][SAMPLE_METADATA_LOOKUPS[label]]
+        if label in SAMPLE_METADATA_LOOKUPS:
+            value = details[SAMPLE_METADATA_LOOKUPS[label]]
         elif label == FIRST_SUBMITTER_LABEL and submitter_reference:
             value = submitter_reference
         else:

@@ -14,7 +14,7 @@ from unittest import mock
 
 import pytest
 
-from src.apps.ei_edp.utils import EDPSchemaHandler as edp_module
+from src.apps.ei_edp.utils import edp_schema_classes as edp_module
 from src.apps.ei_edp.utils import edp_utils
 from src.apps.ei_edp.utils.validation_messages import MESSAGES
 

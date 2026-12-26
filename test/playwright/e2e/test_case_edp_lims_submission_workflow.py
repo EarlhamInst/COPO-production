@@ -45,10 +45,6 @@ PROFILE_DESCRIPTION_FOR_SAMPLE_BATCH_SUBMISSION = (
     'A description that is at least twenty characters long.'
 )
 
-# The second batch's sample reuses the first one's ENA sample under its own
-# customer name (`Submitter Sample Reference`: letters and digits, max 15)
-SECOND_SUBMITTER_REFERENCE = 'sample1batch2'
-
 
 def _sapio_field_mapping(expected):
     # Which Sapio field each manifest label is written to, straight from the
@@ -117,7 +113,7 @@ def test_edp_samples_submitted_in_batches(
     # --> adding a batch of 1 adds a Sapio sample --> that batch's blank manifest lists only
     # the new sample --> re-uploading the first manifest is refused --> the new
     # manifest is accepted and saved alongside the first sample --> 'Submit to
-    # Sapio' --> both samples are in Sapio under their own customer names.
+    # Sapio' --> both samples are in Sapio under the name of the ENA sample they share.
     #
     # Clearing leftovers by title also deletes their Sapio projects (the EDP
     # post-delete hook), so an interrupted run doesn't leak projects.
@@ -222,7 +218,6 @@ def test_edp_samples_submitted_in_batches(
         second_downloaded,
         second_manifest,
         accession,
-        submitter_reference=SECOND_SUBMITTER_REFERENCE,
     )
     assert sample_id == second_sample_id
 
@@ -244,7 +239,7 @@ def test_edp_samples_submitted_in_batches(
     }
     assert sapio_samples == {
         first_sample_id: first_expected['Submitter Sample Reference'],
-        second_sample_id: SECOND_SUBMITTER_REFERENCE,
+        second_sample_id: first_expected['Submitter Sample Reference'],
     }
 
     delete_profile_by_title(PROFILE_TITLE_FOR_SAMPLE_BATCH_SUBMISSION)

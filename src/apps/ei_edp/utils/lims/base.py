@@ -4,7 +4,7 @@ COPO's EDP flow needs to talk to a Laboratory Information Management System
 (LIMS) at a handful of well-defined points: when a profile is saved or deleted,
 when a manifest is generated or ingested, and when the sample-type dropdown is
 built. Historically all of these called Sapio (via `sapiopylib`) directly from
-`edp_utils.py` and `EDPSchemaHandler.py`.
+`edp_utils.py` and `edp_schema_classes.py`.
 
 `LIMSAdapter` is the seam that decouples that. Each supported LIMS ships a
 concrete subclass; the active one is chosen at runtime from the

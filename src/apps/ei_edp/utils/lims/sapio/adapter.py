@@ -2,7 +2,7 @@
 
 All `sapiopylib` usage for the EDP flow lives here. The logic in each method was
 lifted verbatim (behaviour-preserving) from the previous inline Sapio code in
-`edp_utils.py` and `EDPSchemaHandler.py`; only the surrounding COPO-native
+`edp_utils.py` and `edp_schema_classes.py`; only the surrounding COPO-native
 plumbing (profile fetches, group/email sharing, worksheet building) stayed
 behind in those modules.
 

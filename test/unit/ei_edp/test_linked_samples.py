@@ -4,7 +4,7 @@ The samples of such a batch are not uploaded and submitted to ENA in COPO.
 Instead, their BioSamples are linked to the batch, either from COPO samples
 that the user can access (this profile's first) or by accessions that are
 looked up in ENA. Each LIMS sample in the batch's LIMS manifest is then from
-one of the linked BioSamples, chosen by its accession from a dropdown menu.
+one of the linked BioSamples, chosen by its name from a dropdown menu.
 One BioSample can be chosen for several LIMS samples.
 
 To execute these tests, run: $ pytest test/unit/ei_edp/test_linked_samples.py
@@ -19,15 +19,23 @@ import requests
 from bson import ObjectId
 from openpyxl import Workbook, load_workbook
 
-from src.apps.ei_edp.utils import EDPSchemaHandler as edp_module, edp_utils
+from src.apps.ei_edp.utils import edp_schema_classes as edp_module, edp_utils
 from src.apps.ei_edp.utils import linked_samples
-from src.apps.ei_edp.utils.constants import WORKSHEET_SAMPLE_METADATA
+from src.apps.ei_edp.utils.constants import (
+    SECTION_ENA,
+    SECTION_OTHER_PROFILES,
+    SECTION_SHARED_PROFILES,
+    SECTION_THIS_PROFILE,
+    WORKSHEET_SAMPLE_METADATA,
+)
 from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 PROFILE_OID = ObjectId()
 PROFILE_ID = str(PROFILE_OID)
 OTHER_PROFILE_OID = ObjectId()
 USER_ID = 7
+# The rule for a submitter sample reference in the EI_EDP schema
+REFERENCE_REGEX = '^(?!0)[a-zA-Z0-9]{1,15}$'
 
 LINKED = {
     'biosampleAccession': 'SAMEA1',
@@ -433,7 +441,55 @@ def test_a_batch_of_new_samples_offers_the_profiles_submitted_samples_once_each(
     ]
 
 
-def field(term_name, term_access='', term_length=''):
+@pytest.mark.parametrize(
+    'names, references',
+    [
+        (['leaf1', 'leaf2'], ['leaf1', 'leaf2']),
+        # The names that cannot be used are replaced by the accessions
+        (['', 'leaf2'], ['SAMEA1', 'leaf2']),
+        (['ena-SAMPLE-TAB-29-01-2026', 'leaf 2'], ['SAMEA1', 'SAMEA2']),
+        (['Leaf', 'leaf'], ['SAMEA1', 'SAMEA2']),
+        (['SAMEA2', 'leaf2'], ['SAMEA1', 'leaf2']),
+        (['SAMEA1', 'leaf2'], ['SAMEA1', 'leaf2']),
+    ],
+)
+def test_samples_are_chosen_by_name_unless_it_is_unusable(names, references):
+    biosamples = [
+        {'biosampleAccession': f'SAMEA{number}', 'sample_name': name}
+        for number, name in enumerate(names, 1)
+    ]
+
+    referenced = edp_module.add_submitter_references(biosamples, REFERENCE_REGEX)
+
+    assert [b['submitter_sample_reference'] for b in referenced] == references
+
+
+def test_linked_samples_are_sectioned_by_whose_profile_they_are_from():
+    shared_profile_oid = ObjectId()
+    linked = [
+        {'biosampleAccession': 'SAMEA1', 'source_profile_id': PROFILE_ID},
+        {'biosampleAccession': 'SAMEA2', 'source_profile_id': str(OTHER_PROFILE_OID)},
+        {'biosampleAccession': 'SAMEA3', 'source_profile_id': str(shared_profile_oid)},
+        {'biosampleAccession': 'SAMEA4'},
+    ]
+    with mock.patch.object(linked_samples, 'Profile') as profile_da:
+        profile_da.return_value.get_collection_handle.return_value.find.return_value = [
+            {'_id': OTHER_PROFILE_OID, 'user_id': USER_ID},
+            {'_id': shared_profile_oid, 'user_id': 99},
+        ]
+        sections = linked_samples.get_linked_sample_sections(
+            profile_with(), linked, USER_ID
+        )
+
+    assert sections == {
+        'SAMEA1': SECTION_THIS_PROFILE,
+        'SAMEA2': SECTION_OTHER_PROFILES,
+        'SAMEA3': SECTION_SHARED_PROFILES,
+        'SAMEA4': SECTION_ENA,
+    }
+
+
+def field(term_name, term_access='', term_length='', term_regex=''):
     return {
         'term_name': term_name,
         'term_label': term_name.replace('_', ' ').title(),
@@ -441,18 +497,22 @@ def field(term_name, term_access='', term_length=''):
         'term_type': 'string',
         'term_access': term_access,
         'term_length': term_length,
+        'term_regex': term_regex,
         'version_tissue': 'M',
     }
 
 
 def write_lims_manifest(profile, lims_samples):
-    # The BioSample accession comes after the columns that are looked up from it
     schema = {
         'name': 'EI_EDP',
         'schemas': {
             'sample': [
                 field('sample_id', 'protected'),
-                field('submitter_sample_reference', term_length=15),
+                field(
+                    'submitter_sample_reference',
+                    term_length=15,
+                    term_regex=REFERENCE_REGEX,
+                ),
                 field('taxon_id', 'protected'),
                 field('scientific_name', 'protected'),
                 field('biosampleAccession', 'protected'),
@@ -487,32 +547,57 @@ def write_lims_manifest(profile, lims_samples):
     return load_workbook(output)
 
 
-def test_lims_samples_choose_their_biosample_by_accession_from_a_dropdown_menu():
+def test_lims_samples_choose_their_reference_from_a_dropdown_menu():
+    other_linked = {
+        **LINKED,
+        'biosampleAccession': 'SAMEA2',
+        'sample_name': 'leaf2',
+        'source': 'copo',
+        'source_profile_id': PROFILE_ID,
+    }
     workbook = write_lims_manifest(
-        profile_with(existing_batch(linked=[LINKED])),
+        profile_with(existing_batch(linked=[LINKED, other_linked])),
         [{'sample_id': 'S1', 'submitter_sample_reference': ''},
          {'sample_id': 'S2', 'submitter_sample_reference': ''}],
     )
 
-    sample_metadata = list(workbook[WORKSHEET_SAMPLE_METADATA].values)
-    assert sample_metadata == [
-        ('biosampleAccession', 'sample_name', 'taxon_id', 'scientific_name'),
-        ('SAMEA1', 'leaf1', '4565', 'Triticum aestivum'),
+    metadata_sheet = workbook[WORKSHEET_SAMPLE_METADATA]
+    assert [row[:5] for row in metadata_sheet.values] == [
+        ('submitter_sample_reference', 'sample_name', 'biosampleAccession',
+         'taxon_id', 'scientific_name'),
+        (SECTION_THIS_PROFILE, None, None, None, None),
+        ('leaf2', 'leaf2', 'SAMEA2', '4565', 'Triticum aestivum'),
+        (SECTION_ENA, None, None, None, None),
+        ('leaf1', 'leaf1', 'SAMEA1', '4565', 'Triticum aestivum'),
     ]
+    # The section headings are bold and cannot be edited
+    assert metadata_sheet.protection.sheet is True
+    for heading in ('A2', 'A4'):
+        assert metadata_sheet[heading].font.bold is True
+        assert metadata_sheet[heading].protection.locked is True
 
     sheet = workbook['sample']
     title_row = 28
-    # Column E (BioSample accession) has the dropdown menu and can be filled in
+    # Column B (submitter sample reference) has the dropdown menu
     (dropdown,) = [
         dv for dv in sheet.data_validations.dataValidation if dv.type == 'list'
     ]
-    assert dropdown.formula1 == f'{WORKSHEET_SAMPLE_METADATA}!$A$2:$A$1000'
-    assert str(dropdown.sqref) == f'E{title_row + 1}:E1000'
-    assert sheet[f'E{title_row + 1}'].protection.locked is False
-    # The submitter sample reference is entered freely, not chosen
+    assert str(dropdown.sqref) == f'B{title_row + 1}:B1000'
+    assert dropdown.showErrorMessage is True
+    # It lists the samples from a hidden column that leaves out the headings
+    assert dropdown.formula1 == f'{WORKSHEET_SAMPLE_METADATA}!$F$2:$F$3'
+    assert [cell.value for (cell,) in metadata_sheet['F2:F3']] == ['leaf2', 'leaf1']
+    assert metadata_sheet.column_dimensions['F'].hidden is True
+    # The worksheet cannot be renamed or deleted
+    assert workbook.security.lockStructure is True
+    assert workbook.security.workbookPassword
     assert sheet[f'B{title_row + 1}'].protection.locked is False
-    # The taxon ID and scientific name are looked up by the accession
-    taxon_formula = sheet[f'C{title_row + 1}'].value
-    assert f'E{title_row + 1}:E{title_row + 2}' in taxon_formula.text
-    assert f'{WORKSHEET_SAMPLE_METADATA}!$A:$D,3,FALSE' in taxon_formula.text
-    assert f'{WORKSHEET_SAMPLE_METADATA}!$A:$D,4,FALSE' in sheet[f'D{title_row + 1}'].value.text
+
+    # The other sample details are looked up by the reference
+    for column, lookup_index in {'C': 4, 'D': 5, 'E': 3}.items():
+        cell = sheet[f'{column}{title_row + 1}']
+        assert cell.protection.locked is True
+        assert f'B{title_row + 1}:B{title_row + 2}' in cell.value.text
+        assert (
+            f'{WORKSHEET_SAMPLE_METADATA}!$A:$E,{lookup_index},FALSE' in cell.value.text
+        )

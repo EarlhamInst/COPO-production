@@ -85,6 +85,15 @@ MESSAGES = {
     'lookup_missing_submitter_sample_reference': (
         'Select a Submitter Sample Reference in this row to fill in this value'
     ),
+    'submitter_sample_reference_description': (
+        'Select a sample from the dropdown menu. Its taxon ID, scientific name and BioSample '
+        'accession are then filled in. A sample can be selected in several rows. The samples '
+        'are described in the sample_metadata worksheet.'
+    ),
+    'submitter_sample_reference_not_listed': (
+        'Please select a sample from the dropdown menu. The samples that can be '
+        'selected are listed in the sample_metadata worksheet.'
+    ),
     'lookup_unknown_submitter_sample_reference': (
         'Submitter Sample Reference not found. Select one from the dropdown menu'
     ),

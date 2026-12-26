@@ -18,7 +18,7 @@ from django.conf import settings
 from common.schemas.schema_handlers.base import SchemaHandler, SchemaSpreadsheet
 from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from src.apps.ei_edp.utils.constants import EDP_SCHEMA_NAME
-from src.apps.ei_edp.utils.EDPSchemaHandler import (
+from src.apps.ei_edp.utils.edp_schema_classes import (
     EDPSchemaHandler,
     EDPSchemaSpreadsheet,
 )
