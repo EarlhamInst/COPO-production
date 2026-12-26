@@ -709,6 +709,7 @@ class Command(BaseCommand):
             upload_folder="lims",
             base_component="singlecell",
             button_label="LIMS",
+            show_count=True,
         )
 
         assembly = Component().create_component(
