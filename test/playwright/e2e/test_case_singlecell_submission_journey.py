@@ -194,11 +194,11 @@ def _click_singlecell_study_action(page, action):
     # button click so it is dismissed beforehand.
     dismiss_tour_if_present(page)
     page.wait_for_function(
-        "() => $.fn.dataTable.isDataTable('#singlecell_table_study') && "
-        "$('#singlecell_table_study').DataTable().rows({selected: true}).count() > 0",
+        "() => $.fn.dataTable.isDataTable('#schema_records_table_study') && "
+        "$('#schema_records_table_study').DataTable().rows({selected: true}).count() > 0",
         timeout=30000,
     )
-    page.click(f'.copo-dt[data-action="{action}"][data-table="singlecell_table_study"]')
+    page.click(f'.copo-dt[data-action="{action}"][data-table="schema_records_table_study"]')
 
 
 def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
@@ -256,7 +256,7 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
     dismiss_tour_if_present(page)
 
     page.select_option("#checklist_id", FAANG_SINGLECELL_CHECKLIST)
-    page.click(".new-singlecell-spreadsheet-template")
+    page.click(".new-schema-records-spreadsheet-template")
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1000)
 
@@ -271,7 +271,7 @@ def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(
         "Invalid ENA sample" in response.text()
         or "Expected a valid Biosample Accession" in response.text()
     )
-    expect(page.locator("#save_singlecell_button")).to_be_disabled()
+    expect(page.locator("#save_schema_records_button")).to_be_disabled()
 
     # Not the UI delete flow here (already covered by
     # test_case_profile.py) — a profile carrying real sample/single-cell
@@ -398,15 +398,15 @@ def _prepare_singlecell_study(page, tmp_path, title):
     dismiss_tour_if_present(page)
 
     page.select_option("#checklist_id", FAANG_SINGLECELL_CHECKLIST)
-    page.click(".new-singlecell-spreadsheet-template")
+    page.click(".new-schema-records-spreadsheet-template")
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1000)
     upload_manifest(page, str(patched_manifest))
 
     # Contrast with test_sample_manifest_validation_and_singlecell_rejects_stale_accession:
     # this accession is real and current, so validation should succeed.
-    expect(page.locator("#save_singlecell_button")).to_be_enabled(timeout=60000)
-    page.click("#save_singlecell_button")
+    expect(page.locator("#save_schema_records_button")).to_be_enabled(timeout=60000)
+    page.click("#save_schema_records_button")
     page.wait_for_load_state("networkidle")
 
     # Submission gates on the referenced data files actually existing in
@@ -442,12 +442,12 @@ def _prepare_singlecell_study(page, tmp_path, title):
     page.wait_for_load_state("networkidle")
     dismiss_tour_if_present(page)
 
-    # `#singlecell_table` is never a real element -- it's only a *prefix*.
+    # `#schema_records_table` is never a real element -- it's only a *prefix*.
     # do_render_component_table_tabs() (generic_handlers_ext2.js) builds one
     # real table per component tab, id = `<tableID>_<component>` (e.g.
-    # `singlecell_table_study`, `singlecell_table_sample`, ...), and clones
+    # `schema_records_table_study`, `schema_records_table_sample`, ...), and clones
     # the recordAction button toolbar into each tab with its own
-    # `data-table="singlecell_table_<component>"` -- hence ~14 DOM matches
+    # `data-table="schema_records_table_<component>"` -- hence ~14 DOM matches
     # for the same data-action, one per tab, most pointing at the wrong
     # table. Must scope the click to the study tab's own button.
     #
@@ -482,7 +482,7 @@ def test_singlecell_ena_submission_journey(page: Page, tmp_path, ena_dev_sandbox
     profile_id = _prepare_singlecell_study(page, tmp_path, title)
 
     with page.expect_response(lambda r: "copo_forms" in r.url, timeout=30000) as ri:
-        _click_singlecell_study_action(page, "submit_singlecell_ena")
+        _click_singlecell_study_action(page, "submit_schema_records_ena")
 
         # Same credentials-popup gate as the sample submission -- the real
         # copo_forms POST only fires once credentials are resolved, so this
@@ -500,7 +500,7 @@ def test_singlecell_ena_submission_journey(page: Page, tmp_path, ena_dev_sandbox
             # variant on this page, dismiss it the same way.
             dismiss_tour_if_present(page)
             page.click("#repo_cred_modal .cred-modal-default")
-    _assert_submit_accepted(ri.value, "submit_singlecell_ena")
+    _assert_submit_accepted(ri.value, "submit_schema_records_ena")
 
     # The completion notification (not just the earlier "Submission has been
     # scheduled" queuing one) only exists because of a matching app fix in
@@ -535,8 +535,8 @@ def test_singlecell_zenodo_submission_journey(page: Page, tmp_path, ena_dev_sand
     # No credentials popup modal will appear here because `copo_schema.js`
     # only shows it for ENA
     with page.expect_response(lambda r: "copo_forms" in r.url, timeout=30000) as ri:
-        _click_singlecell_study_action(page, "submit_singlecell_zenodo")
-    _assert_submit_accepted(ri.value, "submit_singlecell_zenodo")
+        _click_singlecell_study_action(page, "submit_schema_records_zenodo")
+    _assert_submit_accepted(ri.value, "submit_schema_records_zenodo")
 
     # Celery copies the Zenodo files out of S3 first, then
     # process_submission_zenodo creates the deposition and uploads them.

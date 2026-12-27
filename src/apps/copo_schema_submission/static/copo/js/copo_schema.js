@@ -6,7 +6,7 @@ function get_checklist_id() {
   if ($('#checklist_id').length > 0) {
     return $('#checklist_id').find(':selected').val();
   } else {
-    return 'singlecell';
+    return 'schema_records';
   }
 }
 
@@ -15,7 +15,7 @@ function get_selected_checklist_name() {
     // return $('#checklist_id').find(':selected').html();
     return $('#checklist_id').find(':selected').text().trim();
   } else {
-    return 'singlecell';
+    return 'schema_records';
   }
 }
 
@@ -65,8 +65,8 @@ function initialise_checklist_id() {
 }
 
 function reset_value() {
-  $('#singlecell_data_tabs').empty();
-  $('#singlecell_data_tab_content').empty();
+  $('#schema_records_data_tabs').empty();
+  $('#schema_records_data_tab_content').empty();
   current_study_id = '';
 }
 
@@ -85,7 +85,7 @@ $(document).on('document_ready', function () {
     wsprotocol = 'wss://';
   }
   var wsurl =
-    wsprotocol + window.location.host + '/ws/singlecell_status/' + profile_id;
+    wsprotocol + window.location.host + '/ws/schema_records_status/' + profile_id;
   var submission_wsurl =
     wsprotocol + window.location.host + '/ws/submission_status/' + profile_id;
 
@@ -155,7 +155,7 @@ $(document).on('document_ready', function () {
     // Special handling for actions
     if (d.action === 'refresh_table') {
       var args_dict = {};
-      args_dict['singlecell_checklist_id'] = get_checklist_id();
+      args_dict['schema_records_checklist_id'] = get_checklist_id();
       args_dict['profile_id'] = $('#profile_id').val();
       args_dict['schema_name'] = schema_name;
       load_records(componentMeta, args_dict, columnDefs); // call to load component records
@@ -201,8 +201,8 @@ $(document).on('document_ready', function () {
     if (d.action === 'error') {
       $('#export_error_button').prop('disabled', false);
     } else if (d.action === 'make_table') {
-      tabs = $('#singlecell-tabs');
-      tab_content = $('#singlecell-tab-content');
+      tabs = $('#schema-records-tabs');
+      tab_content = $('#schema-records-tab-content');
       tabs.empty();
       tab_content.empty();
       is_first_component = true;
@@ -222,7 +222,7 @@ $(document).on('document_ready', function () {
         li.append(a);
         tabs.append(li);
 
-        table_name = 'singlecell_parse_table_' + component;
+        table_name = 'schema_records_parse_table_' + component;
         div = $('<div/>')
           .addClass('tab-pane')
           .addClass('fade')
@@ -281,22 +281,22 @@ $(document).on('document_ready', function () {
 
       $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
         active_tab = $(e.target).attr('aria-controls');
-        table = $('#singlecell_parse_table_' + active_tab).DataTable();
+        table = $('#schema_records_parse_table_' + active_tab).DataTable();
         table.columns.adjust().draw();
       });
 
       //$('#schema_info').hide();
-      //$('#singlecell-tabs').fadeIn();
+      //$('#schema-records-tabs').fadeIn();
       $('#table_div').fadeIn(1000);
       $('#ena_finish_button').fadeIn();
     } else if (d.action === 'refresh_table') {
       var args_dict = {};
-      args_dict['singlecell_checklist_id'] = get_checklist_id();
+      args_dict['schema_records_checklist_id'] = get_checklist_id();
       args_dict['profile_id'] = $('#profile_id').val();
       args_dict['schema_name'] = schema_name;
       load_records(componentMeta, args_dict, columnDefs); // call to load component records
     } else if (d.action === 'file_processing_status') {
-      table = $('#singlecell_table').DataTable();
+      table = $('#schema_records_table').DataTable();
       //clear old, set new data
       table.rows().deselect();
       table.clear().draw();
@@ -334,7 +334,7 @@ $(document).on('document_ready', function () {
   initialise_checklist_id();
   restrictChecklistsToManifestGroup();
   var args_dict = {
-    singlecell_checklist_id: get_checklist_id(),
+    schema_records_checklist_id: get_checklist_id(),
     schema_name: schema_name,
   };
   $('.download-blank-manifest-template').attr(
@@ -369,8 +369,8 @@ $(document).on('document_ready', function () {
 
   // Upload manifest logic
   $(document)
-    .off('click', '.new-singlecell-spreadsheet-template')
-    .on('click', '.new-singlecell-spreadsheet-template', function (event) {
+    .off('click', '.new-schema-records-spreadsheet-template')
+    .on('click', '.new-schema-records-spreadsheet-template', function (event) {
       // Check whether a manifest can be uploaded for the component
       // e.g. for LIMS manifest submissions under EDP profiles,
       // samples must have already been submitted.
@@ -406,14 +406,14 @@ $(document).on('document_ready', function () {
     );
   });
 
-  $('#singlecell_spreadsheet_modal').on('show.bs.modal', function (event) {
+  $('#schema_records_spreadsheet_modal').on('show.bs.modal', function (event) {
     var modal = $(this);
-    modal.find('#upload_singlecell_manifest_button').prop('disabled', false);
+    modal.find('#upload_schema_records_manifest_button').prop('disabled', false);
     modal.find('#export_error_button').prop('disabled', true);
-    modal.find('#save_singlecell_button').prop('disabled', true);
+    modal.find('#save_schema_records_button').prop('disabled', true);
 
     modal
-      .find('#upload_singlecell_manifest_button')
+      .find('#upload_schema_records_manifest_button')
       .off('click')
       .on('click', function (event) {
         modal.find('#file').click();
@@ -427,12 +427,12 @@ $(document).on('document_ready', function () {
       });
 
     modal
-      .find('#save_singlecell_button')
+      .find('#save_schema_records_button')
       .off('click')
       .on('click', function (event) {
         $(this).prop('disabled', true);
-        modal.find('#upload_singlecell_manifest_button').prop('disabled', true);
-        save_singlecell_data();
+        modal.find('#upload_schema_records_manifest_button').prop('disabled', true);
+        save_schema_records_data();
       });
 
     modal
@@ -445,12 +445,12 @@ $(document).on('document_ready', function () {
         ) {
           return;
         }
-        modal.find('#upload_singlecell_manifest_button').prop('disabled', true);
+        modal.find('#upload_schema_records_manifest_button').prop('disabled', true);
         modal.find('#export_error_button').prop('disabled', true);
-        modal.find('#save_singlecell_button').prop('disabled', 'true');
+        modal.find('#save_schema_records_button').prop('disabled', 'true');
 
-        tabs = $('#singlecell-tabs');
-        tab_content = $('#singlecell-tab-content');
+        tabs = $('#schema-records-tabs');
+        tab_content = $('#schema-records-tab-content');
         tabs.empty();
         tab_content.empty();
 
@@ -494,7 +494,7 @@ $(document).on('document_ready', function () {
 
     reset_value();
     var args_dict = {};
-    args_dict['singlecell_checklist_id'] = this.value;
+    args_dict['schema_records_checklist_id'] = this.value;
     args_dict['profile_id'] = $('#profile_id').val();
     args_dict['schema_name'] = schema_name;
     load_records(componentMeta, args_dict, columnDefs); // call to load component records
@@ -507,7 +507,7 @@ $(document).on('document_ready', function () {
     .value.toLowerCase();
   var colour = profile_type_def[profile_type]['widget_colour'];
   $('#help_add_button').css('color', 'white').css('background-color', colour);
-  $('.new-singlecell-spreadsheet-template')
+  $('.new-schema-records-spreadsheet-template')
     .css('color', 'white')
     .css('background-color', colour);
 
@@ -615,7 +615,7 @@ $(document).on('document_ready', function () {
         load_records(
           componentMeta,
           {
-            singlecell_checklist_id: get_checklist_id(),
+            schema_records_checklist_id: get_checklist_id(),
             profile_id: $('#profile_id').val(),
             study_id: id,
           },
@@ -641,13 +641,13 @@ function do_record_task(event) {
   });
 
   var args_dict = {
-    singlecell_checklist_id: get_checklist_id(),
+    schema_records_checklist_id: get_checklist_id(),
     schema_name: schema_name,
   };
 
   // Download sample manifest
-  if (task == 'download-singlecell-manifest') {
-    $('#download-singlecell-manifest-link').attr(
+  if (task == 'download-schema-records-manifest') {
+    $('#download-schema-records-manifest-link').attr(
       'href',
       $('#schema_url_prefix').val() +
         'download_manifest/' +
@@ -657,7 +657,7 @@ function do_record_task(event) {
         '/' +
         records[0].study_id
     );
-    $('#download-singlecell-manifest-link span').trigger('click');
+    $('#download-schema-records-manifest-link span').trigger('click');
     return;
   } else {
     var study_id = '';
@@ -673,16 +673,16 @@ function do_record_task(event) {
 
     // Before an ENA submission, make sure we know which credentials to use:
     // the user's own (if valid) or a one-off COPO default chosen in a popup.
-    if (task == 'submit_singlecell_ena') {
+    if (task == 'submit_schema_records_ena') {
       ensureRepositoryCredentialsThenSubmit(
-        'singlecell',
+        'schema_records',
         'ena',
         task,
         records,
         args_dict
       );
     } else {
-      form_generic_task('singlecell', task, records, args_dict);
+      form_generic_task('schema_records', task, records, args_dict);
     }
   }
 }
@@ -726,8 +726,8 @@ function upload_spreadsheet(file) {
       },
     })
     .fail(function (data) {
-      $('#singlecell_spreadsheet_modal')
-        .find('#upload_singlecell_manifest_button')
+      $('#schema_records_spreadsheet_modal')
+        .find('#upload_schema_records_manifest_button')
         .prop('disabled', false);
       console.log(data);
       responseText = data.responseText;
@@ -744,28 +744,28 @@ function upload_spreadsheet(file) {
     })
     .done(function (data) {
       // Hide upload button if 'Finish' button is visible and upload was successful
-      $('#singlecell_spreadsheet_modal')
-        .find('#upload_singlecell_manifest_button')
+      $('#schema_records_spreadsheet_modal')
+        .find('#upload_schema_records_manifest_button')
         .prop('disabled', false);
-      $('#singlecell_spreadsheet_modal')
-        .find('#save_singlecell_button')
+      $('#schema_records_spreadsheet_modal')
+        .find('#save_schema_records_button')
         .prop('disabled', false);
       $('#file').val('');
     });
 }
 
 function showManifestUploadModal() {
-  $('#singlecell_spreadsheet_modal #span_checklist').html(
+  $('#schema_records_spreadsheet_modal #span_checklist').html(
     get_selected_checklist_name()
   );
-  $('#singlecell_spreadsheet_modal').modal({
+  $('#schema_records_spreadsheet_modal').modal({
     //"closable": false,
     show: true,
     size: BootstrapDialog.SIZE_WIDE,
   });
 }
 
-function save_singlecell_data() {
+function save_schema_records_data() {
   $.ajax({
     url:
       $('#schema_url_prefix').val() +
@@ -776,8 +776,8 @@ function save_singlecell_data() {
       '/',
   })
     .fail(function (data) {
-      $('#singlecell_spreadsheet_modal')
-        .find('#upload_singlecell_manifest_button')
+      $('#schema_records_spreadsheet_modal')
+        .find('#upload_schema_records_manifest_button')
         .prop('disabled', false);
       console.log(data);
       responseText = data.responseText;
@@ -794,7 +794,7 @@ function save_singlecell_data() {
       result_dict['status'] = 'success';
       result_dict['message'] = 'Records are saved';
       do_crud_action_feedback(result_dict);
-      $('#singlecell_spreadsheet_modal').modal('hide');
+      $('#schema_records_spreadsheet_modal').modal('hide');
       globalDataBuffer = data;
 
       if (data.hasOwnProperty('table_data')) {

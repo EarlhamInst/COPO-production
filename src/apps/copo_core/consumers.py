@@ -75,13 +75,13 @@ class DtolConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class s3Consumer(AsyncWebsocketConsumer):
+class S3Consumer(AsyncWebsocketConsumer):
     """
     Class to communicate s3 information. To target this, use s3_ as suffix for group name
     notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
                                     html_id="sample_info", group_name=s3_profile_id)
 
-    open a javascript web socket connecting to path('ws/s3_status/<str:uid>', consumers.s3Consumer)
+    open a javascript web socket connecting to path('ws/s3_status/<str:uid>', consumers.S3Consumer)
     """
 
     async def connect(self):
@@ -117,13 +117,13 @@ class s3Consumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class assemblyConsumer(AsyncWebsocketConsumer):
+class AssemblyConsumer(AsyncWebsocketConsumer):
     """
     Class to communicate assembly information. To target this, use assembly_ as suffix for group name
     notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
                                     html_id="sample_info", group_name=assembly_profile_id)
 
-    open a javascript web socket connecting to path('ws/assembly_status/<str:uid>', consumers.assemblyConsumer)
+    open a javascript web socket connecting to path('ws/assembly_status/<str:uid>', consumers.AssemblyConsumer)
     """
 
     async def connect(self):
@@ -159,13 +159,13 @@ class assemblyConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class annotationConsumer(AsyncWebsocketConsumer):
+class AnnotationConsumer(AsyncWebsocketConsumer):
     """
     Class to communicate annotation information. To target this, use annotation_ as suffix for group name
     notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
                                     html_id="sample_info", group_name=annotation_profile_id)
 
-    open a javascript web socket connecting to path('ws/annotation_status/<str:uid>', consumers.annotationConsumer)
+    open a javascript web socket connecting to path('ws/annotation_status/<str:uid>', consumers.AnnotationConsumer)
     """
 
     async def connect(self):
@@ -201,13 +201,13 @@ class annotationConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class readConsumer(AsyncWebsocketConsumer):
+class ReadConsumer(AsyncWebsocketConsumer):
     """
     Class to communicate s3 information. To target this, use s3_ as suffix for group name
     notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
                                     html_id="sample_info", group_name=s3_profile_id)
 
-    open a javascript web socket connecting to path('ws/read_status/<str:uid>', consumers.readConsumer)
+    open a javascript web socket connecting to path('ws/read_status/<str:uid>', consumers.ReadConsumer)
     """
 
     async def connect(self):
@@ -243,13 +243,13 @@ class readConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class taggedSeqConsumer(AsyncWebsocketConsumer):
+class TaggedSeqConsumer(AsyncWebsocketConsumer):
     """
     Class to communicate annotation information. To target this, use annotation_ as suffix for group name
     notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
                                     html_id="sample_info", group_name=annotation_profile_id)
 
-    open a javascript web socket connecting to path('ws/tagged_seq_status/<str:uid>', consumers.taggedSeqConsumer)
+    open a javascript web socket connecting to path('ws/tagged_seq_status/<str:uid>', consumers.TaggedSeqConsumer)
     """
 
     async def connect(self):
@@ -285,17 +285,20 @@ class taggedSeqConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class singlecellConsumer(AsyncWebsocketConsumer):
+class SchemaRecordsConsumer(AsyncWebsocketConsumer):
     """
-    Class to communicate annotation information. To target this, use annotation_ as suffix for group name
-    notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
-                                    html_id="sample_info", group_name=annotation_profile_id)
+    Sends the status of schema-based submissions (e.g. single-cell, reads, images
+    and LIMS manifests) to the schema pages.
+    
+    Use `notify_schema_status` in `common/utils/notifications.py` to
+    send a message to this consumer.
 
-    open a javascript web socket connecting to path('ws/tagged_seq_status/<str:uid>', consumers.taggedSeqConsumer)
+    The web socket connects to 'ws/schema_records_status/<str:uid>', where `uid`
+    is the profile ID
     """
 
     async def connect(self):
-        gn = "singlecell_status_" + self.scope['url_route']['kwargs']['uid']
+        gn = "schema_records_status_" + self.scope['url_route']['kwargs']['uid']
         self.group_name = gn
         # join group
         await self.channel_layer.group_add(self.group_name, self.channel_name)
@@ -327,13 +330,14 @@ class singlecellConsumer(AsyncWebsocketConsumer):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
 
-class submissionConsumer(AsyncWebsocketConsumer):
+class SubmissionConsumer(AsyncWebsocketConsumer):
     """
-    Class to communicate annotation information. To target this, use annotation_ as suffix for group name
-    notify_frontend(data={"profile_id": profile_id}, msg="", action="info",
-                                    html_id="sample_info", group_name=annotation_profile_id)
+    Sends the status of submissions (e.g. samples, data files and schema-based
+    submissions) to the pages that show it. Use `notify_submission_status` in
+    `common/utils/notifications.py` to send a message to this consumer.
 
-    open a javascript web socket connecting to path('ws/tagged_seq_status/<str:uid>', consumers.taggedSeqConsumer)
+    The web socket connects to 'ws/submission_status/<str:uid>', where `uid`
+    is the profile ID
     """
 
     async def connect(self):

@@ -415,7 +415,7 @@ class BrokerDA:
             self.context["component"] = "taggedseq"
         return self.context
 
-    def do_delete_singlecell(self):
+    def do_delete_schema_records(self):
         """
         function handles the delete of a record for those components
         that have provided a way of first validating (dependencies checks etc.) this action
@@ -424,7 +424,7 @@ class BrokerDA:
 
         target_id = self.param_dict.get("target_id", str())
         target_ids = self.param_dict.get("target_ids", [])
-        checklist_id = self.request_dict.get("singlecell_checklist_id", [])
+        checklist_id = self.request_dict.get("schema_records_checklist_id", [])
         study_id = self.request_dict.get("study_id", "")
         schema_name = self.request_dict.get("schema_name", str())
 
@@ -447,12 +447,12 @@ class BrokerDA:
                 study_id=study_id,
                 schema_name=schema_name,
             )
-            self.context["component"] = "singlecell"
+            self.context["component"] = "schema_records"
         return self.context
 
-    def _submit_singlecell(self, repository=None):
+    def _submit_schema_records(self, repository=None):
 
-        checklist_id = self.request_dict.get("singlecell_checklist_id", str())
+        checklist_id = self.request_dict.get("schema_records_checklist_id", str())
         study_id = self.request_dict.get("study_id", "")
 
         # "user" (default) resolves the submitter's own Webin creds with a COPO
@@ -474,16 +474,16 @@ class BrokerDA:
             self.context["table_data"] = copo_schema.generate_schema_record(
                 profile_id=self.profile_id, checklist_id=checklist_id, study_id=study_id
             )
-            self.context["component"] = "singlecell"
+            self.context["component"] = "schema_records"
         return self.context
 
-    def _publish_singlecell(self, repository=None):
+    def _publish_schema_records(self, repository=None):
         """
         function handles the publishing of a single cell submission to ENA or Zenodo
         :return:
         """
 
-        checklist_id = self.request_dict.get("singlecell_checklist_id", str())
+        checklist_id = self.request_dict.get("schema_records_checklist_id", str())
         study_id = self.request_dict.get("study_id", "")
         schema_name = self.request_dict.get("schema_name", str())
 
@@ -505,20 +505,20 @@ class BrokerDA:
                 study_id=study_id,
                 schema_name=schema_name,
             )
-            self.context["component"] = "singlecell"
+            self.context["component"] = "schema_records"
         return self.context
 
-    def do_submit_singlecell_ena(self):
-        return self._submit_singlecell(repository="ena")
+    def do_submit_schema_records_ena(self):
+        return self._submit_schema_records(repository="ena")
 
-    def do_submit_singlecell_zenodo(self):
-        return self._submit_singlecell(repository="zenodo")
+    def do_submit_schema_records_zenodo(self):
+        return self._submit_schema_records(repository="zenodo")
 
-    def do_publish_singlecell_ena(self):
-        return self._publish_singlecell(repository="ena")
+    def do_publish_schema_records_ena(self):
+        return self._publish_schema_records(repository="ena")
 
-    def do_publish_singlecell_zenodo(self):
-        return self._publish_singlecell(repository="zenodo")
+    def do_publish_schema_records_zenodo(self):
+        return self._publish_schema_records(repository="zenodo")
 
     def do_check_blank_manifest(self):
         profile = Profile().get_record(self.profile_id) or {}
@@ -556,7 +556,7 @@ class BrokerDA:
     def do_make_snapshot(self):
         target_id = self.param_dict.get("target_id", str())
         target_ids = self.param_dict.get("target_ids", [])
-        checklist_id = self.request_dict.get("singlecell_checklist_id", str())
+        checklist_id = self.request_dict.get("schema_records_checklist_id", str())
         study_id = self.request_dict.get("study_id", "")
 
         result = copo_schema.make_snapshot(
@@ -575,7 +575,7 @@ class BrokerDA:
             self.context["table_data"] = copo_schema.generate_schema_record(
                 profile_id=self.profile_id, checklist_id=checklist_id, study_id=study_id
             )
-            self.context["component"] = "singlecell"
+            self.context["component"] = "schema_records"
         return self.context
 
 
@@ -625,13 +625,13 @@ class BrokerVisuals:
                         "tagged_seq_checklist_id", str()
                     ),
                 )
-            case "singlecell":
+            case "schema_records":
                 self.context["table_data"] = copo_schema.generate_schema_record(
                     profile_id=self.profile_id,
                     study_id=self.request_dict.get("study_id", str()),
                     schema_name=self.request_dict.get("schema_name", str()),
                     checklist_id=self.request_dict.get(
-                        "singlecell_checklist_id", str()
+                        "schema_records_checklist_id", str()
                     ),
                 )
             case "files":

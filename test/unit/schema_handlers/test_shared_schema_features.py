@@ -162,7 +162,7 @@ def load(file, checklist_id):
         profile_id='p1',
         schema_name=SINGLECELL_SCHEMA['name'],
         checklist_id=checklist_id,
-        component='singlecell',
+        component='schema_records',
     )
     with mock.patch.object(base, 'ThreadLocal'), mock.patch.object(
         base, 'notify_schema_status'

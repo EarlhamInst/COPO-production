@@ -239,7 +239,7 @@ function place_task_buttons(componentMeta) {
     componentMeta.submission_repository.forEach(function (item) {
       button_types = ['submit', 'publish'];
       button_types.forEach(function (button_type) {
-        action_button_name = button_type + '_singlecell_single_' + item;
+        action_button_name = button_type + '_schema_records_single_' + item;
         // Do not show buttons that are already within the component's `recordActions` buttons
         if (componentMeta.recordActions.includes(action_button_name)) return;
 

@@ -53,7 +53,7 @@ def load(file, checklist_id='chk'):
             profile_id='p1',
             schema_name='TEST',
             checklist_id=checklist_id,
-            component='singlecell',
+            component='schema_records',
         )
         loaded = spreadsheet.load_manifest('xls')
     return loaded, spreadsheet.data

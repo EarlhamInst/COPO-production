@@ -324,7 +324,7 @@ def test_a_schema_manifest_check_asks_the_schemas_handler(task, hook):
         profile_da.return_value.get_record.return_value = PROFILE
         getattr(get_schema_class.return_value.return_value, hook).return_value = ERROR
         broker_da = broker({'schema_name': 'COPO_SINGLE_CELL'})
-        broker_da.component = 'singlecell'
+        broker_da.component = 'schema_records'
         feedback = getattr(broker_da, task)()['action_feedback']
 
     assert feedback == ERROR

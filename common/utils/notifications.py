@@ -155,7 +155,7 @@ def notify_schema_status(
         "html_id": html_id,
     }
     channel_layer = get_channel_layer()
-    group_name = 'singlecell_status_%s' % data["profile_id"]
+    group_name = 'schema_records_status_%s' % data["profile_id"]
     send_to_group(channel_layer, group_name, event)
     return True
 
