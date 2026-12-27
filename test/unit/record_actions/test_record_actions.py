@@ -24,7 +24,7 @@ def no_registered_actions():
 def post(task):
     request = RequestFactory().post(
         '/copo/copo_forms/',
-        {'task': task, 'component': 'singlecell', 'study_id': 'S1'},
+        {'task': task, 'component': 'schema_records', 'study_id': 'S1'},
     )
     request.user = mock.Mock(id=1, is_authenticated=True)
     # With no profile in the session, the page access check lets the request through

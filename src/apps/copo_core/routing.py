@@ -7,13 +7,13 @@ from . import consumers
 websocket_urlpatterns = [
     path('ws/sample_status/<str:profile_id>', consumers.SampleConsumer.as_asgi()),
     path('ws/dtol_status', consumers.DtolConsumer.as_asgi()),
-    path('ws/s3_status/<str:uid>', consumers.s3Consumer.as_asgi()),
-    path('ws/assembly_status/<str:profile_id>', consumers.assemblyConsumer.as_asgi()),
+    path('ws/s3_status/<str:uid>', consumers.S3Consumer.as_asgi()),
+    path('ws/assembly_status/<str:profile_id>', consumers.AssemblyConsumer.as_asgi()),
     path(
-        'ws/annotation_status/<str:profile_id>', consumers.annotationConsumer.as_asgi()
+        'ws/annotation_status/<str:profile_id>', consumers.AnnotationConsumer.as_asgi()
     ),
-    path('ws/read_status/<str:uid>', consumers.readConsumer.as_asgi()),
-    path('ws/tagged_seq_status/<str:uid>', consumers.taggedSeqConsumer.as_asgi()),
-    path('ws/singlecell_status/<str:uid>', consumers.singlecellConsumer.as_asgi()),
-    path('ws/submission_status/<str:uid>', consumers.submissionConsumer.as_asgi()),
+    path('ws/read_status/<str:uid>', consumers.ReadConsumer.as_asgi()),
+    path('ws/tagged_seq_status/<str:uid>', consumers.TaggedSeqConsumer.as_asgi()),
+    path('ws/schema_records_status/<str:uid>', consumers.SchemaRecordsConsumer.as_asgi()),
+    path('ws/submission_status/<str:uid>', consumers.SubmissionConsumer.as_asgi()),
 ]

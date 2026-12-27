@@ -80,8 +80,8 @@ def test_downloaded_manifest_can_be_completed_and_uploaded(
     page.wait_for_timeout(1000)
     upload_manifest(page, str(manifest))
 
-    expect(page.locator('#save_singlecell_button')).to_be_enabled(timeout=60000)
-    page.click('#save_singlecell_button')
+    expect(page.locator('#save_schema_records_button')).to_be_enabled(timeout=60000)
+    page.click('#save_schema_records_button')
     expect(
         page.locator('table[id$="_table_study"] tbody tr', has_text=STUDY_ID)
     ).to_have_count(1, timeout=30000)

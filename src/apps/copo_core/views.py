@@ -52,7 +52,7 @@ da_dict = dict(
     files=s3,
     taggedseq=TaggedSequence,
     read=Sample,
-    singlecell=SchemaRecords,
+    schema_records=SchemaRecords,
 )
 def web_page_access_checker(func):
     # Custom decorator to check if the current web page should be
@@ -296,11 +296,11 @@ def copo_forms(request):
         delete_read=broker_da.do_delete_read,
         delete_sample=broker_da.do_delete_sample,
         submit_tagged_seq=broker_da.do_submit_tagged_seq,
-        delete_singlecell=broker_da.do_delete_singlecell,
-        submit_singlecell_ena=broker_da.do_submit_singlecell_ena,
-        submit_singlecell_zenodo=broker_da.do_submit_singlecell_zenodo,
-        publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
-        publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
+        delete_schema_records=broker_da.do_delete_schema_records,
+        submit_schema_records_ena=broker_da.do_submit_schema_records_ena,
+        submit_schema_records_zenodo=broker_da.do_submit_schema_records_zenodo,
+        publish_schema_records_ena=broker_da.do_publish_schema_records_ena,
+        publish_schema_records_zenodo=broker_da.do_publish_schema_records_zenodo,
         make_snapshot=broker_da.do_make_snapshot,
         check_blank_manifest=broker_da.do_check_blank_manifest,
         check_manifest_upload=broker_da.do_check_manifest_upload,

@@ -152,7 +152,7 @@ def test_single_cell_spreadsheet_loads_the_single_cell_validators():
             profile_id='p',
             schema_name='COPO_SINGLE_CELL',
             checklist_id='c',
-            component='singlecell',
+            component='schema_records',
         )
 
     assert spreadsheet.schema_da_class is Schemas

@@ -59,12 +59,12 @@ def parse_schema_spreadsheet(request, profile_id, schema_name):
     error_msg = "Spreadsheet is not valid, please check the errors in the manifest."
 
     required_validators = []
-    singlecell = spreadsheet_class(
+    spreadsheet = spreadsheet_class(
         file=file,
         profile_id=profile_id,
         schema_name=schema_name,
         checklist_id=checklist_id,
-        component="singlecell",
+        component="schema_records",
         validators=required_validators,
     )
     s3obj = s3()
@@ -81,9 +81,9 @@ def parse_schema_spreadsheet(request, profile_id, schema_name):
         )
         return HttpResponse(status=415, content=msg)
 
-    if singlecell.load_manifest(fmt):
+    if spreadsheet.load_manifest(fmt):
         logger.log("Single cell manifest loaded")
-        validate_result, errors = singlecell.validate()
+        validate_result, errors = spreadsheet.validate()
         if validate_result:
             is_warning = False
             logger.log("About to collect Single cell manifest")
@@ -91,7 +91,7 @@ def parse_schema_spreadsheet(request, profile_id, schema_name):
             # check s3 for bucket and files files
             bucket_name = profile_id
             # bucket_name = request.user.username
-            file_name_map, msg = singlecell.get_filenames_from_manifest()
+            file_name_map, msg = spreadsheet.get_filenames_from_manifest()
 
             if not file_name_map:
                 if msg:
@@ -250,7 +250,7 @@ def parse_schema_spreadsheet(request, profile_id, schema_name):
                 checklist_id=checklist_id,
             )
 
-            singlecell.collect()
+            spreadsheet.collect()
             # return empty response for successful validation
             return HttpResponse(status=200, content="")
         else:
@@ -268,7 +268,7 @@ def is_image_file(filename):
 @web_page_access_checker
 def save_schema_records(request, profile_id, schema_name):
     # create mongo sample objects from info parsed from manifest and saved to session variable
-    singlecell_data = request.session.get("singlecell_data")
+    schema_records_data = request.session.get("schema_records_data")
     filename_map = request.session.get("filename_map")
     # profile_id = request.session["profile_id"]
     profile = Profile().get_record(profile_id)
@@ -307,16 +307,16 @@ def save_schema_records(request, profile_id, schema_name):
 
     # additional_fields = list(additional_fields_default_value_map.keys())
 
-    singlecell_record = dict()
-    singlecell_record["components"] = dict()
+    schema_record = dict()
+    schema_record["components"] = dict()
     now = get_datetime()
     errors = []
 
     for component_name, component_schema in schemas.items():
-        if len(singlecell_data.get(component_name, [])) > 1:
+        if len(schema_records_data.get(component_name, [])) > 1:
             component_data_df = pd.DataFrame(
-                singlecell_data[component_name][1:],
-                columns=singlecell_data[component_name][0],
+                schema_records_data[component_name][1:],
+                columns=schema_records_data[component_name][0],
             )
 
             new_column_name = {
@@ -328,17 +328,17 @@ def save_schema_records(request, profile_id, schema_name):
                 field["term_label"]: field["term_name"] for field in component_schema
             }
             component_data_df = component_data_df.rename(columns=new_column_name)
-            singlecell_record["components"][component_name] = component_data_df
+            schema_record["components"][component_name] = component_data_df
 
-    if not singlecell_record['components']:
+    if not schema_record['components']:
         return HttpResponse(status=400, content="Empty manifest")
 
-    study_id = singlecell_record["components"]["study"].iloc[0]["study_id"]
-    condition_for_singlecell_record = {"profile_id": profile_id, "study_id": study_id}
+    study_id = schema_record["components"]["study"].iloc[0]["study_id"]
+    condition_for_schema_record = {"profile_id": profile_id, "study_id": study_id}
 
     # A study can only belong to one schema so, it is looked up in every
     # schema's records collection
-    existing_record = SchemaRecords.find_record(condition_for_singlecell_record)
+    existing_record = SchemaRecords.find_record(condition_for_schema_record)
 
     if existing_record and existing_record["deleted"] != get_deleted_flag():
         if existing_record["schema_name"] != schema_name:
@@ -357,7 +357,7 @@ def save_schema_records(request, profile_id, schema_name):
         get_schema_class(
             schema_name, SchemaClassType.HANDLER
         )().carry_over_existing_rows(
-            profile_id, schemas, existing_record, singlecell_record
+            profile_id, schemas, existing_record, schema_record
         )
 
         global_repositories = set()
@@ -369,7 +369,7 @@ def save_schema_records(request, profile_id, schema_name):
         ].items():
 
             # additional_fields = additional_fields_map.get(component_name,[])
-            component_data_df = singlecell_record["components"].get(
+            component_data_df = schema_record["components"].get(
                 component_name, pd.DataFrame()
             )
             existing_component_data_df = pd.DataFrame.from_records(
@@ -545,7 +545,7 @@ def save_schema_records(request, profile_id, schema_name):
                                 [identifier] + component_additional_fields
                             ]
                         )
-                        singlecell_record["components"][component_name] = (
+                        schema_record["components"][component_name] = (
                             component_data_df.merge(
                                 existing_component_additional_fields_df,
                                 on=identifier,
@@ -556,7 +556,7 @@ def save_schema_records(request, profile_id, schema_name):
     if errors:
         return HttpResponse(status=400, content="\n" + "\n".join(errors))
 
-    for component_name, component_data_df in singlecell_record["components"].items():
+    for component_name, component_data_df in schema_record["components"].items():
         for field in additional_fields_map.get(component_name, []):
             if field not in component_data_df.columns:
                 component_data_df[field] = additional_fields_default_value_map[field]
@@ -573,21 +573,21 @@ def save_schema_records(request, profile_id, schema_name):
                 additional_columns_prefix_default_value["status"]
             )
 
-        singlecell_record["components"][component_name] = component_data_df.to_dict(
+        schema_record["components"][component_name] = component_data_df.to_dict(
             orient="records"
         )
 
-    singlecell_record["updated_by"] = uid
-    singlecell_record["date_modified"] = now
-    singlecell_record["deleted"] = get_not_deleted_flag()
+    schema_record["updated_by"] = uid
+    schema_record["date_modified"] = now
+    schema_record["deleted"] = get_not_deleted_flag()
 
     insert_record = {}
     insert_record["created_by"] = uid
     insert_record["date_created"] = now
     insert_record["profile_id"] = profile_id
     insert_record["study_id"] = study_id
-    singlecell_record["checklist_id"] = checklist_id
-    singlecell_record["schema_name"] = schema_name
+    schema_record["checklist_id"] = checklist_id
+    schema_record["schema_name"] = schema_name
 
     sub = dict()
     # sub["complete"] = "false"
@@ -703,12 +703,12 @@ def save_schema_records(request, profile_id, schema_name):
                 file_id=str(f), submission_id=str(sub["_id"]), no_remote_location=True
             )  # remote_location=f"{profile_id}/{study_id}/"
 
-    singlecell_record = (
+    schema_record = (
         SchemaRecords(schema_name=schema_name)
         .get_collection_handle()
         .find_one_and_update(
-            condition_for_singlecell_record,
-            {"$set": singlecell_record, "$setOnInsert": insert_record},
+            condition_for_schema_record,
+            {"$set": schema_record, "$setOnInsert": insert_record},
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
@@ -717,7 +717,7 @@ def save_schema_records(request, profile_id, schema_name):
     table_data = generate_schema_record(
         profile_id=profile_id, checklist_id=checklist_id, schema_name=schema_name
     )
-    result = {"table_data": table_data, "component": "singlecell"}
+    result = {"table_data": table_data, "component": "schema_records"}
     return JsonResponse(status=200, data=result)
 
 
@@ -748,7 +748,7 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 
     profile = Profile().get_record(profile_id)
     # schema_name = profile.get("schema_name", "COPO_SINGLE_CELL")
-    singlecell_checklists = Schemas().get_checklists(
+    schema_checklists = Schemas().get_checklists(
         schema_name=schema_name, checklist_id=""
     )
     profile_checklist_ids = (
@@ -762,7 +762,7 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
     schema_handler = get_schema_class(schema_name, SchemaClassType.HANDLER)()
     checklists = []
     checklist_ids_by_filter = []
-    if singlecell_checklists:
+    if schema_checklists:
         # filter only checklists available for this profile
         schema = (
             Schemas()
@@ -796,17 +796,17 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
                     (filter_values, list(checklists_filter_df.loc[matches, "key"]))
                 )
             checklists_filter_df = checklists_filter_df[matches_any]
-            singlecell_checklists_df = pd.DataFrame.from_dict(
-                singlecell_checklists, orient="index"
+            schema_checklists_df = pd.DataFrame.from_dict(
+                schema_checklists, orient="index"
             )
-            singlecell_checklists_df = singlecell_checklists_df.reset_index()
+            schema_checklists_df = schema_checklists_df.reset_index()
             checklists_filter_df = checklists_filter_df.merge(
-                singlecell_checklists_df, left_on="key", right_on="index", how="inner"
+                schema_checklists_df, left_on="key", right_on="index", how="inner"
             )
             checklists_filter_df = checklists_filter_df.set_index("key")
-            singlecell_checklists = checklists_filter_df.to_dict(orient="index")
+            schema_checklists = checklists_filter_df.to_dict(orient="index")
 
-        for key, item in singlecell_checklists.items():
+        for key, item in schema_checklists.items():
             checklist = {
                 "primary_id": key,
                 "name": item.get("name", ""),
@@ -847,19 +847,19 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 @login_required
 @web_page_access_checker
 def download_manifest(request, schema_name, profile_id, study_id, format="xlsx"):
-    singlecell = (
+    schema_record = (
         SchemaRecords(schema_name=schema_name)
         .get_collection_handle()
         .find_one({"profile_id": profile_id, "study_id": study_id})
     )
-    if not singlecell:
+    if not schema_record:
         return HttpResponse(status=404, content="No record found")
     schemas = Schemas().get_collection_handle().find_one({"name": schema_name})
     bytesstring = BytesIO()
     get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
         schema_definition=schemas,
-        checklist_id=singlecell["checklist_id"],
-        schema_record=singlecell,
+        checklist_id=schema_record["checklist_id"],
+        schema_record=schema_record,
         file_path=bytesstring,
         format=format,
         request=request,
@@ -907,7 +907,7 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
         sample_dict[sample_name_field] = sample.get('name', '')
         sample_component.append(sample_dict)
 
-    singlecell = {"components": {"sample": sample_component}}
+    schema_record = {"components": {"sample": sample_component}}
     bytesstring = BytesIO()
 
     # Generate the manifest using the appropriate schema handler
@@ -915,7 +915,7 @@ def download_init_blank_manifest(request, schema_name, profile_id, checklist_id)
         schema_definition=schemas,
         profile_id=profile_id,
         checklist_id=checklist_id,
-        schema_record=singlecell,
+        schema_record=schema_record,
         file_path=bytesstring,
         # An EDP profile's manifest is for the batch of samples chosen on the page
         request=request,
