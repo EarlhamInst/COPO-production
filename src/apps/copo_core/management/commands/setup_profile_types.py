@@ -931,7 +931,7 @@ class Command(BaseCommand):
 
         lims_integration.title_buttons.set(
             [
-                new_singlecell_spreadsheet_template,
+                new_schema_spreadsheet_template,
                 download_blank_manifest_template,
                 quick_tour_template,
             ]

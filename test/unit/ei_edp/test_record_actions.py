@@ -18,7 +18,7 @@ SUCCESS = {'status': 'success', 'message': 'Submitted'}
 def broker(profile_id='p1'):
     return SimpleNamespace(
         profile_id=profile_id,
-        request_dict={'study_id': 'STUDY1', 'singlecell_checklist_id': 'C1'},
+        request_dict={'study_id': 'STUDY1', 'schema_records_checklist_id': 'C1'},
         context={},
     )
 
@@ -44,7 +44,7 @@ def test_an_edp_manifest_is_submitted_to_sapio_and_the_table_redraws():
     copo_schema.generate_schema_record.assert_called_once_with(
         profile_id='p1', checklist_id='C1', study_id='STUDY1'
     )
-    assert context['component'] == 'singlecell'
+    assert context['component'] == 'schema_records'
 
 
 def test_a_failed_submission_does_not_redraw_the_table():

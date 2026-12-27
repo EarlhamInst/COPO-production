@@ -11,7 +11,7 @@ from .constants import EDP_PROFILE_TYPE
 def submit_lims_sapio(broker):
     '''Submits the profile's manifest for the posted study to the Sapio
     project created for the profile'''
-    checklist_id = broker.request_dict.get('singlecell_checklist_id', str())
+    checklist_id = broker.request_dict.get('schema_records_checklist_id', str())
     study_id = broker.request_dict.get('study_id', '')
 
     profile = Profile().get_record(broker.profile_id) or {}
@@ -37,5 +37,5 @@ def submit_lims_sapio(broker):
         broker.context['table_data'] = copo_schema.generate_schema_record(
             profile_id=broker.profile_id, checklist_id=checklist_id, study_id=study_id
         )
-        broker.context['component'] = 'singlecell'
+        broker.context['component'] = 'schema_records'
     return broker.context

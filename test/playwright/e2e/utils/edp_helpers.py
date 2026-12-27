@@ -267,7 +267,7 @@ def upload_lims_manifest(page, profile_id, path):
     )
 
     page.select_option('#checklist_id', EDP_CHECKLIST)
-    page.click('.new-singlecell-spreadsheet-template')
+    page.click('.new-schema-records-spreadsheet-template')
     page.wait_for_load_state('networkidle')
     page.wait_for_timeout(1000)
     with page.expect_response(
@@ -278,14 +278,14 @@ def upload_lims_manifest(page, profile_id, path):
 
 
 def save_lims_manifest(page):
-    expect(page.locator('#save_singlecell_button')).to_be_enabled(timeout=60000)
-    page.click('#save_singlecell_button')
+    expect(page.locator('#save_schema_records_button')).to_be_enabled(timeout=60000)
+    page.click('#save_schema_records_button')
     page.wait_for_load_state('networkidle')
 
 
 def submit_lims_manifest_to_sapio(page, study_id=None):
     # Same table mechanics as the single-cell journey: the study tab's table
-    # is `singlecell_table_study`, the toolbar is cloned into every tab (so
+    # is `schema_records_table_study`, the toolbar is cloned into every tab (so
     # scope the click to the study table's own button), and the study tab
     # auto-selects its first row after each refresh -- clicking the row
     # ourselves would race that.
@@ -295,8 +295,8 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
     page.wait_for_timeout(1000)
     dismiss_tour_if_present(page)
     page.wait_for_function(
-        "() => $.fn.dataTable.isDataTable('#singlecell_table_study') && "
-        "$('#singlecell_table_study').DataTable().rows({selected: true}).count() > 0",
+        "() => $.fn.dataTable.isDataTable('#schema_records_table_study') && "
+        "$('#schema_records_table_study').DataTable().rows({selected: true}).count() > 0",
         timeout=30000,
     )
     if study_id:
@@ -304,7 +304,7 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
         # row so, select the batch's row in place of the auto-selected first one
         selected_count = page.evaluate(
             '''(studyId) => {
-                const table = $('#singlecell_table_study').DataTable();
+                const table = $('#schema_records_table_study').DataTable();
                 table.rows().deselect();
                 return table.rows((index, data, node) => $(node).text().includes(studyId)).select().count();
             }''',
@@ -317,7 +317,7 @@ def submit_lims_manifest_to_sapio(page, study_id=None):
         lambda r: 'copo_forms' in r.url, timeout=120000
     ) as response_info:
         page.click(
-            ".copo-dt[data-action='submit_lims_sapio'][data-table='singlecell_table_study']"
+            ".copo-dt[data-action='submit_lims_sapio'][data-table='schema_records_table_study']"
         )
     response = response_info.value
     assert (
