@@ -397,6 +397,18 @@ COMPONENTS_TOUR_CONFIG = {
                 ),
                 'placement': 'top',
             },
+            'submit_record_button_sapio': {
+                'title': 'Submit data to Sapio',
+                'content': (
+                    'Click this button to submit data to Sapio which is a Laboratory Information Management System (LIMS).<br><br>'
+                    'Select <strong>one record</strong> under the <strong>STUDY</strong> tab in the table first. '
+                    'The submission will include all the data that relate to the selected record matching '
+                    'the project ID in the <strong>Project ID</strong> column.<br><br>'
+                    '<p class="shepherd-note">A LIMS is used to track and manage samples and their associated '
+                    'data in the laboratory.</p>'
+                ),
+                'placement': 'right',
+            },
         },
         'message_overrides': {
             'component_table': {
