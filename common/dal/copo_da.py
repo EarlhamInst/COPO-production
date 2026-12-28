@@ -386,6 +386,7 @@ class Annotation(DAComponent):
             profile_id, "annotation", subcomponent=subcomponent
         )
 
+
 class Person(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Person, self).__init__(profile_id, "person", subcomponent=subcomponent)
@@ -467,6 +468,7 @@ class Description(DAComponent):
                 [[sort_by, sort_direction]]
             )
         )
+
 
 class EnaFileTransfer(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
@@ -781,6 +783,7 @@ class CopoGroup(DAComponent):
         return self.Group.update_one(
             {'_id': ObjectId(group_id)}, {'$pull': {'member_ids': user_id}}
         )
+
 
 class DataFile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):

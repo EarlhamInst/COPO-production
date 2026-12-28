@@ -449,16 +449,18 @@ class Command(BaseCommand):
             tour_id="submit_record_button submit_general_sample_ena_button",
         )
 
-        submit_schema_records_single_ena = RecordActionButton().create_record_action_button(
-            name="submit_schema_records_single_ena",
-            title="Submit a record along with its associated data files to ENA",
-            label="Submit to ENA",
-            type="single",
-            error_message="Please select one record to submit",
-            icon_class="fa fa-paper-plane",
-            action="submit_schema_records_ena",
-            icon_colour="teal",
-            tour_id="submit_record_button",
+        submit_schema_records_single_ena = (
+            RecordActionButton().create_record_action_button(
+                name="submit_schema_records_single_ena",
+                title="Submit a record along with its associated data files to ENA",
+                label="Submit to ENA",
+                type="single",
+                error_message="Please select one record to submit",
+                icon_class="fa fa-paper-plane",
+                action="submit_schema_records_ena",
+                icon_colour="teal",
+                tour_id="submit_record_button",
+            )
         )
 
         submit_schema_records_single_zenodo = (

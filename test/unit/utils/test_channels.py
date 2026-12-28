@@ -94,7 +94,10 @@ print(sum(task.value for task in tasks), Layer.received)
 
 def test_tasks_of_a_gevent_worker_do_not_lose_each_others_events():
     result = subprocess.run(
-        [sys.executable, '-c', GEVENT_WORKER], capture_output=True, text=True, timeout=60
+        [sys.executable, '-c', GEVENT_WORKER],
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
 
     assert result.stdout.split() == ['20', '20'], result.stderr

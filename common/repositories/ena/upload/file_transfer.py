@@ -56,7 +56,7 @@ _NON_RETRYABLE_S3_CODES = {"NoSuchBucket", "NoSuchKey", "AccessDenied", "404", "
 _MAX_CONSECUTIVE_FAILURES = 5
 
 # Number of days to retain notifications of data file transfer
-# milestones in the notifications popover in the 
+# milestones in the notifications popover in the
 # top navigation before deleting them
 MILESTONE_RETENTION_DAYS = 30
 
@@ -315,7 +315,7 @@ def _do_ftp_transfers(
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
             )
-            
+
             # Record the failure so that users can see it in the notifications
             # popover after they leave the page or log out
             record_transfer_milestone(
@@ -337,7 +337,7 @@ def _do_ftp_transfers(
                     _notify_transfer_method(
                         "FTP", f'Transfer timed out for {file_path}', profile_id
                     )
-                    
+
                     # Record the timeout so that users can see it in the notifications
                     # popover after they leave the page or log out
                     record_transfer_milestone(
@@ -379,7 +379,7 @@ def _do_ftp_transfers(
                 _notify_transfer_method(
                     "FTP", f'Transfer failed for {file_path}', profile_id
                 )
-                
+
                 # Record the curl's exit code so that users can see in the
                 # notifications popover why the upload failed after
                 # they leave the page or log out
@@ -404,7 +404,7 @@ def _do_ftp_transfers(
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
             )
-            
+
             # Record the failure so that users can see in the
             # notifications popover that the upload failed
             record_transfer_milestone(
@@ -796,7 +796,7 @@ def process_pending_file_transfers():
 
 
 def prune_transfer_milestones(now=None):
-    # Data file transfer milestones are deleted 
+    # Data file transfer milestones are deleted
     # 30 days after they are stored
     cutoff = (now or timezone.now()) - timedelta(days=MILESTONE_RETENTION_DAYS)
     deleted, _ = StatusMessage.objects.filter(created__lt=cutoff).delete()
@@ -1158,7 +1158,7 @@ def to_ena(user_details, tx, user=None):
     # Mark file transfer as complete
     mark_complete(tx)  # Check if active tasks can be marked false
 
-    # Record that the data file transfer has been 
+    # Record that the data file transfer has been
     # completed in the notifications popover
     record_transfer_milestone(
         profile_id,

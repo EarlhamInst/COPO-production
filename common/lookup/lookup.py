@@ -2,7 +2,6 @@
 
 import os
 
-
 from .resolver import RESOLVER
 
 # Minimum field lengths enforced at manifest upload time and during ENA submission.

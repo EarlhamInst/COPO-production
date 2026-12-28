@@ -1,6 +1,5 @@
 import re
 
-
 # import src.apps.copo_core.templatetags.html_tags as htags
 from common.schemas.utils import data_utils as d_utils
 from common.utils import helpers

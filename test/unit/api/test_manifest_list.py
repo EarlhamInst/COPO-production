@@ -66,9 +66,7 @@ def _manifest_list(schemas):
     checklist_service.get_barcoding_checklists_no_fields.return_value = (
         BARCODE_CHECKLISTS
     )
-    checklist_service.get_sample_checklists_no_fields.return_value = (
-        READ_CHECKLISTS
-    )
+    checklist_service.get_sample_checklists_no_fields.return_value = READ_CHECKLISTS
     schema_service = mock.Mock()
     schema_service.get_checklists.side_effect = _checklists
     profile_service = mock.Mock()
@@ -83,9 +81,7 @@ def _manifest_list(schemas):
         get_blank_tol_manifest_url=lambda *args: '/' + '/'.join(args) + '.xlsx',
         get_sop_url=lambda *args: '/sop',
     ):
-        response = manifest_view.populate_manifest_table(
-            RequestFactory().get('/')
-        )
+        response = manifest_view.populate_manifest_table(RequestFactory().get('/'))
     return json.loads(response.content)
 
 

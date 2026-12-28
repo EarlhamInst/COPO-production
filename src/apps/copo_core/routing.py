@@ -14,6 +14,8 @@ websocket_urlpatterns = [
     ),
     path('ws/read_status/<str:uid>', consumers.ReadConsumer.as_asgi()),
     path('ws/tagged_seq_status/<str:uid>', consumers.TaggedSeqConsumer.as_asgi()),
-    path('ws/schema_records_status/<str:uid>', consumers.SchemaRecordsConsumer.as_asgi()),
+    path(
+        'ws/schema_records_status/<str:uid>', consumers.SchemaRecordsConsumer.as_asgi()
+    ),
     path('ws/submission_status/<str:uid>', consumers.SubmissionConsumer.as_asgi()),
 ]

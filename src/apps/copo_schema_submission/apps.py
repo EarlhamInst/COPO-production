@@ -27,7 +27,10 @@ class CopoSchemaSubmissionConfig(AppConfig):
         # Built-in schemas without an app of their own that store their
         # records in their own collection. A schema with its own app
         # registers it there instead
-        for schema_name, records_component in BUILT_IN_SCHEMA_RECORDS_COMPONENTS.items():
+        for (
+            schema_name,
+            records_component,
+        ) in BUILT_IN_SCHEMA_RECORDS_COMPONENTS.items():
             register_schema_classes(schema_name, records_component=records_component)
 
 

@@ -8,7 +8,7 @@ from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission, current_submitter
-from common.repositories.ena.reports import get_run_files_status, account_login
+from common.repositories.ena.reports import account_login, get_run_files_status
 from common.repositories.ena.upload.file_transfer import assign_files_to_account
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3_connection import S3Connection as s3

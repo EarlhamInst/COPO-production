@@ -84,11 +84,9 @@ def get_blank_manifest_url(version_name, checklist_id=None):
 @register.filter(is_safe=True, name="get_blank_tol_manifest_url")
 def get_blank_tol_manifest_url(profile_type):
     # Link to the view that adds dropdown lists to blank manifests for
-    # Tree of Life profile types (i.e. ASG, DTOL, ERGA) that support it, 
+    # Tree of Life profile types (i.e. ASG, DTOL, ERGA) that support it,
     # else to the blank manifest files
-    tol_manifest_types = get_tol_profile_types(
-        is_uppercase=True, include_dtolenv=False
-    )
+    tol_manifest_types = get_tol_profile_types(is_uppercase=True, include_dtolenv=False)
     if profile_type and profile_type.upper() in tol_manifest_types:
         return reverse(
             "manifests:download_blank_tol_manifest",

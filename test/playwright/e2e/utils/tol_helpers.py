@@ -1,9 +1,9 @@
-'''Test data for the Tree of Life (ToL) profile tests. They cover the scenarios 
+'''Test data for the Tree of Life (ToL) profile tests. They cover the scenarios
 which use ERGA profiles (as well as ASG and DTOL).
 
 Samples and sample approvals are only created for associated profile types that the
-tests add themselves and that only the browser test user belongs to. Everyone 
-in a profile's associated types is emailed about a sample submission so 
+tests add themselves and that only the browser test user belongs to. Everyone
+in a profile's associated types is emailed about a sample submission so
 fictional sample managers are used in tests to be emailed.
 '''
 

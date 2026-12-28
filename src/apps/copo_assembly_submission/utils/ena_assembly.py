@@ -23,8 +23,8 @@ from common.repositories.ena.assembly_files import (
     ASSEMBLY_FILE_FIELDS,
 )
 from common.repositories.ena.reports import (
-    get_analysis_files_status_by_project,
     account_login,
+    get_analysis_files_status_by_project,
 )
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.repositories.ena.validation_messages import MESSAGES
@@ -61,6 +61,7 @@ pass_word = get_env('WEBIN_USER_PASSWORD')
 user_token = get_env('WEBIN_USER').split("@")[0]
 ena_service = get_env('ENA_SERVICE')
 PORTAL_SEARCH_URL = get_env('ENA_PORTAL_SEARCH_URL')
+
 
 def validate_assembly(form, profile_id, assembly_id):
     # check assemblyname unique

@@ -379,7 +379,9 @@ def process_pending_submission_ena():
 
             except Exception as e:
                 logger.exception(e)
-                _reset_study_status_on_failure(schema_record, study_id, repository, str(e))
+                _reset_study_status_on_failure(
+                    schema_record, study_id, repository, str(e)
+                )
                 Submission().remove_component_from_submission(
                     sub_id=str(sub["_id"]), component="study", component_ids=[study_id]
                 )
@@ -853,9 +855,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
         )
 
         if not schema_records:
-            logger.error(
-                f"Cannot find record for study: {analysis_sub['study_id']}"
-            )
+            logger.error(f"Cannot find record for study: {analysis_sub['study_id']}")
             return status
 
         schemas = Schemas().get_schema(

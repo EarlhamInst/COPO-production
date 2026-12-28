@@ -887,7 +887,9 @@ def process_pending_dtol_samples():
                 # for add
                 build_bundle_sample_xml(group_subfix + "-02")
                 if update_bundle_sample_xml(
-                    group_ids, "bundle_" + group_subfix + "-02" + ".xml", is_modify=False
+                    group_ids,
+                    "bundle_" + group_subfix + "-02" + ".xml",
+                    is_modify=False,
                 ):
                     build_submission_xml(group_subfix + "-02", release=True)
                     # store accessions, remove sample id from bundle and on last removal, set status of submission
@@ -1960,6 +1962,7 @@ def handle_common_ena_error(error_to_parse, source_id, credentials=None):
         )
         Source().update_field("error1", error1, source_id)
         return True
+
 
 def log_message(msg, loglvl=Loglvl.INFO, to_frontend=True, profile_id=profile_id):
     if to_frontend:

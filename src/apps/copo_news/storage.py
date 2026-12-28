@@ -9,7 +9,6 @@ class OverwriteStorage(FileSystemStorage):
     def base_location(self):
         return self._value_or_setting(self._location, settings.STATIC_ROOT)
 
-
     def get_available_name(self, name, max_length=None):
         """
         Returns a filename that's free on the target storage system and

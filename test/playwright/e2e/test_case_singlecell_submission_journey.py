@@ -198,7 +198,9 @@ def _click_singlecell_study_action(page, action):
         "$('#schema_records_table_study').DataTable().rows({selected: true}).count() > 0",
         timeout=30000,
     )
-    page.click(f'.copo-dt[data-action="{action}"][data-table="schema_records_table_study"]')
+    page.click(
+        f'.copo-dt[data-action="{action}"][data-table="schema_records_table_study"]'
+    )
 
 
 def test_sample_manifest_validation_and_singlecell_rejects_stale_accession(

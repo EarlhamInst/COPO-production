@@ -54,6 +54,8 @@ da_dict = dict(
     read=Sample,
     schema_records=SchemaRecords,
 )
+
+
 def web_page_access_checker(func):
     # Custom decorator to check if the current web page should be
     # viewed/accessed by the current web page viewer
@@ -858,7 +860,7 @@ def reset_tour_progress(request):
 @login_required
 @web_page_access_checker
 def get_transfer_milestones(request, profile_id):
-    # The latest data file transfer milestones of a 
+    # The latest data file transfer milestones of a
     # profile are displayed with the oldest shown first
     milestones = StatusMessage.objects.filter(
         profile_id=profile_id, event__isnull=False

@@ -22,8 +22,8 @@ from common.repositories.ena.annotation_files import (
     SEQUENCE_ANNOTATION_TYPES_MAP,
 )
 from common.repositories.ena.reports import (
-    get_analysis_files_status_by_project,
     account_login,
+    get_analysis_files_status_by_project,
 )
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.repositories.ena.validation_messages import MESSAGES

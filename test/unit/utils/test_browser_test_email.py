@@ -6,12 +6,12 @@ To execute these tests, run: $ pytest test/unit/utils/test_browser_test_email.py
 from unittest import mock
 
 import pytest
-from celery import Celery
-from celery.contrib.testing.worker import start_worker
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import override_settings
 
+from celery import Celery
+from celery.contrib.testing.worker import start_worker
 from common.utils import browser_test_email
 from src.apps.copo_core.management.commands.create_test_user import DEFAULT_USERNAME
 from test.playwright.e2e.utils import email_helpers
