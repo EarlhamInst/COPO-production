@@ -81,3 +81,12 @@ def get_sequence_annotation_file_error(file_name, file_type=None):
     return MESSAGES['file_type_extension_mismatch'].format(
         file_name=file_name, file_type=file_type, valid_exts=to_html_list(valid_exts)
     )
+
+
+def get_annotation_id_from_alias(alias):
+    '''Return the sequencing annotation ID which is the last part of an ENA alias.
+
+    NB: Aliases are `<submission ID>:<study ID>:<annotation ID>`. Those registered before
+    the submission ID was included are `<study ID>:<annotation ID>`.
+    '''
+    return alias.split(':')[-1]
