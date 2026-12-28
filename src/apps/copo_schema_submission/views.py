@@ -601,6 +601,8 @@ def save_schema_records(request, profile_id, schema_name):
     insert_sub["accessions"] = dict()
     insert_sub["profile_id"] = profile_id
     insert_sub["date_modified"] = now
+    # The submission queue skips records that do not have this flag
+    insert_sub["deleted"] = get_not_deleted_flag()
 
     sub = (
         Submission()
