@@ -339,6 +339,7 @@ class TitleButton(models.Model):
         TitleButton.objects.all().delete()
         return True
 
+
 class RecordActionButton(models.Model):
     class action_types(models.TextChoices):
         SINGLE = 'single', _("Single")
@@ -409,6 +410,7 @@ class RecordActionButton(models.Model):
         RecordActionButton.objects.all().delete()
         return True
 
+
 class Component(models.Model):
     class Meta:
         ordering = ['id']
@@ -477,6 +479,7 @@ class Component(models.Model):
     def remove_all_components(self):
         Component.objects.all().delete()
         return True
+
 
 class ProfileType(models.Model):
     class Meta:

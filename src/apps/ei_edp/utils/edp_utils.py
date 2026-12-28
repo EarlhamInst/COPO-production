@@ -47,7 +47,6 @@ from .constants import (
     SAMPLES_SOURCE_NEW,
     STUDY_ID,
 )
-from .validation_messages import MESSAGES
 from .edp_schema_classes import get_pending_batch_samples
 from .email import Email
 from .lims import get_lims_adapter
@@ -62,6 +61,7 @@ from .sample_batches import (
     new_batch,
     resolve_batch_id,
 )
+from .validation_messages import MESSAGES
 
 # Separator used when a profile owner enters multiple user emails
 USER_EMAIL_SPLITTER = ';'

@@ -58,7 +58,6 @@ def test_old_single_cell_schema_task_is_gone():
         not in copo_celery.app.tasks
     )
     assert all(
-        e['task']
-        != 'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
+        e['task'] != 'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
         for e in copo_celery.app.conf.beat_schedule.values()
     )

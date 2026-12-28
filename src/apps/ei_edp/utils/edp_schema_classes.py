@@ -61,7 +61,6 @@ from .constants import (
     USER_EMAIL,
     WORKSHEET_SAMPLE_METADATA,
 )
-from .validation_messages import MESSAGES
 from .lims import get_lims_adapter
 from .linked_samples import get_linked_sample_sections
 from .sample_batches import (
@@ -73,6 +72,7 @@ from .sample_batches import (
     is_existing_samples_batch,
     resolve_batch_id,
 )
+from .validation_messages import MESSAGES
 
 # The name of a BioSample listed in a LIMS manifest's `sample_metadata` worksheet
 SAMPLE_NAME = 'sample_name'
@@ -116,9 +116,7 @@ def get_manifest_biosamples(batch, copo_samples_df):
     elif copo_samples_df is not None and not copo_samples_df.empty:
         records = [
             {**record, SAMPLE_NAME: record.get(SUBMITTER_SAMPLE_REFERENCE, '')}
-            for record in copo_samples_df.astype(object)
-            .fillna('')
-            .to_dict('records')
+            for record in copo_samples_df.astype(object).fillna('').to_dict('records')
         ]
     else:
         records = []
@@ -320,7 +318,9 @@ class EDPSchemaHandler(DefaultSchemaHandler):
         profile = Profile().get_record(profile_id)
         if not profile:
             raise Exception(
-                MESSAGES['profile_not_found'].format(profile_id=profile_id, profile_title='')
+                MESSAGES['profile_not_found'].format(
+                    profile_id=profile_id, profile_title=''
+                )
             )
 
         sapio_project_id = profile.get(PROFILE_SAPIO_PROJECT_ID, None)
@@ -871,7 +871,9 @@ class EDPSchemaSpreadsheet(DefaultSchemaSpreadsheet):
                 if sheetname not in self.schemas:
                     notify_schema_status(
                         data={'profile_id': self.profile_id},
-                        msg=MESSAGES['invalid_worksheet_in_manifest'].format(sheet_name=sheetname),
+                        msg=MESSAGES['invalid_worksheet_in_manifest'].format(
+                            sheet_name=sheetname
+                        ),
                         action='error',
                         html_id=self.info_html_id,
                         checklist_id=self.checklist_id,

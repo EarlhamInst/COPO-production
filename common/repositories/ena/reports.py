@@ -22,9 +22,7 @@ def account_login(submission):
         return dict()
     if not credentials:
         return dict()
-    return dict(
-        user_token=credentials['user_token'], pass_word=credentials['password']
-    )
+    return dict(user_token=credentials['user_token'], pass_word=credentials['password'])
 
 
 def _report_url(path):

@@ -16,12 +16,12 @@ import pytest
 from bson import ObjectId
 
 from src.apps.ei_edp.utils import edp_utils, sample_batches
-from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.lims.sapio import adapter as sapio_adapter
 from src.apps.ei_edp.utils.lims.sapio.adapter import (
     SapioAdapter,
     _group_samples_by_batch,
 )
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 PROJECT_ID = 'PR0001'
 TISSUE = {
@@ -881,9 +881,7 @@ def test_unknown_study_ids_have_no_batch(study_id):
 def test_later_batchs_manifest_is_sent_to_the_profiles_sapio_project():
     with mock.patch.object(edp_utils, 'Profile') as profile_da, mock.patch.object(
         edp_utils, 'SchemaRecords'
-    ) as singlecell_da, mock.patch.object(
-        edp_utils, 'Schemas'
-    ), mock.patch.object(
+    ) as singlecell_da, mock.patch.object(edp_utils, 'Schemas'), mock.patch.object(
         edp_utils, 'get_lims_adapter'
     ) as get_lims_adapter, mock.patch.object(
         edp_utils, 'Email'

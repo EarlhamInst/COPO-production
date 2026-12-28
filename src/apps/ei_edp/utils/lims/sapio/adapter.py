@@ -81,8 +81,8 @@ from ...constants import (
     TERM_ACCESS,
     TERM_NAME,
 )
-from ...validation_messages import MESSAGES
 from ...sample_batches import get_sample_batches
+from ...validation_messages import MESSAGES
 from ..base import LIMSAdapter, LIMSUnavailable
 from .data_manager import Sapio
 
@@ -915,7 +915,9 @@ class SapioAdapter(LIMSAdapter):
             l.exception(error)
             return {
                 'status': 'error',
-                'message': MESSAGES['sapio_project_upgrade_failed'].format(project_id=project_id, error=_describe_error(error)),
+                'message': MESSAGES['sapio_project_upgrade_failed'].format(
+                    project_id=project_id, error=_describe_error(error)
+                ),
             }
 
     # ------------------------------------------------------------------ #

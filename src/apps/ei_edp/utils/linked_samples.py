@@ -49,13 +49,13 @@ from .constants import (
     SECTION_THIS_PROFILE,
     TAXON_ID,
 )
-from .validation_messages import MESSAGES
 from .sample_batches import (
     find_batch,
     get_linked_samples,
     get_sample_batches,
     is_existing_samples_batch,
 )
+from .validation_messages import MESSAGES
 
 l = Logger()
 
@@ -294,7 +294,11 @@ def _get_existing_samples_batch(profile_id, batch_id):
 def _save_linked_samples(profile, batch_id, linked_samples):
     Profile().get_collection_handle().update_one(
         {'_id': profile['_id'], f'{PROFILE_SAMPLE_BATCHES}.{BATCH_ID}': batch_id},
-        {'$set': {f'{PROFILE_SAMPLE_BATCHES}.$.{BATCH_LINKED_SAMPLES}': linked_samples}},
+        {
+            '$set': {
+                f'{PROFILE_SAMPLE_BATCHES}.$.{BATCH_LINKED_SAMPLES}': linked_samples
+            }
+        },
     )
 
 
@@ -339,7 +343,9 @@ def link_samples(profile_id, batch_id, user_id, sample_ids=(), accessions=()):
     for accession in accessions or []:
         accession = clean_accession(accession)
         if not is_biosample_accession(accession):
-            errors.append(MESSAGES['invalid_biosample_accession'].format(accession=accession))
+            errors.append(
+                MESSAGES['invalid_biosample_accession'].format(accession=accession)
+            )
             continue
         if accession in linked_accessions:
             skipped.append(accession)
@@ -350,7 +356,9 @@ def link_samples(profile_id, batch_id, user_id, sample_ids=(), accessions=()):
             errors.append(MESSAGES['biosample_not_found'].format(accession=accession))
         except BiosampleLookupFailed as lookup_error:
             l.error(f'BioSample {accession} could not be looked up: {lookup_error}')
-            errors.append(MESSAGES['biosample_lookup_failed'].format(accession=accession))
+            errors.append(
+                MESSAGES['biosample_lookup_failed'].format(accession=accession)
+            )
 
     if errors:
         return {'status': 'error', 'message': '<br>'.join(errors)}

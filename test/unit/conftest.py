@@ -47,7 +47,7 @@ def no_network():
 def no_email():
     '''Fail if a unit test tries to send an email.
 
-    Without this, a test that forgot to patch the email step 
+    Without this, a test that forgot to patch the email step
     would email actual users wherever an email login is set.
     '''
     attempts = []

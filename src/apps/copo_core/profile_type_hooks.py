@@ -128,7 +128,7 @@ class ProfileTypeHooks:
     # --- Manifest validation ---
 
     def get_linked_biosamples(self, profile):
-        '''A manifest's BioSample accessions are checked against the samples 
+        '''A manifest's BioSample accessions are checked against the samples
         submitted under the profile. Each biosample listed is accepted and its
         `taxon_id` and `scientific_name` are checked.
         '''

@@ -104,7 +104,13 @@ def test_one_email_is_sent_about_the_submission(sent_emails):
     (sent,) = sent_emails
     assert len(sent['to']) == 1
     assert sent['sub'] == 'LIMS manifest submitted to Sapio project P1'
-    for text in ('Wheat trial', 'P1', 'Batch 2', STUDY_ID, 'Ada Lovelace (ada@example.org)'):
+    for text in (
+        'Wheat trial',
+        'P1',
+        'Batch 2',
+        STUDY_ID,
+        'Ada Lovelace (ada@example.org)',
+    ):
         assert text in sent['content']
 
 
@@ -188,7 +194,9 @@ def submit(result):
         }
         schemas_da.return_value.get_schema.return_value = SCHEMAS
         lims.return_value.submit_manifest.return_value = result
-        returned = edp_utils.submit_lims_manifest_to_sapio(str(PROFILE['_id']), STUDY_ID)
+        returned = edp_utils.submit_lims_manifest_to_sapio(
+            str(PROFILE['_id']), STUDY_ID
+        )
     return returned, email.return_value.notify_lims_manifest_submitted
 
 

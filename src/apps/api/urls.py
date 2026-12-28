@@ -4,9 +4,9 @@ from django.views.generic import TemplateView
 
 # from web.apps.web_copo import ajax_handlers
 # from .annotate_views import search_all, post_annotations, handle_upload
-from .views import audit, file, general, manifest_view, mapping, person, profile, schema
+from .views import audit, file, general, manifest_view, mapping, person, profile
 from .views import sample as s
-from .views import stats
+from .views import schema, stats
 from .views.sample import (
     APIGetManifestValidationReport,
     APIGetUserValidations,

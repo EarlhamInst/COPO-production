@@ -1195,7 +1195,11 @@ class EnaSubmissionHelper:
         # do it for modify
         if study.get("accession_ena"):
             result = self.process_project(
-                output_location, root, modify_submission_xml_path, study, schema_record_id
+                output_location,
+                root,
+                modify_submission_xml_path,
+                study,
+                schema_record_id,
             )
         else:
             result = self.process_project(

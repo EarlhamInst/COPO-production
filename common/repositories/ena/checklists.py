@@ -351,6 +351,7 @@ class EnaChecklistHandler:
             # for checklist fields
             write_manifest(checklist, with_read=False)
 
+
 class EnaChecklistSpreadsheet:
     def __init__(
         self,

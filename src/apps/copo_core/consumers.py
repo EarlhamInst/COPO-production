@@ -3,6 +3,7 @@ import json
 
 from channels.generic.websocket import AsyncWebsocketConsumer, WebsocketConsumer
 
+
 class SampleConsumer(AsyncWebsocketConsumer):
 
     async def connect(self):
@@ -289,7 +290,7 @@ class SchemaRecordsConsumer(AsyncWebsocketConsumer):
     """
     Sends the status of schema-based submissions (e.g. single-cell, reads, images
     and LIMS manifests) to the schema pages.
-    
+
     Use `notify_schema_status` in `common/utils/notifications.py` to
     send a message to this consumer.
 

@@ -643,6 +643,7 @@ def apply_data_validation_to_column(
         row_start_end, {'validate': 'list', 'source': data_validation_column}
     )
 
+
 def apply_dropdown_list(
     dataframe,
     pandas_writer,

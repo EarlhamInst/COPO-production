@@ -17,8 +17,8 @@ from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 from src.apps.copo_file.utils import copo_files as copo_file
 from src.apps.copo_read_submission.utils import ena_read
 from src.apps.copo_sample.utils import copo_sample
-from src.apps.copo_seq_annotation_submission.utils import ena_annotation
 from src.apps.copo_schema_submission.utils import copo_schema
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation
 
 
 class BrokerDA:

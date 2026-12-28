@@ -19,8 +19,8 @@ import requests
 from bson import ObjectId
 from openpyxl import Workbook, load_workbook
 
-from src.apps.ei_edp.utils import edp_schema_classes as edp_module, edp_utils
-from src.apps.ei_edp.utils import linked_samples
+from src.apps.ei_edp.utils import edp_schema_classes as edp_module
+from src.apps.ei_edp.utils import edp_utils, linked_samples
 from src.apps.ei_edp.utils.constants import (
     SECTION_ENA,
     SECTION_OTHER_PROFILES,
@@ -74,7 +74,9 @@ def profile_with(*batches):
     }
 
 
-def ena_response(status_code=200, alias='leaf1', taxon_id='4565', name='Triticum aestivum'):
+def ena_response(
+    status_code=200, alias='leaf1', taxon_id='4565', name='Triticum aestivum'
+):
     response = mock.Mock(status_code=status_code)
     response.text = (
         '<?xml version="1.0" encoding="UTF-8"?><SAMPLE_SET>'
@@ -197,7 +199,9 @@ def test_copo_samples_are_linked_with_where_they_came_from():
         'profile_title': 'Other profile',
     }
     result, collection = link(
-        profile_with(existing_batch()), sample_ids=['sample1'], copo_samples=[copo_sample]
+        profile_with(existing_batch()),
+        sample_ids=['sample1'],
+        copo_samples=[copo_sample],
     )
 
     assert result['status'] == 'success'
@@ -212,7 +216,10 @@ def test_copo_samples_that_the_user_cannot_access_are_refused():
     # `_find_copo_samples` only finds samples in profiles the user can access
     result, collection = link(profile_with(existing_batch()), sample_ids=['not-mine'])
 
-    assert result == {'status': 'error', 'message': MESSAGES['copo_sample_not_available']}
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['copo_sample_not_available'],
+    }
     collection.update_one.assert_not_called()
 
 
@@ -227,8 +234,13 @@ def test_nothing_is_linked_if_any_accession_is_invalid_or_not_found():
     )
 
     assert result['status'] == 'error'
-    assert MESSAGES['biosample_not_found'].format(accession='SAMEA2') in result['message']
-    assert MESSAGES['invalid_biosample_accession'].format(accession='ERS1') in result['message']
+    assert (
+        MESSAGES['biosample_not_found'].format(accession='SAMEA2') in result['message']
+    )
+    assert (
+        MESSAGES['invalid_biosample_accession'].format(accession='ERS1')
+        in result['message']
+    )
     collection.update_one.assert_not_called()
 
 
@@ -236,7 +248,9 @@ def test_ena_being_unreachable_is_reported():
     def ena(accession):
         raise linked_samples.BiosampleLookupFailed('down')
 
-    result, collection = link(profile_with(existing_batch()), accessions=['SAMEA1'], ena=ena)
+    result, collection = link(
+        profile_with(existing_batch()), accessions=['SAMEA1'], ena=ena
+    )
 
     assert result == {
         'status': 'error',
@@ -252,7 +266,9 @@ def test_biosamples_already_linked_are_skipped():
     )
 
     assert result['status'] == 'warning'
-    assert result['message'] == MESSAGES['biosample_already_linked'].format(accession='SAMEA1')
+    assert result['message'] == MESSAGES['biosample_already_linked'].format(
+        accession='SAMEA1'
+    )
     ena.assert_not_called()
     collection.update_one.assert_not_called()
 
@@ -278,7 +294,10 @@ def test_biosamples_are_only_linked_to_batches_of_existing_samples():
         profile_with({**new_batch(), 'batch_id': 'b1'}), accessions=['SAMEA1']
     )
 
-    assert result == {'status': 'error', 'message': MESSAGES['not_existing_samples_batch']}
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['not_existing_samples_batch'],
+    }
     collection.update_one.assert_not_called()
 
 
@@ -289,7 +308,9 @@ def test_biosamples_cannot_be_unlinked_once_samples_are_submitted_to_the_lims():
     ), mock.patch(
         'src.apps.ei_edp.utils.edp_utils.get_submitted_batch_sample_counts',
         return_value={'b1': 1},
-    ), mock.patch.object(linked_samples, 'Profile') as profile_da:
+    ), mock.patch.object(
+        linked_samples, 'Profile'
+    ) as profile_da:
         result = linked_samples.unlink_samples(PROFILE_ID, 'b1', ['SAMEA1'])
 
     assert result == {'status': 'error', 'message': MESSAGES['linked_samples_locked']}
@@ -304,7 +325,9 @@ def test_biosamples_are_unlinked():
     ), mock.patch(
         'src.apps.ei_edp.utils.edp_utils.get_submitted_batch_sample_counts',
         return_value={},
-    ), mock.patch.object(linked_samples, 'Profile') as profile_da:
+    ), mock.patch.object(
+        linked_samples, 'Profile'
+    ) as profile_da:
         result = linked_samples.unlink_samples(PROFILE_ID, 'b1', ['samea1'])
 
     assert result['status'] == 'success'
@@ -319,25 +342,49 @@ def test_biosamples_are_unlinked():
 def test_samples_are_listed_by_this_the_users_other_and_shared_profiles():
     profile = profile_with(existing_batch())
     other_profile = {
-        '_id': OTHER_PROFILE_OID, 'title': 'Another profile', 'user_id': USER_ID
+        '_id': OTHER_PROFILE_OID,
+        'title': 'Another profile',
+        'user_id': USER_ID,
     }
     shared_profile = {
-        '_id': ObjectId(), 'title': 'Shared profile', 'user_id': USER_ID + 1
+        '_id': ObjectId(),
+        'title': 'Shared profile',
+        'user_id': USER_ID + 1,
     }
     samples = [
-        {'_id': ObjectId(), 'profile_id': str(OTHER_PROFILE_OID), 'name': 'b',
-         'biosampleAccession': 'SAMEA2', 'TAXON_ID': '9606', 'SCIENTIFIC_NAME': 'Homo sapiens'},
-        {'_id': ObjectId(), 'profile_id': PROFILE_ID, 'name': 'a',
-         'biosampleAccession': 'SAMEA1', 'taxon_id': '4565', 'scientific_name': 'Triticum aestivum'},
-        {'_id': ObjectId(), 'profile_id': str(shared_profile['_id']), 'name': 'c',
-         'biosampleAccession': 'SAMEA3', 'taxon_id': '4565', 'scientific_name': 'Triticum aestivum'},
+        {
+            '_id': ObjectId(),
+            'profile_id': str(OTHER_PROFILE_OID),
+            'name': 'b',
+            'biosampleAccession': 'SAMEA2',
+            'TAXON_ID': '9606',
+            'SCIENTIFIC_NAME': 'Homo sapiens',
+        },
+        {
+            '_id': ObjectId(),
+            'profile_id': PROFILE_ID,
+            'name': 'a',
+            'biosampleAccession': 'SAMEA1',
+            'taxon_id': '4565',
+            'scientific_name': 'Triticum aestivum',
+        },
+        {
+            '_id': ObjectId(),
+            'profile_id': str(shared_profile['_id']),
+            'name': 'c',
+            'biosampleAccession': 'SAMEA3',
+            'taxon_id': '4565',
+            'scientific_name': 'Triticum aestivum',
+        },
     ]
     with mock.patch.object(
         linked_samples,
         'get_accessible_profiles',
         return_value=[profile, other_profile, shared_profile],
     ), mock.patch.object(linked_samples, 'Sample') as sample_da:
-        sample_da.return_value.get_collection_handle.return_value.find.return_value.sort.return_value = samples
+        sample_da.return_value.get_collection_handle.return_value.find.return_value.sort.return_value = (
+            samples
+        )
         listed = linked_samples.list_linkable_copo_samples(profile, USER_ID)
 
     assert [s['biosampleAccession'] for s in listed['this_profile']] == ['SAMEA1']
@@ -356,7 +403,9 @@ def test_samples_are_listed_by_this_the_users_other_and_shared_profiles():
 
 def test_linked_biosamples_count_as_submitted_samples_for_the_lims_manifest():
     with mock.patch.object(edp_utils, 'Sample') as sample_da:
-        sample_da.return_value.get_collection_handle.return_value.count_documents.return_value = 0
+        sample_da.return_value.get_collection_handle.return_value.count_documents.return_value = (
+            0
+        )
         result = edp_utils.check_edp_samples_submitted(
             profile_with(existing_batch(linked=[LINKED]))
         )
@@ -382,11 +431,15 @@ def test_no_samples_are_uploaded_for_a_batch_of_existing_samples():
 
 def test_a_batch_with_linked_biosamples_cannot_become_a_batch_of_new_samples():
     profile = profile_with(existing_batch(linked=[LINKED]))
-    with mock.patch.object(edp_utils, '_get_edp_profile', return_value=profile), mock.patch.object(
+    with mock.patch.object(
+        edp_utils, '_get_edp_profile', return_value=profile
+    ), mock.patch.object(
         edp_utils, 'get_submitted_batch_sample_counts', return_value={}
     ), mock.patch.object(
         edp_utils, 'count_copo_batch_samples', return_value={}
-    ), mock.patch.object(edp_utils, '_save_sample_batches') as save:
+    ), mock.patch.object(
+        edp_utils, '_save_sample_batches'
+    ) as save:
         result = edp_utils.update_sample_batch(
             PROFILE_ID,
             'b1',
@@ -399,7 +452,10 @@ def test_a_batch_with_linked_biosamples_cannot_become_a_batch_of_new_samples():
             },
         )
 
-    assert result == {'status': 'error', 'message': MESSAGES['batch_samples_source_locked']}
+    assert result == {
+        'status': 'error',
+        'message': MESSAGES['batch_samples_source_locked'],
+    }
     save.assert_not_called()
 
 
@@ -407,7 +463,9 @@ def test_a_batch_with_linked_biosamples_cannot_become_a_batch_of_new_samples():
 
 
 def test_a_batch_of_existing_samples_offers_only_its_linked_biosamples():
-    copo_samples = pd.DataFrame([{'biosampleAccession': 'SAMEA9', 'submitter_sample_reference': 'x'}])
+    copo_samples = pd.DataFrame(
+        [{'biosampleAccession': 'SAMEA9', 'submitter_sample_reference': 'x'}]
+    )
 
     assert edp_module.get_manifest_biosamples(
         existing_batch(linked=[LINKED]), copo_samples
@@ -424,8 +482,12 @@ def test_a_batch_of_existing_samples_offers_only_its_linked_biosamples():
 def test_a_batch_of_new_samples_offers_the_profiles_submitted_samples_once_each():
     copo_samples = pd.DataFrame(
         [
-            {'biosampleAccession': 'SAMEA9', 'submitter_sample_reference': 'root9',
-             'taxon_id': 3702, 'scientific_name': 'Arabidopsis thaliana'},
+            {
+                'biosampleAccession': 'SAMEA9',
+                'submitter_sample_reference': 'root9',
+                'taxon_id': 3702,
+                'scientific_name': 'Arabidopsis thaliana',
+            },
             {'biosampleAccession': 'SAMEA9', 'submitter_sample_reference': 'root9'},
             {'biosampleAccession': '', 'submitter_sample_reference': 'pending'},
         ]
@@ -530,7 +592,9 @@ def write_lims_manifest(profile, lims_samples):
         edp_module, 'get_lims_adapter'
     ) as lims, mock.patch.object(
         edp_module, 'load_workbook', return_value=template
-    ), mock.patch.object(edp_module, 'requests') as requests_mock:
+    ), mock.patch.object(
+        edp_module, 'requests'
+    ) as requests_mock:
         requests_mock.get.return_value.content = b''
         profile_da.return_value.get_record.return_value = profile
         lims.return_value.get_batch_samples.return_value = lims_samples
@@ -557,14 +621,21 @@ def test_lims_samples_choose_their_reference_from_a_dropdown_menu():
     }
     workbook = write_lims_manifest(
         profile_with(existing_batch(linked=[LINKED, other_linked])),
-        [{'sample_id': 'S1', 'submitter_sample_reference': ''},
-         {'sample_id': 'S2', 'submitter_sample_reference': ''}],
+        [
+            {'sample_id': 'S1', 'submitter_sample_reference': ''},
+            {'sample_id': 'S2', 'submitter_sample_reference': ''},
+        ],
     )
 
     metadata_sheet = workbook[WORKSHEET_SAMPLE_METADATA]
     assert [row[:5] for row in metadata_sheet.values] == [
-        ('submitter_sample_reference', 'sample_name', 'biosampleAccession',
-         'taxon_id', 'scientific_name'),
+        (
+            'submitter_sample_reference',
+            'sample_name',
+            'biosampleAccession',
+            'taxon_id',
+            'scientific_name',
+        ),
         (SECTION_THIS_PROFILE, None, None, None, None),
         ('leaf2', 'leaf2', 'SAMEA2', '4565', 'Triticum aestivum'),
         (SECTION_ENA, None, None, None, None),

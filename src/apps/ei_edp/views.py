@@ -5,10 +5,11 @@ from common.dal.profile_da import Profile
 from common.utils.logger import Logger
 from src.apps.copo_core.views import web_page_access_checker
 
-from .utils import edp_utils, linked_samples as linked_samples_utils
+from .utils import edp_utils
+from .utils import linked_samples as linked_samples_utils
 from .utils.constants import BATCH_FIELDS, BATCH_ID
-from .utils.validation_messages import MESSAGES
 from .utils.lims import LIMSUnavailable
+from .utils.validation_messages import MESSAGES
 
 l = Logger()
 
@@ -61,10 +62,10 @@ def sample_batches(request, profile_id):
     if batches is None:
         profile = Profile().get_record(profile_id)
         profile_title = profile.get('title', '') if isinstance(profile, dict) else ''
-        message = MESSAGES['profile_not_found'].format(profile_title=profile_title, profile_id=profile_id)
-        return JsonResponse(
-            {'status': 'error', 'message': message}, status=404
+        message = MESSAGES['profile_not_found'].format(
+            profile_title=profile_title, profile_id=profile_id
         )
+        return JsonResponse({'status': 'error', 'message': message}, status=404)
 
     return JsonResponse(
         {
@@ -117,10 +118,10 @@ def linked_samples(request, profile_id):
     if batches is None:
         profile = Profile().get_record(profile_id)
         profile_title = profile.get('title', '') if isinstance(profile, dict) else ''
-        message = MESSAGES['profile_not_found'].format(profile_title=profile_title, profile_id=profile_id)
-        return JsonResponse(
-            {'status': 'error', 'message': message}, status=404
+        message = MESSAGES['profile_not_found'].format(
+            profile_title=profile_title, profile_id=profile_id
         )
+        return JsonResponse({'status': 'error', 'message': message}, status=404)
 
     response = {
         'status': result['status'],

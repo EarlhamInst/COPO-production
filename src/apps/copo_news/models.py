@@ -169,7 +169,9 @@ def move_image(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=News)
 def delete_associated_news_images_media_directory(sender, instance, **kwargs):
-    news_images_directory = os.path.join(settings.MEDIA_ROOT, 'news_images', str(instance.pk))
+    news_images_directory = os.path.join(
+        settings.MEDIA_ROOT, 'news_images', str(instance.pk)
+    )
 
     try:
         if os.path.exists(news_images_directory):

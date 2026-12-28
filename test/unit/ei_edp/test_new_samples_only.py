@@ -23,12 +23,12 @@ import pandas as pd
 import pytest
 
 from src.apps.ei_edp.utils import edp_schema_classes as edp_module
-from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.edp_schema_classes import (
     EDPSchemaHandler,
     EDPSchemaSpreadsheet,
     get_submitted_sample_ids,
 )
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 PROFILE_ID = 'profile1'
 PROJECT_ID = 'PR0001'
@@ -71,9 +71,7 @@ def carry_over(existing, uploaded):
             c: pd.DataFrame(d).to_dict('records') for c, d in existing.items()
         }
     }
-    schema_record = {
-        'components': {c: pd.DataFrame(d) for c, d in uploaded.items()}
-    }
+    schema_record = {'components': {c: pd.DataFrame(d) for c, d in uploaded.items()}}
     with mock.patch.object(edp_module, 'Profile') as profile:
         profile.return_value.get_record.return_value = {'sapio_project_id': PROJECT_ID}
         EDPSchemaHandler().carry_over_existing_rows(

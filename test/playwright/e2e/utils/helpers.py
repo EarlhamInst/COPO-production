@@ -103,7 +103,7 @@ def upload_data_files(profile_id, files):
 
 def delete_data_files(profile_id):
     # Data files are stored in an S3 bucket named after the profile
-    # and leaves the bucket behind when the profile is deleted so 
+    # and leaves the bucket behind when the profile is deleted so
     # they must be cleaned up manually.
     run_django_shell(
         'from common.s3.s3_connection import S3Connection\n'

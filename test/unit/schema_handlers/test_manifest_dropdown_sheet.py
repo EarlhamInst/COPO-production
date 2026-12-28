@@ -3,8 +3,8 @@
 Dropdown lists of over 255 characters are stored in a hidden `data_values`
 worksheet that has a column for each list.
 
-A manifest with only one such list, like the Spatial Transcriptomics 
-image (STX-FISH) one, was rejected because worksheets with one column 
+A manifest with only one such list, like the Spatial Transcriptomics
+image (STX-FISH) one, was rejected because worksheets with one column
 are not allowed.
 
 To execute these tests, run: $ pytest test/unit/schema_handlers/test_manifest_dropdown_sheet.py

@@ -18,14 +18,14 @@ from .constants import (
     PROFILE_SAPIO_PROJECT_ID,
     SAMPLE_BATCH_ID,
 )
-from .validation_messages import MESSAGES
-from .validators import SampleCountValidator
 from .linked_samples import get_profile_linked_samples
 from .sample_batches import (
     find_batch,
     get_sample_batches,
     is_existing_samples_batch,
 )
+from .validation_messages import MESSAGES
+from .validators import SampleCountValidator
 
 # The request parameter that carries the chosen batch
 BATCH_PARAM = 'batch_id'

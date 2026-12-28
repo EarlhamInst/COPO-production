@@ -20,8 +20,8 @@ from src.apps.copo_core.profile_type_hooks import (
     get_profile_type_hooks,
 )
 from src.apps.ei_edp.utils import edp_utils
-from src.apps.ei_edp.utils.validation_messages import MESSAGES
 from src.apps.ei_edp.utils.profile_type_hooks import EDPProfileTypeHooks
+from src.apps.ei_edp.utils.validation_messages import MESSAGES
 
 SUCCESS = {'status': 'success', 'message': ''}
 BATCHES = [
@@ -367,7 +367,9 @@ def test_card_shows_the_related_enq_and_budget_holder_but_not_user_emails():
 
 
 @pytest.mark.parametrize('field_name', ['user_email', 'sample_return', 'health_safety'])
-def test_a_missing_lims_manifest_response_is_reported_on_the_sample_worksheet(field_name):
+def test_a_missing_lims_manifest_response_is_reported_on_the_sample_worksheet(
+    field_name,
+):
     # LIMS manifests have no 'study' worksheet: its values are read from the 'sample' one
     message = EDPProfileTypeHooks().get_missing_value_message('study', field_name)
 

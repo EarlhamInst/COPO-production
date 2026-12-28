@@ -1,7 +1,7 @@
 '''
-Test the ERGA submission workflows such as the sample manifest submission, 
-sample manager approval of submitted samples then the reads, assemblies, 
-barcodes and sequence annotations submissions (which require samples to 
+Test the ERGA submission workflows such as the sample manifest submission,
+sample manager approval of submitted samples then the reads, assemblies,
+barcodes and sequence annotations submissions (which require samples to
 be submitted first).
 
 Each test adds its samples so, any of them can be run independently. Tests

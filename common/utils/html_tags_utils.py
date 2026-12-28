@@ -26,6 +26,8 @@ table_id_dict = dict(  # publication="publication_table",
     # annotation="annotation_table",
     profile="profile_table",
 )
+
+
 def get_control_options(f, profile_id=None):
     # option values are typically defined as a list,
     # or in some cases (e.g., 'copo-multi-search'),

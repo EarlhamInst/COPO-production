@@ -65,11 +65,11 @@ def validate(rows):
         schema=SCHEMA,
         component='sample',
     )
-    with mock.patch.object(
-        schema_validators, 'Sample'
-    ) as sample, mock.patch.object(
+    with mock.patch.object(schema_validators, 'Sample') as sample, mock.patch.object(
         schema_validators, 'Profile'
-    ) as profile, mock.patch.object(schema_validators, 'get_public_sample') as get_public_sample:
+    ) as profile, mock.patch.object(
+        schema_validators, 'get_public_sample'
+    ) as get_public_sample:
         sample.return_value.get_all_records_columns.return_value = []
         profile.return_value.get_record.return_value = PROFILE
         errors, _, flag, _ = validator.validate()

@@ -1,4 +1,4 @@
-'''Test assigning users to Django groups, sequencing centres and 
+'''Test assigning users to Django groups, sequencing centres and
 associated profile types on the Django admin site.
 
 Each test adds its users, sequencing centre and associated profile type

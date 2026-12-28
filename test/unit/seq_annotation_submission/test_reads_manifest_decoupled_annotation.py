@@ -389,9 +389,7 @@ def test_gff3_rows_are_submitted_with_webin_cli_without_waiting_for_reads():
 
         ena_submission.process_pending_submission_ena()
 
-    prepare.assert_called_once_with(
-        schema_record=singlecell, component_name=COMPONENT
-    )
+    prepare.assert_called_once_with(schema_record=singlecell, component_name=COMPONENT)
     helper.register_decoupled_annotation.assert_called_once_with(
         identifier=IDENTIFIER,
         component_data_df=prepared[0],

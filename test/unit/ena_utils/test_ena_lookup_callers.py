@@ -45,9 +45,7 @@ def check_taxon(body=None, error=None, **kwargs):
         side_effect=error,
         return_value=body,
     ) as fetch, mock.patch.object(ena_taxonomy, 'logger'):
-        errors, taxinfo = ena_taxonomy.check_taxon_ena_submittable(
-            '9606', **kwargs
-        )
+        errors, taxinfo = ena_taxonomy.check_taxon_ena_submittable('9606', **kwargs)
     return errors, taxinfo, fetch
 
 

@@ -22,11 +22,11 @@ from common.schemas.schema_handlers.registry import (
     register_default_schema_classes,
     register_schema_classes,
 )
-from src.apps.copo_schema_submission.utils.schema_checks import check_schema_sheets
 from src.apps.copo_schema_submission.utils.default_schema_classes import (
     DefaultSchemaHandler,
     DefaultSchemaSpreadsheet,
 )
+from src.apps.copo_schema_submission.utils.schema_checks import check_schema_sheets
 from src.apps.copo_schema_submission.utils.validator import (
     overall_validators,
     schema_validators,

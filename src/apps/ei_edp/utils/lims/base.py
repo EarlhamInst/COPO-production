@@ -32,8 +32,8 @@ from typing import Any, Dict, List, Optional
 from common.exceptions.service_unavailable_error import ServiceUnavailableError
 
 from ..constants import BATCH_ID, PROFILE_SAPIO_PROJECT_ID
-from ..validation_messages import MESSAGES
 from ..sample_batches import get_sample_batches
+from ..validation_messages import MESSAGES
 
 
 class LIMSUnavailable(ServiceUnavailableError):
