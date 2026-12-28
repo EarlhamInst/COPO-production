@@ -1082,8 +1082,13 @@ class Submission(DAComponent):
         self, profile_id, component, component_id, repository="zenodo"
     ):
         sub_handle = self.get_collection_handle()
+
         submission = sub_handle.find_one(
-            {"profile_id": profile_id, "repository": repository},
+            {
+                "profile_id": profile_id,
+                "repository": repository,
+                "deleted": helpers.get_not_deleted_flag(),
+            },
             {f"{component}_status": 1},
         )
         dt = helpers.get_datetime()
