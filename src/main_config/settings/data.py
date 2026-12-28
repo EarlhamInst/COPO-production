@@ -209,6 +209,7 @@ MANIFEST_VERSION = {
     'COPO_IMAGE_REMBI': '0.1',
     'COPO_IMAGE_STX_FISH': '0.1',
     'COPO_READ': '0.2',
+    'COPO_MIAPPE': '0.1',
 }
 
 # Schema spreadsheets and sample checklists are stored in this repository
@@ -222,6 +223,10 @@ COPO_SAMPLE_CHECKLIST_URL = [
     f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_dwc.xml',
     f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_faang.xml',
     f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_faang_mouse_brain.xml',
+    # TODO: Once this checklist is in the `COPO-schemas` repository, use its remote
+    #       URL and delete `sample_checklist_miappe.xml` from the project root directory
+    # f'{COPO_SCHEMAS_REPOSITORY_URL}/samples/sample_checklist_miappe.xml',
+    'sample_checklist_miappe.xml',
 ]
 
 
@@ -260,6 +265,16 @@ COPO_SCHEMA_URL = {
     'COPO_READ': _copo_schema(
         'COPO_READ', 'reads/reads_schema_main', api_manifest_type='copo_read'
     ),
+    # TODO: Once this schema is in the `COPO-schemas` repository, use its remote
+    #       URL and delete `miappe_schema_main_v0.1.xlsx` from the project root directory
+    # 'COPO_MIAPPE': _copo_schema(
+    #     'COPO_MIAPPE', 'miappe/miappe_schema_main', in_api=False
+    # ),
+    'COPO_MIAPPE': {
+        'url': f"miappe_schema_main_v{MANIFEST_VERSION['COPO_MIAPPE']}.xlsx",
+        'version': MANIFEST_VERSION['COPO_MIAPPE'],
+        'in_api': False,
+    },
 }
 
 # URL prefix for the pages and endpoints shared by each

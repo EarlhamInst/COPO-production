@@ -40,6 +40,7 @@ COMPONENT_COLLECTIONS = {
     'images': 'ImageCollection',
     'metadata_template': 'MetadataTemplateCollection',
     'person': 'PersonCollection',
+    'phenotyping': 'MiappeCollection',  # Records made from MIAPPE manifests
     'profile': 'Profiles',
     'publication': 'PublicationCollection',
     'read': 'SampleCollection',  # Read objects are stored on sample records
@@ -86,6 +87,7 @@ TEST_ENVIRONMENT_CLEANUP_COLLECTIONS = [
     ('DataFileCollection', 'date_created', 'profile_id'),
     ('EnaFileTransferCollection', 'created'),
     ('ImageCollection', 'date_created'),
+    ('MiappeCollection', 'date_created'),
     ('ReadCollection', 'date_created'),
     ('SampleCollection', 'time_created'),
     ('SingleCellCollection', 'date_created'),

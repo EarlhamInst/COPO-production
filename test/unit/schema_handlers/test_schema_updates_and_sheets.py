@@ -12,6 +12,7 @@ worksheet is logged as a warning and read as empty while a missing required one
 To execute these tests, run: $ pytest test/unit/schema_handlers/test_schema_updates_and_sheets.py
 '''
 
+import os
 from io import BytesIO
 from unittest import mock
 
@@ -226,7 +227,12 @@ def test_each_schema_setting_has_a_url_and_the_manifest_version():
     assert settings.COPO_SCHEMA_URL
     for schema_name, schema in settings.COPO_SCHEMA_URL.items():
         assert schema['version'] == settings.MANIFEST_VERSION[schema_name]
-        assert schema['url'].startswith('https://')
+        # A schema that is not in the `COPO-schemas` repository yet is a local file
+        assert schema['url'].startswith('https://') or (
+            os.path.isfile(
+                os.path.join(settings.BASE_DIR, schema['url'])
+            )
+        )
         assert schema['url'].endswith(f"_v{schema['version']}.xlsx")
 
 
