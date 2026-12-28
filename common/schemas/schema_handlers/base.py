@@ -1112,9 +1112,7 @@ class SchemaSpreadsheet:
                 checklists = self.schema_da_class().get_checklists(
                     self.schema_name, checklist_id=self.checklist_id
                 )
-                checklist_name = checklists.get(self.checklist_id, {}).get(
-                    'name'
-                )
+                checklist_name = checklists.get(self.checklist_id, {}).get('name')
                 self.schemas = schema_definition["schemas"]
 
                 if self.schemas:
@@ -1135,7 +1133,9 @@ class SchemaSpreadsheet:
                         )
                         component_schema_df["choice"] = component_schema_df[
                             component_schema_df["term_type"] == "enum"
-                        ]["term_name"].apply(lambda x: schema_definition["enums"].get(x, []))
+                        ]["term_name"].apply(
+                            lambda x: schema_definition["enums"].get(x, [])
+                        )
                         component_schema_df["mandatory"] = component_schema_df[
                             self.checklist_id
                         ]

@@ -229,9 +229,7 @@ def test_each_schema_setting_has_a_url_and_the_manifest_version():
         assert schema['version'] == settings.MANIFEST_VERSION[schema_name]
         # A schema that is not in the `COPO-schemas` repository yet is a local file
         assert schema['url'].startswith('https://') or (
-            os.path.isfile(
-                os.path.join(settings.BASE_DIR, schema['url'])
-            )
+            os.path.isfile(os.path.join(settings.BASE_DIR, schema['url']))
         )
         assert schema['url'].endswith(f"_v{schema['version']}.xlsx")
 
