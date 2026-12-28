@@ -96,6 +96,11 @@ def test_miappe_stays_out_of_the_api():
 # -- Zenodo --
 
 
+def test_studies_are_only_submitted_to_zenodo(schema):
+    repositories = Schemas().get_submission_repository(schemas=schema).to_dict('index')
+    assert repositories == {'study': {'zenodo': 'study'}}
+
+
 @pytest.mark.parametrize('checklist_id', CHECKLISTS)
 def test_data_files_are_sent_to_zenodo(schema, checklist_id):
     record = {'components': {'data_file': [{'file_name': 'plot.csv'}]}}

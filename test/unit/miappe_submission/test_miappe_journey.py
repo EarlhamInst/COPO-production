@@ -139,6 +139,32 @@ def test_mistakes_in_a_manifest_are_reported(schema, component, field, value):
     assert f'<strong>{component}</strong>' in errors
 
 
+def test_the_table_lists_a_study_for_zenodo_only(schema):
+    components = {name: [row] for name, row in example_rows(schema).items()}
+    components['study'][0].update(
+        status_zenodo='pending', accession_zenodo='', error_zenodo=''
+    )
+    record = {'study_id': 'ST1', 'schema_name': 'COPO_MIAPPE', 'components': components}
+
+    with mock.patch.object(
+        copo_schema.SchemaRecords,
+        'get_all_records_columns',
+        side_effect=lambda *args, **kwargs: [copy.deepcopy(record)],
+    ), mock.patch.object(copo_schema, 'EnaFileTransfer') as transfers:
+        transfers.return_value.get_all_records_columns.return_value = []
+        table = copo_schema.generate_schema_record(
+            'p1', checklist_id=CHECKLIST, study_id='ST1', schema_name='COPO_MIAPPE'
+        )
+
+    assert table['submission_repository'] == {'study': ['zenodo']}
+    assert set(table['dataSet']) == set(components)
+    study_columns = [column['data'] for column in table['columns']['study']]
+    assert 'status_zenodo' in study_columns
+    assert not [
+        column for column in study_columns if column and 'ena' in column.split('_')
+    ]
+
+
 def test_the_schema_is_saved_and_its_blank_manifests_written(schema, tmp_path):
     handle = schema_da.handle_dict['schemas']
     with override_settings(MANIFEST_PATH=str(tmp_path)):

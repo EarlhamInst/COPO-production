@@ -11,6 +11,15 @@ from src.apps.copo_schema_submission.utils.default_schema_classes import (
 
 
 class MiappeSchemaHandler(DefaultSchemaHandler):
+    def _parse_schemas(self, schema_name, xls):
+        # Phenotyping studies are only submitted to Zenodo. The schema's
+        # `components` worksheet also lists ENA for a study, which
+        # would show buttons to submit it there
+        schema_definition = super()._parse_schemas(schema_name, xls)
+        for component in schema_definition['components'].values():
+            component.pop('repository_ena', None)
+        return schema_definition
+
     def get_profile_dropdown_options(self, component_name, term_name, profile_id):
         # Each data file is linked to an observation unit
         # i.e. one of the profile's submitted samples
