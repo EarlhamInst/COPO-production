@@ -8,6 +8,7 @@ from common.dal.submission_da import ACCOUNT_FIELDS, Submission
 from common.lookup.copo_enums import Loglvl
 from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import receipts as ena_receipts
+from common.repositories.ena.annotation_files import get_annotation_id_from_alias
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.utils.helpers import get_env, get_not_deleted_flag
 from common.utils.logger import logger
@@ -866,7 +867,7 @@ def _handle_submit_receipt(submission, tree, analysis_sub):
         identifier_map = Schemas().get_identifier_map(schemas=schemas)
 
         for id in analysis_ids:
-            analysis_component_id = id.split(":")[1]
+            analysis_component_id = get_annotation_id_from_alias(id)
             SchemaRecords().update_component_status(
                 id=str(schema_records[0]["_id"]),
                 component=analysis_sub["component"],
@@ -919,7 +920,7 @@ def _get_accession(tree, submission, analysis_sub):
         if child.tag == 'ANALYSIS':
             analysis_id = child.get('alias')
             accession = child.get('accession')
-            analysis_component_id = analysis_id.split(":")[1]
+            analysis_component_id = get_annotation_id_from_alias(analysis_id)
 
             status_column_value = {
                 "status": "accepted",
