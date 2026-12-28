@@ -40,15 +40,16 @@ from .profile_components_tour_config import COMPONENTS_TOUR_CONFIG
   4 | files             | Data files              | Data files      | file           | blue          | fa fa-folder-open    | folder_open   | files_table             | copo_file:copo_files                               |                     | files             |                     |               | t
   5 | general_sample    | Samples                 | Samples         | lab            | olive         | fa fa-vial           | labs          | sample_table            | copo_sample:copo_general_samples                   | #component_subtitle | general_sample    |                     |               | t
   6 | lims_integration  | LIMS integration        | LIMS            | clipboard list | grey          | fa fa-clipboard-list | lab_profile   | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | EI_EDP              | lims          | t
-  7 | profile           | Work profiles           | Work profiles   |                |               |                      |               | copo_profiles_table     |                                                    | #component_subtitle | profile           |                     |               | f
-  8 | read              | Reads                   | Reads           | dna            | orange        | fa fa-microscope     | genetics      | read_table              | copo_read_submission:copo_reads                    | #component_subtitle | read              |                     |               | t
-  9 | reads_schema      | Reads                   | Reads           | dna            | orange        | fa fa-microscope     | genetics      | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_READ           | read          | t
- 10 | rembi             | Images                  | Images          | image          | teal          | fa fa-images         | photo_library | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_IMAGE_REMBI    | images        | t
- 11 | sample            | Samples                 | Samples         | lab            | olive         | fa fa-vial           | labs          | sample_table            | copo_sample:copo_samples                           |                     | sample            |                     |               | t
- 12 | seqannotation     | Annotations             | Annotations     | tag            | yellow        | fa fa-file-lines     | edit_note     | seqannotation_table     | copo_seq_annotation_submission:copo_seq_annotation |                     | seqannotation     |                     |               | t
- 13 | singlecell        | Single-cell             | Single-cell     | microscope     | green         | fa fa-microscope     | microbiology  | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_SINGLE_CELL    | singlecell    | t
- 14 | stx_fish          | Spatial Transcriptomics | Spatial (image) | image          | violet        | fa fa-flask          | biotech       | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_IMAGE_STX_FISH | images        | t
- 15 | taggedseq         | Barcoding manifests     | Barcoding       | barcode        | red           | fa fa-barcode        | barcode       | tagged_seq_table        | copo_barcoding_submission:copo_taggedseq           | #component_subtitle | taggedseq         |                     |               | t
+  7 | phenotyping       | Phenotyping             | Phenotyping     | leaf           | green         | fa fa-leaf           | eco           | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_MIAPPE         | phenotyping   | t
+  8 | profile           | Work profiles           | Work profiles   |                |               |                      |               | copo_profiles_table     |                                                    | #component_subtitle | profile           |                     |               | f
+  9 | read              | Reads                   | Reads           | dna            | orange        | fa fa-microscope     | genetics      | read_table              | copo_read_submission:copo_reads                    | #component_subtitle | read              |                     |               | t
+ 10 | reads_schema      | Reads                   | Reads           | dna            | orange        | fa fa-microscope     | genetics      | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_READ           | read          | t
+ 11 | rembi             | Images                  | Images          | image          | teal          | fa fa-images         | photo_library | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_IMAGE_REMBI    | images        | t
+ 12 | sample            | Samples                 | Samples         | lab            | olive         | fa fa-vial           | labs          | sample_table            | copo_sample:copo_samples                           |                     | sample            |                     |               | t
+ 13 | seqannotation     | Annotations             | Annotations     | tag            | yellow        | fa fa-file-lines     | edit_note     | seqannotation_table     | copo_seq_annotation_submission:copo_seq_annotation |                     | seqannotation     |                     |               | t
+ 14 | singlecell        | Single-cell             | Single-cell     | microscope     | green         | fa fa-microscope     | microbiology  | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_SINGLE_CELL    | singlecell    | t
+ 15 | stx_fish          | Spatial Transcriptomics | Spatial (image) | image          | violet        | fa fa-flask          | biotech       | schema_records_table    | copo_schema_submission:copo_schema_component       | #component_subtitle | schema_records    | COPO_IMAGE_STX_FISH | images        | t
+ 16 | taggedseq         | Barcoding manifests     | Barcoding       | barcode        | red           | fa fa-barcode        | barcode       | tagged_seq_table        | copo_barcoding_submission:copo_taggedseq           | #component_subtitle | taggedseq         |                     |               | t
 """
 
 """
@@ -664,6 +665,23 @@ class Command(BaseCommand):
             show_count=True,
         )
 
+        phenotyping = Component().create_component(
+            name="phenotyping",
+            title="Phenotyping",
+            widget_icon="leaf",
+            widget_colour="green",
+            widget_icon_class="fa fa-leaf",
+            material_icon="eco",
+            table_id="schema_records_table",
+            reverse_url="copo_schema_submission:copo_schema_component",
+            subtitle="#component_subtitle",
+            schema_name="COPO_MIAPPE",
+            upload_folder="phenotyping",
+            base_component="schema_records",
+            button_label="Phenotyping",
+            show_count=True,
+        )
+
         assembly = Component().create_component(
             name="assembly",
             title="Assemblies",
@@ -859,6 +877,15 @@ class Command(BaseCommand):
             ]
         )
 
+        phenotyping.recordaction_buttons.set([delete_schema_multi])
+        phenotyping.title_buttons.set(
+            [
+                new_schema_spreadsheet_template,
+                download_blank_manifest_template,
+                quick_tour_template,
+            ]
+        )
+
         reads_schema.recordaction_buttons.set(
             [
                 delete_schema_multi,
@@ -1026,6 +1053,7 @@ class Command(BaseCommand):
                 general_sample,
                 reads_schema,
                 singlecell,
+                phenotyping,
                 rembi,
                 stx_fish,
                 accessions_schema,
