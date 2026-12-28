@@ -35,6 +35,7 @@ from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.annotation_files import get_sequence_annotation_file_error
 from common.repositories.ena.assembly_files import (
     get_assembly_file_error,
+    get_ena_assembly_name,
     read_file_header,
 )
 from common.repositories.ena.file_types import evaluate_read_file_type
@@ -2151,6 +2152,34 @@ class EnaSubmissionHelper:
                 file_errors.append(file_error)
         return file_errors
 
+    def _get_annotation_alias(self, seq_annotation):
+        # Returns a unique alias that identifies a sequencing annotation in ENA
+        study_id = seq_annotation['study_id']
+        annotation_id = seq_annotation['sequencing_annotation_id']
+        accession = seq_annotation.get('accession_ena', '')
+
+        if accession:
+            submission = (
+                Submission()
+                .get_collection_handle()
+                .find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'accessions.sequencing_annotation': 1},
+                )
+            ) or {}
+            registered = (
+                submission.get('accessions', {})
+                .get('sequencing_annotation', {})
+                .get('accession', [])
+            )
+            for item in registered:
+                if item.get('accession') == accession and item.get('alias'):
+                    return item['alias']
+            # Registered before the submission ID was included in the alias
+            return f'{study_id}:{annotation_id}'
+
+        return f'{self.submission_id}:{study_id}:{annotation_id}'
+
     def _build_analysis_dom(
         self, seq_annotation, run_accessions, experiment_accessions, analysis_file_df
     ):
@@ -2174,12 +2203,7 @@ class EnaSubmissionHelper:
         """
         # analysis_set = ET.Element("ANALYSIS_SET")
         analysis = ET.Element(
-            "ANALYSIS",
-            alias=str(
-                seq_annotation["study_id"]
-                + ":"
-                + seq_annotation["sequencing_annotation_id"]
-            ),
+            "ANALYSIS", alias=self._get_annotation_alias(seq_annotation)
         )
         ET.SubElement(analysis, "TITLE").text = seq_annotation[
             "sequencing_annotation_title"
@@ -2375,11 +2399,17 @@ class EnaSubmissionHelper:
                 "SAMPLE" + "\t" + row.get("biosampleAccession", "") + "\n"
             )
 
+            assembly_name = get_ena_assembly_name(
+                study_id=row['study_id'],
+                assembly_id=row['assembly_id'],
+                name=row.get('assemblyname', ''),
+                submission_id=self.submission_id,
+            )
             for field in ena_fields:
                 value = row.get(field, None)
                 if value:
                     if field.upper() == "ASSEMBLYNAME":
-                        value = f'{row["study_id"]}_{row["assembly_id"]}_{value}'
+                        value = assembly_name
                     manifest_content += field.upper() + "\t" + str(value) + "\n"
 
             assembly_file_df = assembly_file_data_df.loc[
@@ -2500,7 +2530,7 @@ class EnaSubmissionHelper:
                 accession = re.search(r"ERZ\d*\w", output).group(0).strip()
                 assembly_accession = dict(
                     accession=accession,
-                    alias=f'webin-{submission_type}-{row["study_id"]}_{row["assembly_id"]}_{row["assemblyname"]}',
+                    alias=f'webin-{submission_type}-{assembly_name}',
                     project_accession=row["study_accession"],
                     sample_accession=row["biosampleAccession"],
                 )

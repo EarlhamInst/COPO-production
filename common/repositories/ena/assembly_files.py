@@ -1,5 +1,10 @@
+import hashlib
+
 from common.repositories.ena.validation_messages import MESSAGES
 from common.utils.helpers import FILE_SIGNATURE_LENGTH
+
+# ENA rejects an assembly whose name is longer than this
+ENA_ASSEMBLY_NAME_MAX_LENGTH = 50
 
 VALID_CHROMOSOME_FILE_EXTS = ['.gz']
 VALID_FASTA_FILE_EXTS = ['.fasta.gz', '.fas.gz', '.fsa.gz', '.fna.gz', '.fa.gz']
@@ -53,3 +58,11 @@ def get_assembly_file_error(file_type, file_name):
         )
 
     return ''
+
+
+def get_ena_assembly_name(study_id, assembly_id, name, submission_id):
+    # Return a unique assembly name to submit to ENA
+    full_name = f'{study_id}_{assembly_id}_{name}'
+    code = hashlib.sha256(f'{submission_id}:{full_name}'.encode()).hexdigest()[:8]
+    kept_length = ENA_ASSEMBLY_NAME_MAX_LENGTH - len(code) - 1
+    return f'{full_name[:kept_length].rstrip(" _")}_{code}'
