@@ -306,6 +306,10 @@ class SchemaHandler:
         checklists = schema_definition["checklists"]
         # component_names = schema_definition["components"]
 
+        # A manifest filled with a study's records is for the study's profile
+        if not profile_id and schema_record is not None:
+            profile_id = schema_record.get('profile_id')
+
         version = settings.MANIFEST_VERSION.get(schema_name, str())
         if version:
             version = "_v" + version
@@ -544,6 +548,25 @@ class SchemaHandler:
                                     )
                                 )
 
+                            # Options that depend on the profile e.g. its samples
+                            profile_options = self.get_profile_dropdown_options(
+                                component_name, index, profile_id
+                            )
+                            if profile_options:
+                                data_validation_column_index = (
+                                    apply_field_dropdown_menu_options(
+                                        writer,
+                                        sheet_name,
+                                        field["term_label"],
+                                        profile_options,
+                                        column_letter,
+                                        data_validation_column_index,
+                                        get_column_letter(
+                                            data_validation_column_index + 1
+                                        ),
+                                    )
+                                )
+
                         # Apply format to a spreadsheet file
                         apply_manifest_layout(writer, sheet_name, last_column_letter)
 
@@ -761,6 +784,13 @@ class SchemaHandler:
 
         identifier_map = self.schema_da_class().get_identifier_map(schemas=schema)
         return identifier_map.get('sample', '')
+
+    def get_profile_dropdown_options(self, component_name, term_name, profile_id):
+        # Dropdown menu options for a manifest field that come from the profile
+        # (e.g. the names of its samples) instead of the schema's allowed values.
+        # `profile_id` is None when blank manifests are written for every profile.
+        # By default, no field has any.
+        return []
 
     def carry_over_existing_rows(
         self, profile_id, schemas, existing_record, schema_record
