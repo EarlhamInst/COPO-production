@@ -15,14 +15,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     python3-dev \
     python3-venv \
     python3-pip \
-    ruby-dev \
-    rubygems \
-    poppler-utils \
     wget curl unzip libc6-amd64-cross less tcpdump iputils-ping vim && \
     ln -s /usr/x86_64-linux-gnu/lib64/ /lib64 && \
     ln -s /usr/x86_64-linux-gnu/lib /lib/x86_64-linux-gnu && \
     ln -s /lib/aarch64-linux-gnu/libm-2.31.so /lib/libm.so.6 && \
-    gem install sass && \
     #pip install --upgrade pip --break-system-packages && \ 
     apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 
