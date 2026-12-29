@@ -1,6 +1,7 @@
 from typing import Any
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from django.db.models import Q
 
 from common.dal.copo_base_da import DataSchemas
@@ -165,6 +166,8 @@ class Command(BaseCommand):
             self.style.SUCCESS(f'Added {count} descriptions to components\n\n')
         )
 
+    # Roll back if any step fails so that the existing records are not left deleted
+    @transaction.atomic
     def handle(self, *args, **options):
         self.stdout.write("Removing Record Action Button ")
         RecordActionButton().remove_all_record_action_buttons()
