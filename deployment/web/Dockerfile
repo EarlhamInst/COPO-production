@@ -19,13 +19,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y \
     python3-dev \
     python3-venv \
     python3-pip \
-    ruby-dev \
-    rubygems \
-    poppler-utils \
     wget \
     curl \
     python-is-python3 && \
-    gem install sass && \
     # Pin `pip` so that the build cache is invalidated when a newer pip is wanted.
     # An unpinned `pip install --upgrade pip` is reused from the cache and never
     # upgrades. Increase this version when Docker Scout flags pip's vendored packages.
@@ -40,7 +36,7 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install --upgrade pip "pip==26
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY ./requirements/ /tmp/requirements/
-RUN pip install --use-deprecated=legacy-resolver -r /tmp/requirements/dev.txt
+RUN pip install --use-deprecated=legacy-resolver -r /tmp/requirements/prod.txt
 
 # Cached Docker image layers may contain stale Debian packages and miss security fixes.
 # `OS_PATCH_ID` invalidates this layer on each release by applying 
