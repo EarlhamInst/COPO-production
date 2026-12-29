@@ -193,3 +193,55 @@ def test_file_row_not_matching_its_type_is_rejected(
     assert form.errors['file'] == [
         f"'{file_name}' does not match its file type '{file_type}'. Expected a file ending in {expected_extensions}"
     ]
+
+
+# -- STUDY (the profile's project) --
+
+
+def make_study_form(annotation_type, study_accession, sample=''):
+    return AnnotationForm(
+        data={
+            'title': 'Golden jackal genes',
+            'annotation_type': annotation_type,
+            'description': 'Gene models for mCanAur2',
+            'primary_id': GCA_ACCESSION,
+            'sample': sample,
+        },
+        sample_accession=['SAMEA120419578'],
+        study_accession=study_accession,
+    )
+
+
+@pytest.mark.parametrize('study_accession', ['', 'PRJEB101635'])
+def test_study_is_always_read_only(study_accession):
+    attrs = AnnotationForm(study_accession=study_accession)['study'].field.widget.attrs
+
+    assert attrs['readonly'] is True
+    # The message is only available if the profile has no project
+    assert ('data-no-project-message' in attrs) is not bool(study_accession)
+
+
+@pytest.mark.parametrize(
+    'annotation_type, study_accession, sample, is_valid',
+    [
+        ('decoupled_annotation', '', '', True),
+        ('decoupled_annotation', 'PRJEB101635', '', False),
+        ('sequence_annotation', '', 'SAMEA120419578', False),
+    ],
+)
+def test_blank_study_needs_a_decoupled_annotation_and_no_project(
+    annotation_type, study_accession, sample, is_valid
+):
+    form = make_study_form(annotation_type, study_accession, sample)
+
+    assert form.is_valid() is is_valid
+    assert ('study' in form.errors) is not is_valid
+
+
+def test_project_registered_later_is_shown_when_editing():
+    form = AnnotationForm(
+        study_accession='PRJEB101635',
+        seq_annotation={'_id': 'annotation1', 'study': ''},
+    )
+
+    assert form['study'].value() == 'PRJEB101635'

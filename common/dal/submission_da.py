@@ -577,8 +577,8 @@ class Submission(DAComponent):
             {"seq_annotation_submission": 1, "seq_annotations": 1},
         )
         if (
-            len(sub["seq_annotation_submission"]) < 1
-            and len(sub["seq_annotations"]) < 1
+            len(sub.get('seq_annotation_submission', [])) < 1
+            and len(sub.get('seq_annotations', [])) < 1
         ):
             sub_handle.update_one(
                 {"_id": ObjectId(sub_id)},

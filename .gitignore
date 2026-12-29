@@ -22,6 +22,7 @@ media/sample_permits/
 media/uploads/
 media/ena_assembly_files
 media/ena_tagged_seq_files
+media/ena_annotation_files
 
 # local uploads #
 local_uploads/

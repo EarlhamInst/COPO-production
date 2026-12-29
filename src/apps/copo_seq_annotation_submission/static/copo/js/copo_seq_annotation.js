@@ -7,7 +7,7 @@ $(document).ready(function () {
   var s3socket;
 
   var dialog = new BootstrapDialog({
-    title: 'Add sequence annotation',
+    title: 'Add annotation',
     cssClass: 'form-modal',
     message: '',
     buttons: [
@@ -261,6 +261,17 @@ $(document).ready(function () {
     $modal
       .find('#div_id_sample, #div_id_run, #div_id_experiment')
       .toggle(!isDecoupled);
+
+    // The form only sets this message if the profile has no project. The project is
+    // registered automatically for decoupled annotation types only
+    const $study = $modal.find('#id_study');
+    const noProjectMessage = $study.data('no-project-message');
+    if (noProjectMessage) {
+      $study.attr(
+        'placeholder',
+        isDecoupled ? noProjectMessage : 'Study accession'
+      );
+    }
   }
 
   function handle_add_n_edit(url) {
