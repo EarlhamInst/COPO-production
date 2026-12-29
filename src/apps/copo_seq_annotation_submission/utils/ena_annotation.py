@@ -42,6 +42,7 @@ from common.utils.helpers import (
 )
 from common.utils.logger import logger
 from common.utils.notifications import notify_annotation_status
+from src.apps.copo_read_submission.utils.ena_read_submission import EnaReads
 
 from .da import SequenceAnnotation
 
@@ -460,6 +461,56 @@ def submit_ena_dtol_v2(
         return False
 
 
+def get_project_accession(sub_id):
+    # Read from the database because the project may have been
+    # registered after the submission record was loaded
+    doc = (
+        Submission()
+        .get_collection_handle()
+        .find_one({'_id': ObjectId(sub_id)}, {'accessions.project': 1})
+    )
+    projects = ((doc or {}).get('accessions') or {}).get('project') or [{}]
+    return projects[0].get('accession', '')
+
+
+def get_or_register_project(sub):
+    # Return (project accession, error) of the profile's project.
+    # The project is registered with ENA if the profile does not have one.
+    accession = get_project_accession(sub['_id'])
+    if accession:
+        return accession, ''
+
+    notify_annotation_status(
+        data={'profile_id': sub['profile_id']},
+        msg='Registering project',
+        action='info',
+        html_id='annotation_info',
+    )
+
+    try:
+        result = EnaReads(submission_id=str(sub['_id'])).register_project()
+        accession = get_project_accession(sub['_id'])
+    except Exception as e:
+        logger.exception(e)
+        result = {}
+
+    if result.get('status') and accession:
+        return accession, ''
+    return '', 'Project could not be registered with ENA. ' + (
+        result.get('message') or 'Please try again later.'
+    )
+
+
+def fail_decoupled_annotation(annotation_id, sub, error):
+    SequenceAnnotation().update_seq_annotation_error([annotation_id], None, error)
+    notify_annotation_status(
+        data={'profile_id': sub['profile_id']},
+        msg=error,
+        action='error',
+        html_id='annotation_info',
+    )
+
+
 def submit_decoupled_annotation(seq_annotation, sub, credentials=None):
     # Validate and submit a GFF3 annotation with Webin-CLI (-context annotation).
     # NB: Both annotations from Sequence annotation forms and from reads manifests
@@ -467,6 +518,19 @@ def submit_decoupled_annotation(seq_annotation, sub, credentials=None):
     profile_id = sub['profile_id']
     annotation_id = str(seq_annotation['_id'])
     gff3_file = DataFile().get_record(seq_annotation['files'][0])
+
+    study = seq_annotation.get('study')
+    if not study:
+        study, error = get_or_register_project(sub)
+        if error:
+            # Remove it from the pending list so that it is not retried until
+            # the user resubmits it
+            Submission().update_seq_annotation_submission(
+                sub_id=str(sub['_id']), seq_annotation_id=annotation_id
+            )
+            fail_decoupled_annotation(annotation_id, sub, error)
+            return
+        SequenceAnnotation().set_study(annotation_id, study)
 
     helper = EnaSubmissionHelper(
         profile_id=profile_id, submission_id=str(sub['_id']), credentials=credentials
@@ -480,7 +544,7 @@ def submit_decoupled_annotation(seq_annotation, sub, credentials=None):
     accession, error = submit_decoupled_annotation_with_webin_cli(
         helper,
         name=f"{seq_annotation['title']}_{annotation_id}",
-        study=seq_annotation['study'],
+        study=study,
         primary_id=seq_annotation['primary_id'],
         gff3_path=gff3_file['file_location'],
         description=seq_annotation['description'],
@@ -509,13 +573,7 @@ def submit_decoupled_annotation(seq_annotation, sub, credentials=None):
         )
         return
 
-    SequenceAnnotation().update_seq_annotation_error([annotation_id], None, error)
-    notify_annotation_status(
-        data={'profile_id': profile_id},
-        msg=error,
-        action='error',
-        html_id='annotation_info',
-    )
+    fail_decoupled_annotation(annotation_id, sub, error)
 
 
 def handle_async_receipt(receipt, sub, seq_annotation_ids, credentials=None):
