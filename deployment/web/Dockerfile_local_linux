@@ -18,11 +18,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     python3-venv \
     python3-pip \
     python-is-python3 \
-    ruby-dev \
-    rubygems \
-    poppler-utils \
     wget curl unzip less tcpdump iputils-ping vim && \
-    gem install sass && \
     pip install --upgrade pip && \
     apt-get autoremove -y && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 
