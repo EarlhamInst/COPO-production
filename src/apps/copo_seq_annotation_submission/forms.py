@@ -26,9 +26,20 @@ class AnnotationForm(forms.Form):
     ):
         super(AnnotationForm, self).__init__(initial=seq_annotation, *args, **kwargs)
 
+        self.fields['study'].widget.attrs['readonly'] = True
         if study_accession:
             self.fields['study'].initial = study_accession
-            self.fields['study'].widget.attrs['readonly'] = True
+            if seq_annotation and not seq_annotation.get('study'):
+                # Saved before the profile had a project
+                self.initial = {**self.initial, 'study': study_accession}
+        else:
+            # The project is registered when a decoupled annotation is submitted.
+            # The message is shown via Javascript for that annotation type only.
+            self.fields['study'].widget.attrs[
+                'data-no-project-message'
+            ] = 'Study will be created upon submission'
+            if self.data.get('annotation_type') == 'decoupled_annotation':
+                self.fields['study'].required = False
 
         if run_accession:
             self.fields['run'].widget.attrs['readonly'] = True
@@ -118,7 +129,8 @@ class AnnotationForm(forms.Form):
             cleaned_data['run'] = []
             cleaned_data['experiment'] = []
 
-            for field in ['study', 'primary_id', 'description']:
+            # A missing study is handled by the field
+            for field in ['primary_id', 'description']:
                 if not cleaned_data.get(field, ''):
                     error.update(
                         {field: f"Please provide a '{field}' for Decoupled annotations"}

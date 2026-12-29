@@ -500,6 +500,112 @@ def test_reports_from_an_earlier_attempt_are_not_shown_again(submit_mocks, tmp_p
     )
 
 
+# -- Registering the project of an annotation without a study --
+
+
+@pytest.fixture
+def project_mocks():
+    '''Submit an annotation without a study.
+
+    Yields a function taking the project accession before and after registration, and
+    the result (or exception) of the registration.
+    '''
+    record = {
+        '_id': ANNOTATION_ID,
+        'title': 'Golden_jackal_genes',
+        'study': '',
+        'primary_id': GCA_ACCESSION,
+        'description': 'Gene models for mCanAur2',
+        'files': ['file1'],
+    }
+    sub = {'_id': '65a000000000000000000001', 'profile_id': PROFILE_ID}
+
+    with mock.patch.object(ena_annotation, 'DataFile'), mock.patch.object(
+        ena_annotation, 'EnaSubmissionHelper'
+    ), mock.patch.object(ena_annotation, 'Submission') as submission, mock.patch.object(
+        ena_annotation, 'SequenceAnnotation'
+    ) as seq_annotation, mock.patch.object(
+        ena_annotation, 'notify_annotation_status'
+    ), mock.patch.object(
+        ena_annotation, 'EnaReads'
+    ) as ena_reads, mock.patch.object(
+        ena_annotation,
+        'submit_decoupled_annotation_with_webin_cli',
+        return_value=('ERZ12345678', ''),
+    ) as webin_cli:
+        register = ena_reads.return_value.register_project
+
+        def run(before, after='', result=None):
+            find_one = (
+                submission.return_value.get_collection_handle.return_value.find_one
+            )
+            find_one.side_effect = [
+                {'accessions': {'project': [{'accession': a}]}} if a else {}
+                for a in (before, after)
+            ]
+            register.side_effect = [result]
+            ena_annotation.submit_decoupled_annotation(record, sub)
+            return SimpleNamespace(
+                register=register,
+                webin_cli=webin_cli,
+                submission=submission.return_value,
+                seq_annotation=seq_annotation.return_value,
+            )
+
+        yield run
+
+
+def test_project_is_registered_before_the_annotation_is_submitted(project_mocks):
+    result = project_mocks('', 'PRJEB1', {'status': True})
+
+    result.register.assert_called_once_with()
+    result.seq_annotation.set_study.assert_called_once_with(ANNOTATION_ID, 'PRJEB1')
+    assert result.webin_cli.call_args.kwargs['study'] == 'PRJEB1'
+
+
+def test_existing_project_is_used_and_not_registered_again(project_mocks):
+    result = project_mocks('PRJEB1')
+
+    result.register.assert_not_called()
+    assert result.webin_cli.call_args.kwargs['study'] == 'PRJEB1'
+
+
+@pytest.mark.parametrize(
+    'outcome, expected_error',
+    [
+        ({'status': False, 'message': 'Too short'}, 'Too short'),
+        (ConnectionError('ENA is down'), 'Please try again later.'),
+    ],
+)
+def test_failed_project_registration_does_not_submit_the_annotation(
+    project_mocks, outcome, expected_error
+):
+    result = project_mocks('', '', outcome)
+
+    result.webin_cli.assert_not_called()
+    result.submission.update_seq_annotation_submission.assert_called_once()
+    result.seq_annotation.update_seq_annotation_error.assert_called_once_with(
+        [ANNOTATION_ID],
+        None,
+        f'Project could not be registered with ENA. {expected_error}',
+    )
+
+
+def test_submission_without_xml_submissions_is_completed():
+    # A submission first created by the annotation form has no `seq_annotation_submission`
+    from common.dal.submission_da import Submission
+
+    handle = mock.MagicMock()
+    handle.find_one.return_value = {'seq_annotations': []}
+    with mock.patch.object(Submission, 'get_collection_handle', return_value=handle):
+        Submission().update_seq_annotation_submission(
+            sub_id='65a000000000000000000001', seq_annotation_id=ANNOTATION_ID
+        )
+
+    updated = handle.update_one.call_args.args[1]['$set']
+    assert updated['seq_annotation_status'] == 'complete'
+
+
 # ── Routing in Celery (process_seq_annotation_pending_submission) ───────
 
 
