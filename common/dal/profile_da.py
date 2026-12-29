@@ -119,11 +119,6 @@ class ProfileInfo:
         )
         return {total['_id']: total['count'] for total in totals}
 
-    def source_count(self):
-        return handle_dict["source"].count_documents(
-            {'profile_id': self.profile_id, 'deleted': helpers.get_not_deleted_flag()}
-        )
-
     def get_counts(self):
         profile = Profile().get_record(self.profile_id)
         if not profile:
@@ -167,9 +162,6 @@ class Profile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Profile, self).__init__(None, "profile", subcomponent=subcomponent)
 
-    def get_num(self):
-        return self.get_collection_handle().count_documents({})
-
     def get_all_profiles(self, user=None, id_only=False):
         mine = list(self.get_for_user(user, id_only))
         shared = list(self.get_shared_for_user(user, id_only))
@@ -182,16 +174,6 @@ class Profile(DAComponent):
             return p.get("type", "").upper()
         else:
             return False
-
-    def get_associated_type(self, profile_id):
-        p = self.get_collection_handle().find_one({"_id": ObjectId(profile_id)})
-
-        associated_type = []
-
-        if p:
-            associated_type = p.get("associated_type", [])
-
-        return associated_type
 
     def get_for_user(self, user=None, id_only=False):
         if not user:
@@ -297,28 +279,6 @@ class Profile(DAComponent):
                 Person(profile_id=str(rec["_id"])).create_sra_person()
 
         return rec
-
-    def add_dataverse_details(self, profile_id, dataverse):
-        handle_dict['profile'].update_one(
-            {'_id': ObjectId(profile_id)}, {'$set': {'dataverse': dataverse}}
-        )
-
-    def check_for_dataverse_details(self, profile_id):
-        p = self.get_record(profile_id)
-        if 'dataverse' in p:
-            return p['dataverse']
-
-    def add_dataverse_dataset_details(self, profile_id, dataset):
-        handle_dict['profile'].update_one(
-            {'_id': profile_id}, {'$push': {'dataverse.datasets': dataset}}
-        )
-        return [dataset]
-
-    def check_for_dataset_details(self, profile_id):
-        p = self.get_record(profile_id)
-        if 'dataverse' in p:
-            if 'datasets' in p['dataverse']:
-                return p['dataverse']['datasets']
 
     def get_profiles(
         self,
@@ -618,17 +578,6 @@ class Profile(DAComponent):
                     is_error_found = True
                     break
 
-        '''
-        locus_tags = auto_fields["copo.profile.ena_locus_tags"]
-        if not is_error_found and locus_tags:
-            regex = "^[A-Z][A-Z0-9]{2,11}(,[A-Z][A-Z0-9]{2,11})*$"
-            if not re.match(regex, locus_tags):
-                local_result["message"] = "ENA locus tag format error : It should start with a capital letter and follow by 2 to 11 capital letters or digits"
-                is_error_found = True
-            elif not profile_id:
-                local_result["status"] = "warning"
-                local_result["message"] = "ENA locus tag will be submitted to ENA with the READ submission"
-        '''
         if is_error_found:
             local_result["status"] = "error"
         return super(Profile, self).validate_record(

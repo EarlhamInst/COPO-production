@@ -34,9 +34,6 @@ urlpatterns = [
             namespace='copo_schema_submission',
         ),
     ),
-    # The app's old namespace, so that `Component.reverse_url` values saved
-    # before the app was renamed still reverse. Re-running `setup_profile_types`
-    # saves the new namespace
     path(
         settings.SCHEMA_SUBMISSION_URL_PREFIX,
         include(
@@ -128,11 +125,9 @@ urlpatterns = [
     path('tinymce/', include('tinymce.urls')),
 ]
 
-# handler404 = views.handler404
 handler500 = views.handler500
 handler403 = views.handler403
 
-# if settings.DEBUG is False:  # if DEBUG is True it will be served automatically
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

@@ -31,7 +31,6 @@ COMPONENT_COLLECTIONS = {
     'assembly': 'AssemblyCollection',
     'audit': 'AuditCollection',
     'barcode': 'BarcodeCollection',
-    'cgcore': 'CGCoreCollection',
     'datafile': 'DataFileCollection',
     'datafileChecksum': 'DataFileChecksumCollection',
     'ena_read_platform': 'EnaReadPlatformCollection',
@@ -100,7 +99,6 @@ TEST_ENVIRONMENT_CLEANUP_COLLECTIONS = [
 COLLECTIONS_KEPT_ON_TEST_ENVIRONMENTS = {
     'ApiValidationReport',
     'AuditCollection',
-    'CGCoreCollection',
     'EnaChecklistCollection',
     'EnaReadPlatformCollection',
     'GroupCollection',

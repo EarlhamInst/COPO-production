@@ -25,30 +25,6 @@ def notify_status_change(profile_id=str(), submission_id=str()):
     return True
 
 
-def notify_sample_status(
-    profile_id=str(), action="message", msg=str(), data={}, html_id=""
-):
-    """
-    function notifies client changes in Sample creation status
-    :param profile_id:
-    :param action:
-    :param msg:
-    :return:
-    """
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    group_name = 'sample_status_%s' % profile_id
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
 def notify_frontend(
     action="message",
     msg=str(),
@@ -196,26 +172,4 @@ def notify_submission_status(action="message", msg=str(), data={}, html_id=""):
     channel_layer = get_channel_layer()
     group_name = 'submission_status_%s' % data["profile_id"]
     send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_transfer_status(profile_id=str(), submission_id=str(), status_message=str()):
-    """
-    function notifies client of ENA file transfer status
-    :param profile_id:
-    :param submission_id:
-    :param status_message:
-    :return:
-    """
-
-    if submission_id and profile_id:
-        event = dict(type='file_transfer_status')
-        event["submission_id"] = submission_id
-        event["status_message"] = status_message
-
-        group_name = 'submission_status_%s' % profile_id
-
-        channel_layer = get_channel_layer()
-        send_to_group(channel_layer, group_name, event)
-
     return True

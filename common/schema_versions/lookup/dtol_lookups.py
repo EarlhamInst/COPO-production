@@ -34,10 +34,6 @@ def get_titled_data_function(text=""):
     )
 
 
-def exec_function(func=get_default_data_function, text=str()):
-    return func(text)
-
-
 DTOL_ENA_MAPPINGS = {
     'ASSOCIATED_BIOGENOME_PROJECTS': {'ena': 'associated biogenome projects'},
     'BARCODE_HUB': {'ena': 'barcoding center'},
@@ -1482,13 +1478,3 @@ SYMBIONT_FIELDS = [
 ]
 
 SYMBIONT_VALS = ["TARGET", "SYMBIONT"]
-
-"""
-TOL_PROFILE_TYPES = ["asg", "dtol", "dtolenv", "erga"]
-
-TOL_PROFILE_TYPES_FULL =["Aquatic Symbiosis Genomics (ASG)", "Darwin Tree of Life (DTOL)",
-                         "European Reference Genome Atlas (ERGA)",
-                         "Darwin Tree of Life Environmental Samples (DTOLENV)"]
-
-TOL_PROFILE_TYPES_FULL = ["asg", "dtol", "dtolenv", "erga"]
-"""

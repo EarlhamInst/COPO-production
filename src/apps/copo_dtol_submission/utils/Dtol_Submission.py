@@ -91,9 +91,6 @@ def process_pending_dtol_samples():
         # check if study exist for this submission and/or create one
         profile_id = submission["profile_id"]
         type_submission = submission["type"]
-        # removing study for general case, will be useful for subset of submissions
-        '''if not Submission().get_study(submission['_id']):
-            create_study(submission['profile_id'], collection_id=submission['_id'])'''
         file_subfix = str(uuid.uuid4())  # use this to recover bundle sample file
         build_bundle_sample_xml(file_subfix)
         s_ids = []
@@ -729,32 +726,6 @@ def process_pending_dtol_samples():
                     rejected_sample["All"] = msg
                     log_message(msg, Loglvl.ERROR, profile_id=profile_id)
                     tolidflag = False
-                    '''
-                    if any(public_names[x].get("attributes", {}).get("status","") for x in range(len(public_names))):
-                        # handle failure to get public names and halt submission
-                        if all(public_names[x].get("attributes", {}).get("status","") == "Rejected" for x in range(len(public_names))):
-                            Submission().dtol_sample_rejected(submission['_id'], sam_ids=[submission["dtol_samples"]],
-                                                            submission_id=[])
-                            rejected_sample["All"] = "all missing tolid request were rejected"
-                            log_message(msg, Loglvl.ERROR, profile_id=profile_id)
-                            tolidflag = False
-                        else:
-
-                            # change dtol_status to "awaiting_tolids"
-                            # logger.log("one or more public names missing, setting to awaiting_tolids")
-                            msg = "We couldn't retrieve one or more public names, a request for a new public name (tolId) has been sent, " \
-                                "COPO will try again in 24 hours"
-                            log_message(msg, Loglvl.INFO, profile_id=profile_id)
-                            # notify_frontend(data={"profile_id": profile_id}, msg=msg, action="info",
-                            #                html_id="dtol_sample_info")
-                            Submission().make_dtol_status_awaiting_tolids(
-                                submission['_id'])
-                            Sample().mark_processing(sample_ids=s_ids)
-                            log_message(msg, Loglvl.INFO, profile_id=profile_id)
-                            #notify_frontend(data={"profile_id": profile_id}, msg=msg, action="info",
-                            #                html_id="dtol_sample_info")
-                            tolidflag = False
-                    '''
                 else:
                     waiting_tolid = False
                     for name in public_names:
@@ -1386,37 +1357,6 @@ def build_submission_xml(sample_id, hold="", release=False, modify=""):
     )  # overwriting at each run, i don't think we need to keep it
 
 
-def build_validate_xml(sample_id):
-    # TODO do we need this method at all? Its never actually used right?
-    # build submission XML
-    tree = ET.parse(SRA_SUBMISSION_TEMPLATE)
-    root = tree.getroot()
-    # set submission attributes
-    root.set(
-        "submission_date",
-        datetime.utcnow().replace(tzinfo=d_utils.simple_utc()).isoformat(),
-    )
-    # set SRA contacts
-    contacts = root.find('CONTACTS')
-    # set copo sra contacts
-    copo_contact = ET.SubElement(contacts, 'CONTACT')
-    copo_contact.set("name", sra_settings["sra_broker_contact_name"])
-    copo_contact.set("inform_on_error", sra_settings["sra_broker_inform_on_error"])
-    copo_contact.set("inform_on_status", sra_settings["sra_broker_inform_on_status"])
-    # set user contacts
-    sra_map = {
-        "inform_on_error": "SRA Inform On Error",
-        "inform_on_status": "SRA Inform On Status",
-    }
-    # change ADD to VALIDATE
-    root.find('ACTIONS').find('ACTION').clear()
-    action = root.find('ACTIONS').find('ACTION')
-    ET.SubElement(action, 'VALIDATE')
-    ET.dump(tree)
-    submissionvalidatefile = "submission_validate_" + str(sample_id) + ".xml"
-    tree.write(open(submissionvalidatefile, 'w'), encoding='unicode')
-
-
 def submit_biosample_v2(
     subfix,
     sampleobj,
@@ -1930,36 +1870,6 @@ def handle_common_ena_error(error_to_parse, source_id):
         )
         Source().update_field("error1", error1, source_id)
         return True
-
-    # on hold
-    '''build_submission_xml(alias, actionxml="RECEIPT", alias=alias)
-
-    submissionfile = "submission_" + str(alias) + ".xml"
-    curl_cmd = 'curl -m 300 -u "' + user_token + ':' + pass_word \
-               + '" -F "SUBMISSION=@' \
-               + submissionfile \
-               + '" "' + ena_service \
-               + '"'
-
-  '''
-
-
-'''def query_public_name_service(sample_list):
-    headers = {"api-key": API_KEY}
-    url = urljoin(public_name_service, 'tol-ids')  # public-name
-    try:
-        r = requests.post(url=url, json=sample_list, headers=headers, verify=False)
-        if r.status_code == 200:
-            resp = json.loads(r.content)
-        else:
-            # in the case there is a network issue, just return an empty dict
-            resp = {}
-        return resp
-    except Exception as e:
-        print("PUBLIC NAME SERVER ERROR: " + str(e))
-        Logger().exception(e)
-        return {}'''
-
 
 def log_message(msg, loglvl=Loglvl.INFO, to_frontend=True, profile_id=profile_id):
     if to_frontend:

@@ -335,21 +335,6 @@ class EnaChecklistHandler:
                 )
             checklist_set.extend(self._parse_checklist(xmlstr))
 
-        """
-        xmlstr = self._load_checklist_local(os.path.join(settings.BASE_DIR, "sample_checklist_dwc.xml"))  
-        checklist_set.extend(self._parse_checklist(xmlstr))
-
-        xmlstr = self._load_checklist_local(os.path.join(settings.BASE_DIR, "sample_checklist_faang.xml"))
-        checklist_set.extend(self._parse_checklist(xmlstr))
-        """
-
-        """
-        reads = EnaChecklist().execute_query({"primary_id": "read", "deleted": get_not_deleted_flag()})
-        read = None
-        if reads:
-           read = reads[0]
-        """
-
         for checklist in checklist_set:
             # if checklist["primary_id"].startswith("ERC"):
             # read_fields = {key: value for key, value in read["fields"].items() if value.get("for_dtol", False) == False}
@@ -363,16 +348,6 @@ class EnaChecklistHandler:
             )
             # for checklist fields
             write_manifest(checklist, with_read=False)
-
-            """
-            #for checklist feils + read fields 
-            if checklist["primary_id"].startswith("ERC"): 
-                fields = read["fields"]
-                fields.update(checklist["fields"])
-                checklist["fields"] = fields
-                write_manifest(checklist, with_read=True)  
-            """
-
 
 class EnaChecklistSpreadsheet:
     def __init__(
@@ -448,36 +423,6 @@ class EnaChecklistSpreadsheet:
                         checksums[idx] if idx < len(checksums) else ''
                     )
         return file_checksums
-
-    """ revoked the changes 
-    def check_manifest_compatibility(self):
-        '''Checks whether the uploaded manifest's column set matches 
-           the expected checklist's columns and also detects if any of 
-           the column names is different, even if the total 
-           number of columns matches.
-        '''
-        expected_columns = set(self.checklist['fields'].keys())
-        uploaded_columns = set(self.new_data.columns)
-        sheet_name = f"<strong>{self.checklist['primary_id']} {self.checklist['name']}</strong>"
-
-        # Determine the number of expected columns that are missing
-        missing = expected_columns - uploaded_columns
-
-        # Calculate the match ratio
-        total_expected = len(expected_columns)
-        match_ratio = (total_expected - len(missing)) / max(total_expected, 1)
-
-        # If almost nothing matches, display a single error message
-        # with a threshold of less than 50% columns match
-        if match_ratio < 0.5 and total_expected != len(
-            uploaded_columns
-        ):  
-            raise Exception(
-                'The uploaded manifest does not appear to match the expected checklist.<br><br>'
-                'Please ensure that you are uploading the correct manifest for the selected checklist '
-                f'(expected {total_expected} columns, found {len(uploaded_columns)} in sheet {sheet_name}).'
-            )
-    """
 
     def load_manifest(self, m_format):
 
@@ -731,18 +676,6 @@ class EnaReadChecklistHandler:
                             field["for_dtol"] = False
                         checklist["fields"][field_elm["name"]] = field
 
-                    """
-                        field = {}
-                        field['name'] = "Organism"
-                        field['description'] = "Scientific Name"
-                        field['mandatory'] = "mandatory"
-                        field['multiplicity'] = "single"
-                        field['type'] = "TEXT_FIELD"
-                        #field["for_dtol"] = False
-                        field["shown_when_no_sample"] = True
-                        field["read_field"] = True
-                        checklist['fields']["organism"] = field
-                        """
                     field = {}
                     field['name'] = "biosampleAccession"
                     field['label'] = "biosampleAccession"
@@ -835,18 +768,6 @@ def write_manifest(
     # worksheet is protected so that no more rows can be added or filled in.
     df = pd.DataFrame(list(checklist["fields"].values()))
 
-    """
-    if for_dtol:
-        df["for_dtol"] = df["for_dtol"].fillna(True)
-        df = df.loc[df["for_dtol"] == True]
-    else:
-        if "for_dtol" in df.columns:
-            df["for_dtol"] = df["for_dtol"].fillna(False)
-            df = df.loc[df["for_dtol"] == False]
-
-    if with_sample and with_read:
-        df = df.loc[(df["shown_when_no_sample"] == False) | (df["shown_when_no_sample"].isnull())]
-    """
     df = df.sort_values(by=['mandatory', 'name'])
     df.loc[df["mandatory"] == "mandatory", "label"] = df["label"]
     df.loc[df["mandatory"] != "mandatory", "label"] = df["label"] + " (optional)"

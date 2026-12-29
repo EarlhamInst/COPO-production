@@ -145,17 +145,6 @@ function setup_dismissable_message() {
  *
  * @returns {jQuery} A jQuery-wrapped message div with header, body, and close icon.
  */
-function get_feedback_pane() {
-  return $(
-    '<div class="ui success message" style="margin-bottom: 10px;">\n' +
-      '                        <i class="close icon"></i>\n' +
-      '                        <div class="header"></div>\n' +
-      '                        <p></p>\n' +
-      '                        <div class="m-body"></div>\n' +
-      '                    </div>'
-  );
-}
-
 // ═══ SELECT2 / SELECTIZE EVENT HANDLERS ══════════════════════════════════════
 
 /**
@@ -268,18 +257,6 @@ function select2_mouse_event() {
  * edits a previously resolved ontology value, all associated hidden fields
  * within the same `.ontology-parent` are cleared, preventing stale data.
  */
-function ontology_value_change() {
-  $(document).on('keyup', '.ontology-field', function () {
-    var elem = $(this);
-    elem
-      .closest('.ontology-parent')
-      .find('.ontology-field-hidden')
-      .each(function () {
-        $(this).val('');
-      });
-  });
-}
-
 /**
  * Binds a delegated click handler to `.non-free-text` elements that toggles
  * the visibility of the extra ontology info panel (`.onto-label-more`)
@@ -725,69 +702,6 @@ function resolve_element_view(recordId, associatedComponent, eventTarget) {
  * @param {string[]} params.target_ids - Array of record IDs to delete.
  * @param {string}   params.component  - Component type string (e.g. "sample").
  */
-function do_component_delete_confirmation(params) {
-  var targetComponentBody =
-    'Please confirm delete action for the selected records.';
-  var targetComponentTitle = 'Delete Alert!';
-
-  var doTidyClose = {
-    closeIt: function (dialogRef) {
-      dialogRef.close();
-    },
-  };
-
-  var code = BootstrapDialog.show({
-    type: BootstrapDialog.TYPE_DANGER,
-    title: $('<span>' + targetComponentTitle + '</span>'),
-    message: function () {
-      var $message = $('<span>' + targetComponentBody + '</span>');
-      return $message;
-    },
-    draggable: true,
-    closable: true,
-    animate: true,
-    onhide: function () {},
-    buttons: [
-      {
-        label: 'Cancel',
-        action: function (dialogRef) {
-          doTidyClose['closeIt'](dialogRef);
-        },
-      },
-      {
-        icon: 'glyphicon glyphicon-trash',
-        label: 'Delete',
-        cssClass: 'btn-danger',
-        action: function (dialogRef) {
-          csrftoken = $.cookie('csrftoken');
-          var target_ids = JSON.stringify(params.target_ids);
-
-          $.ajax({
-            url: copoFormsURL,
-            type: 'POST',
-            headers: {
-              'X-CSRFToken': csrftoken,
-            },
-            data: {
-              task: 'delete',
-              component: params.component,
-              target_ids: target_ids,
-            },
-            success: function (data) {
-              do_render_table(data);
-            },
-            error: function () {
-              alert("Couldn't delete records!");
-            },
-          });
-
-          doTidyClose['closeIt'](dialogRef);
-        },
-      },
-    ],
-  });
-}
-
 // ═══ DATATABLES RENDERING ═════════════════════════════════════════════════════
 
 /**
@@ -812,307 +726,7 @@ function do_component_delete_confirmation(params) {
  * @param {Array}  data.table_data.columns         - DataTables column definitions.
  * @param {Object} data.table_data.action_buttons  - Button config with `global_btns` and `row_btns`.
  */
-function do_render_table(data) {
-  var table = null;
-  var lastRecord = null;
-  var filterDivObject = null;
-  var lengthDivObject = null;
-
-  if ($.fn.dataTable.isDataTable('#' + data.table_data.table_id)) {
-    //if table instance already exists, then this is probably a refresh after an CRUD operation
-    table = $('#' + data.table_data.table_id).DataTable();
-  }
-
-  if (data.table_data.row_data) {
-    //adding single record to table
-
-    if (table) {
-      //this test is probably redundant, but...you never can tell!
-      //remove previously highlighted row
-      table
-        .rows('.row-insert-higlight')
-        .nodes()
-        .to$()
-        .removeClass('row-insert-higlight');
-
-      var rowNode = table.row.add(data.table_data.row_data).draw().node();
-
-      //highlight new row
-      $(rowNode).addClass('row-insert-higlight').animate({
-        color: 'black',
-      });
-
-      lastRecord = data.table_data.row_data;
-    }
-  } else {
-    //probably first time rendering table, or maybe a call to refresh whole table, say after a delete action
-
-    if (table) {
-      //definitely a call to refresh table, as table instance exists!
-      table.clear().draw();
-      table.rows.add(data.table_data.dataSet); // Add new data
-      table.columns.adjust().draw();
-      return;
-    }
-
-    //get default ordering index;
-    //ideally we would want to order by record creation date.
-    //if it exists, it should be the last but one item in the columns list
-    var orderIndx = 0;
-    if (data.table_data.columns.length > 2) {
-      orderIndx = data.table_data.columns.length - 2;
-    }
-
-    //custom column rendering
-    var colDefs = [];
-
-    //button coldefs
-    var btnDef = {
-      targets: -1,
-      data: null,
-      searchable: false,
-      orderable: false,
-      render: function (rdata) {
-        var rndHTML = '';
-        if (data.table_data.action_buttons.row_btns) {
-          var bTns = data.table_data.action_buttons.row_btns; //row buttons
-          rndHTML = '<span style="white-space: nowrap;">';
-          for (var i = 0; i < bTns.length; ++i) {
-            rndHTML +=
-              '<a data-action-target="row" data-record-action="' +
-              bTns[i].btnAction +
-              '" data-record-id="' +
-              rdata[rdata.length - 1] +
-              '" data-toggle="tooltip" data-container="body" style="display: inline-block; white-space: normal;" title="' +
-              bTns[i].text +
-              '" class="' +
-              bTns[i].className +
-              ' btn-xs"><i class="' +
-              bTns[i].iconClass +
-              '"> </i><span></span></a>&nbsp;';
-          }
-          rndHTML += '</span>';
-        }
-        return rndHTML;
-      },
-    };
-
-    colDefs.push(btnDef);
-
-    //determine how columns are rendered - cols definition
-    var custDef;
-    var v = [];
-    for (var i = 0; i < data.table_data.columns.length - 1; ++i) {
-      v.push(i);
-    }
-
-    //exception for datafile table, it treats the first column differently
-    if (data.table_data.table_id == 'datafile_table') {
-      v.splice(0, 1);
-    }
-
-    custDef = {
-      targets: v,
-      data: data,
-      render: function (data, type, row, meta) {
-        var rndHTML = '';
-        if (
-          Object.prototype.toString.call(data[meta.col]) === '[object String]'
-        ) {
-          rndHTML = data[meta.col];
-        } else if (typeof data[meta.col] === 'object') {
-          var collapseLink = data[data.length - 1] + '_' + meta.col;
-          rndHTML = get_data_item_collapse(
-            collapseLink,
-            get_data_list_panel(data[meta.col], collapseLink),
-            data[meta.col].length
-          );
-        }
-
-        return rndHTML;
-      },
-    };
-
-    colDefs.push(custDef);
-
-    //end cols definition
-
-    //column def for datafile table
-    if (data.table_data.table_id == 'datafile_table') {
-      colDefs.push({
-        targets: 0,
-        data: null,
-        render: function (rdata) {
-          var containerRow = $('<div/>', {
-            class: 'row',
-            style: 'margin-left:-10px; white-space: nowrap; margin-right: 5px;',
-          });
-
-          var metadataDiv = $('<div></div>').attr({
-            class: 'col-sm-1 col-md-1 col-lg-1 itemMetadata-flag',
-            'data-record-id': rdata[rdata.length - 1],
-            style: 'cursor: hand; cursor: pointer; display: inline-block;',
-          });
-
-          var spanPoor = $('<span/>', {
-            class: 'itemMetadata-flag-ind meta-active poor',
-            style: 'margin-top: 3px;',
-          });
-
-          var spanFair = $('<span/>', {
-            class: 'itemMetadata-flag-ind fair',
-          });
-
-          var spanGood = $('<span/>', {
-            class: 'itemMetadata-flag-ind good',
-          });
-
-          metadataDiv.append(spanPoor).append(spanFair).append(spanGood);
-
-          var dataDiv = $('<div></div>').attr({
-            class: 'col-sm-11 col-md-11 col-lg-11',
-            style:
-              'margin-left: -10px; margin-top: 10px; display: inline-block;',
-          });
-
-          var dataSpan = $('<span/>', {
-            html: rdata[0],
-          });
-
-          var descFlagSpan = $('<i></i>').attr({
-            class: 'fa fa-tags inDescription-flag',
-            'data-record-id': rdata[rdata.length - 1],
-            'data-toggle': 'tooltip',
-            style: 'padding-left: 5px; display: none;',
-            title: 'Currently being described',
-          });
-
-          dataDiv.append(dataSpan).append(descFlagSpan);
-          containerRow.append(metadataDiv).append(dataDiv);
-
-          return $('<div></div>').append(containerRow).html();
-        },
-      });
-    }
-
-    var scrollX = true;
-
-    if (data.table_data.table_id == 'datafile_table') {
-      //scroll has undesirable effect on this table
-      scrollX = false;
-    }
-
-    table = $('#' + data.table_data.table_id).DataTable({
-      data: data.table_data.dataSet,
-      columns: data.table_data.columns,
-
-      paging: true,
-      ordering: true,
-      scrollX: scrollX,
-      lengthChange: true,
-      order: [[orderIndx, 'desc']],
-      select: {
-        style: 'multi',
-      },
-      dom: 'lf<"row button-rw">rtip',
-      fnDrawCallback: function (oSettings) {
-        refresh_tool_tips();
-
-        $('.dataTables_filter').each(function () {
-          if ($(this).attr('id') == data.table_data.table_id + '_filter') {
-            filterDivObject = $(this);
-            return false;
-          }
-        });
-
-        $('.dataTables_length').each(function () {
-          if ($(this).attr('id') == data.table_data.table_id + '_length') {
-            lengthDivObject = $(this);
-            return false;
-          }
-        });
-
-        //trigger metadata refresh for datafiles
-        if (data.table_data.table_id == 'datafile_table') {
-          var event = jQuery.Event('refreshmetadataevents');
-          $('body').trigger(event);
-        }
-      },
-      columnDefs: colDefs,
-    });
-
-    //attach global action buttons
-    if (data.table_data.action_buttons.global_btns) {
-      var custBtns = data.table_data.action_buttons.global_btns; //global buttons
-      var actBtns = ['selectAll', 'selectNone'];
-      var bTns = custBtns.concat(actBtns);
-      new $.fn.dataTable.Buttons(table, {
-        buttons: bTns,
-      });
-
-      table
-        .buttons()
-        .nodes()
-        .each(function (value) {
-          $(this).addClass(' btn-sm');
-        });
-
-      table
-        .buttons('.copo-dt')
-        .nodes()
-        .each(function (value) {
-          var btnImage;
-          for (var i = 0; i < bTns.length; ++i) {
-            if (bTns[i].text == this.text) {
-              btnImage = bTns[i];
-              break;
-            }
-          }
-
-          $(this).removeClass('btn-default'); //remove default class
-          $(this).addClass(this.className); //attach supplied class
-          $(this).attr('data-record-action', btnImage.btnAction); //data attribute to signal action type
-          $(this).attr('data-action-target', 'rows'); //data attribute to signal batch action
-          $(this).attr(
-            'data-tour-id',
-            data.table_data.table_id + '_' + btnImage.btnAction
-          ); //quick tour component: table_id + action type
-          //
-          ////attach icon to button
-          try {
-            $('<i class="' + bTns[value].iconClass + '">&nbsp;</i>').prependTo(
-              $(this)
-            );
-          } catch (err) {}
-        });
-
-      $('div.button-rw').append(filterDivObject);
-      $('div.button-rw').append(lengthDivObject);
-      $('div.button-rw').append($(table.buttons().container()));
-      $(lengthDivObject).addClass('pad-it');
-    }
-
-    //create a hook for attaching button events in individual table handlers
-    if ($.fn.dataTable.isDataTable('#' + data.table_data.table_id)) {
-      var tableID = data.table_data.table_id;
-      var event = jQuery.Event('addbuttonevents');
-      event.tableID = tableID;
-      $('body').trigger(event);
-    }
-  }
-
-  //handle requests for specific tables...
-  if (data.table_data.table_id == 'datafile_table') {
-    table = $('#' + data.table_data.table_id).DataTable();
-    if (table && lastRecord) {
-      //trigger event for queuing record
-      var event = jQuery.Event('addtoqueue');
-      event.recordLabel = lastRecord[0];
-      event.recordID = lastRecord[lastRecord.length - 1];
-      $('body').trigger(event);
-    }
-  }
-} //end of function
+ //end of function
 
 // ═══ FORM CONTROL REFRESH FUNCTIONS ═══════════════════════════════════════════
 
@@ -2562,10 +2176,6 @@ var auto_complete = function () {
  * @param {Array} array - The array to search within.
  * @returns {boolean} `true` if the value exists in the array, otherwise `false`.
  */
-function isInArray(value, array) {
-  return array.indexOf(value) > -1;
-}
-
 // ═══ DATA DISPLAY PANEL BUILDERS ═════════════════════════════════════════════
 
 /**
@@ -2577,136 +2187,6 @@ function isInArray(value, array) {
  * @param {string}       link     - A unique slug used to generate element IDs.
  * @returns {string} An HTML string containing the rendered panel.
  */
-function get_data_list_panel(itemData, link) {
-  if (!itemData) {
-    return '';
-  }
-
-  var containerFuild = $('<div/>', {
-    class: 'container-fluid',
-  });
-
-  var containerRow = $('<div/>', {
-    class: 'row',
-    style: 'padding:1px;',
-  });
-
-  var containerColumn = $('<div/>', {
-    class: 'col-sm-12 col-md-12 col-lg-12',
-    style: 'padding:1px;',
-  });
-
-  var mainMenuDiv = $('<div/>', {
-    id: 'mainMenu_' + link,
-  });
-
-  var listGroupPanel = $('<div/>', {
-    class: 'list-group panel',
-    style: 'margin-bottom: 0px; border: 0 solid transparent;',
-  });
-
-  var topLevelLink = $('<a></a>').attr({
-    href: '#demo3',
-    class: 'list-group-item',
-    'data-toggle': 'collapse',
-    'data-parent': '#MainMenu',
-    style: 'background: #ebf0fa;',
-  });
-
-  var topLevelDiv = $('<div/>', {
-    class: 'collapse',
-  });
-
-  var subMenuLink = $('<a/>', {
-    href: '#',
-    class: 'list-group-item',
-    click: function (event) {
-      event.preventDefault();
-      return false;
-    },
-  });
-
-  if (Object.prototype.toString.call(itemData) === '[object Array]') {
-    $.each(itemData, function (key, val) {
-      if (Object.prototype.toString.call(val) === '[object String]') {
-        var ctrlElem = subMenuLink.clone();
-        ctrlElem.html(val);
-        listGroupPanel.append(ctrlElem);
-      } else if (Object.prototype.toString.call(val) === '[object Array]') {
-        var ctrlElemLink = topLevelLink.clone();
-        ctrlElemLink.attr('href', '#rec_' + link + '_' + key);
-        ctrlElemLink.html(
-          '<span>Item ' +
-            (key + 1) +
-            '</span><i class="fa fa-caret-down pull-right"></i>'
-        );
-
-        listGroupPanel.append(ctrlElemLink);
-
-        var ctrlElemDiv = topLevelDiv.clone();
-        ctrlElemDiv.attr('id', 'rec_' + link + '_' + key);
-        ctrlElemDiv.attr('class', 'collapse');
-
-        $.each(val, function (key2, val2) {
-          var spl = [];
-          var displayedValue = '';
-          var ctrlElemSubLink = subMenuLink.clone();
-          if (Object.prototype.toString.call(val2) === '[object String]') {
-            displayedValue = val2;
-          } else if (
-            Object.prototype.toString.call(val2) === '[object Array]'
-          ) {
-            $.each(val2, function (key22, val22) {
-              spl.push(val22);
-            });
-            displayedValue = spl.join('<br/>');
-
-            if (key2 == 0) {
-              ctrlElemLink.find('span').html(displayedValue);
-              displayedValue = '';
-            }
-          } else if (
-            Object.prototype.toString.call(val2) === '[object Object]'
-          ) {
-            Object.keys(val2).forEach(function (k2) {
-              spl.push(k2 + ': ' + val2[k2]);
-            });
-
-            displayedValue = spl.join('<br/>');
-
-            if (key2 == 0) {
-              ctrlElemLink.find('span').html(displayedValue);
-              displayedValue = '';
-            }
-          }
-
-          if (displayedValue) {
-            ctrlElemSubLink.html(displayedValue);
-            ctrlElemDiv.append(ctrlElemSubLink);
-          }
-        });
-
-        listGroupPanel.append(ctrlElemDiv);
-      } else if (Object.prototype.toString.call(val) === '[object Object]') {
-      }
-    });
-  } else if (Object.prototype.toString.call(itemData) === '[object Object]') {
-    //not an array-type object
-    $.each(itemData, function (key, val) {
-      var ctrlElem = subMenuLink.clone();
-      ctrlElem.html(key + ': ' + val);
-
-      listGroupPanel.append(ctrlElem);
-    });
-  }
-
-  containerColumn.append(mainMenuDiv.append(listGroupPanel));
-  containerRow.append(containerColumn);
-  containerFuild.append(containerRow);
-
-  return $('<div/>').append(containerFuild).html();
-}
-
 /**
  * Builds an HTML string containing a collapsible button/badge trigger and its
  * associated hidden content panel, used in DataTable cells that hold array data.
@@ -2716,47 +2196,6 @@ function get_data_list_panel(itemData, link) {
  * @param {number} itemCount - Number of items; drives the badge text and singular/plural label.
  * @returns {string} An HTML string for the collapse button and panel.
  */
-function get_data_item_collapse(link, itemData, itemCount) {
-  // create badge
-  var badgeSpan = $('<span/>', {
-    class: 'badge',
-    style:
-      'background: #fff;  border-radius: 5px; margin-left: 2px; margin-bottom: 1px;',
-    html: itemCount,
-  });
-
-  //create button
-  var itemsLanguage = 'items';
-  if (itemCount == 1) {
-    itemsLanguage = 'item';
-  }
-  var collapseBtn = $('<a></a>')
-    .attr({
-      class: 'btn btn-xs btn-info',
-      'data-toggle': 'collapse',
-      'data-target': '#' + link,
-      style:
-        'margin-left:1px; margin-bottom:0px; border-radius:0; background-image:none; border-color:transparent; ',
-      type: 'button',
-    })
-    .html(
-      $('<div/>').append(badgeSpan).html() +
-        '<span style="margin-left: 2px; margin-bottom:0px;"> ' +
-        itemsLanguage +
-        '</span>'
-    );
-
-  var collapseDiv = $('<div>', {
-    id: link,
-    class: 'collapse',
-    html: itemData,
-  });
-
-  var ctrlDiv = $('<div/>').append(collapseBtn).append(collapseDiv);
-
-  return ctrlDiv.html();
-}
-
 /**
  * Converts a camelCase string to a human-readable title-case sentence.
  * The first word is capitalised; subsequent words are lower-cased.
@@ -2764,25 +2203,6 @@ function get_data_item_collapse(link, itemData, itemCount) {
  * @param {string} xter - The camelCase string to format.
  * @returns {string} A space-separated, title-case string.
  */
-function format_camel_case(xter) {
-  var a = xter.replace(/([A-Z])/g, ' $1').replace(/^./, function (str) {
-    return str.toUpperCase();
-  });
-
-  var refinedXter = a.trim().split(/\s+/g);
-
-  for (var i = 1; i < refinedXter.length; ++i) {
-    var str = refinedXter[i];
-    str = str.toLowerCase().replace(/\b[a-z]/g, function (letter) {
-      return letter.toLowerCase();
-    });
-
-    refinedXter[i] = str;
-  }
-
-  return refinedXter.join(' ');
-}
-
 /**
  * Builds a jQuery table element representing datafile description metadata.
  * This is a specialised counterpart to `build_attributes_display()` that
@@ -2794,30 +2214,6 @@ function format_camel_case(xter) {
  * @param {Object} data.description.data_set    - Key/value map of field names to display values.
  * @returns {jQuery} A jQuery-wrapped `<table>` element.
  */
-function build_description_display(data) {
-  var resolvedTable = $('<table/>');
-
-  for (var j = 0; j < data.description.columns.length; ++j) {
-    var Ddata = data.description.columns[j];
-
-    var iRow = $('<tr/>', {
-      class: 'copo-webui-tabular',
-    });
-
-    var labelCol = $('<td/>').attr('colspan', 2).append(Ddata.title);
-    iRow.append(labelCol);
-
-    var dataCol = $('<td/>')
-      .attr('colspan', 2)
-      .append(data.description.data_set[Ddata.data]);
-    iRow.append(dataCol);
-
-    resolvedTable.append(iRow);
-  }
-
-  return resolvedTable;
-}
-
 /**
  * Builds a jQuery summary table from a component's attribute data, typically
  * rendered inside a webuiPopover when viewing record details.
@@ -2865,54 +2261,6 @@ function build_attributes_display(data) {
  *   (e.g. `'default'`, `'primary'`, `'info'`).
  * @returns {jQuery} A cloned jQuery element containing the full panel structure.
  */
-function get_collapsible_panel(panelType) {
-  if (!panelType) {
-    panelType = 'default';
-  }
-
-  var panelGroup = $('<div/>', {
-    class: 'panel-group',
-  });
-
-  var panelClass = 'panel panel-' + panelType;
-  var panel = $('<div/>', {
-    class: panelClass,
-  });
-
-  var panelHeading = $('<div/>', {
-    class: 'panel-heading',
-  });
-
-  var panelTitle = $('<div/>', {
-    class: 'panel-title',
-  });
-
-  var panelTitleAnchor = $('<a/>', {
-    'data-toggle': 'collapse',
-  });
-
-  panelTitle.append(panelTitleAnchor);
-  panelHeading.append(panelTitle);
-
-  panel.append(panelHeading);
-
-  var panelCollapse = $('<div/>', {
-    class: 'panel-collapse collapse',
-  });
-
-  var panelBody = $('<div/>', {
-    class: 'panel-body',
-  });
-
-  panelCollapse.append(panelBody);
-
-  panel.append(panelCollapse);
-
-  panelGroup.append(panel);
-
-  return $('<div/>').append(panelGroup).clone();
-}
-
 /**
  * Builds and returns a cloned Bootstrap panel structure with heading, body,
  * and footer sections.
@@ -2920,39 +2268,6 @@ function get_collapsible_panel(panelType) {
  * @param {string} [panelType='default'] - Bootstrap panel context class suffix.
  * @returns {jQuery} A cloned jQuery element containing the panel.
  */
-function get_panel(panelType) {
-  if (!panelType) {
-    panelType = 'default';
-  }
-
-  var panelClass = 'panel panel-' + panelType;
-  var panel = $('<div/>', {
-    class: panelClass,
-  });
-
-  var panelHeading = $('<div/>', {
-    class: 'panel-heading',
-    style: 'background-image: none;',
-  });
-
-  panel.append(panelHeading);
-
-  var panelBody = $('<div/>', {
-    class: 'panel-body',
-  });
-
-  panel.append(panelBody);
-
-  var panelFooter = $('<div/>', {
-    class: 'panel-footer',
-    style: 'background-color: #fff;',
-  });
-
-  panel.append(panelFooter);
-
-  return $('<div/>').append(panel).clone();
-}
-
 // ═══ COMPONENT NAVIGATION AND ICON MANAGEMENT ════════════════════════════════
 
 /**
@@ -3389,38 +2704,6 @@ function generate_component_control(componentName, profile_type) {
  * @param {string} content    - The popover body HTML (wrapped in `.webpop-content-div`).
  * @param {Object} exrta_meta - Additional webuiPopover config options to merge.
  */
-function refresh_webpop(elem, title, content, exrta_meta) {
-  var config = {
-    title: title,
-    content: '<div class="webpop-content-div">' + content + '</div>',
-    closeable: true,
-    cache: false,
-    width: 300,
-    trigger: 'hover',
-    arrow: false,
-    animation: 'fade',
-    placement: 'right',
-    dismissible: false,
-    onHide: function ($element) {
-      WebuiPopovers.updateContent(
-        elem,
-        '<div class="webpop-content-div">' + content + '</div>'
-      );
-      elem.removeClass('copo-form-control-focus');
-    },
-    onShow: function ($element) {
-      elem.addClass('copo-form-control-focus');
-    },
-  };
-
-  //refresh config with extra configurations
-  $.each(exrta_meta, function (key, val) {
-    config[key] = val;
-  });
-
-  elem.webuiPopover(config);
-}
-
 /**
  * Globally enables or disables the per-field help tip popovers within a section.
  * When disabled, existing popovers are destroyed and a `data-helptip="no"` flag
@@ -3453,303 +2736,17 @@ function get_spinner_image() {
 }
 
 /**
- * Normalises a raw context-help payload into a flat dataset array suitable
- * for rendering in a DataTable.  Assigns sequential IDs and generates unique
- * DOM-safe identifiers for each help entry.
- *
- * @param {Object}   contextHelpList            - Raw help payload from the server.
- * @param {Object[]} contextHelpList.properties - Array of `{title, content, context}` objects.
- * @returns {Object[]} Normalised array of help items with `id`, `title`, `content`, `context`, and `help_id`.
- */
-function sanitise_help_list(contextHelpList) {
-  var dataSet = [];
-
-  if (contextHelpList.properties) {
-    var dtd = contextHelpList.properties;
-
-    for (var i = 0; i < dtd.length; ++i) {
-      var option = {};
-      option['id'] = i + 1;
-      option['title'] = dtd[i].title;
-      option['content'] = dtd[i].content;
-      option['context'] = dtd[i].context;
-      var helpID = Math.random() + Math.random() + Math.random();
-      helpID = helpID.toString();
-      option['help_id'] = 'context_help_' + i + '_' + helpID.replace('.', '_');
-      dataSet.push(option);
-    }
-  }
-
-  return dataSet;
-}
-
-/**
- * Renders or refreshes the context-help DataTable (`#page-context-help`).
- * If the table does not exist in the DOM this function is a no-op.
- *
- * @param {Object} data - Raw context-help payload (passed to `sanitise_help_list`).
- */
-function do_context_help(data) {
-  var tableID = 'page-context-help';
-  var helpComponent = $('#' + tableID);
-
-  //if true then page requests context help control to be added
-  if (!helpComponent.length) {
-    return false;
-  }
-
-  var dtd = sanitise_help_list(data);
-  var table = null;
-
-  if ($.fn.dataTable.isDataTable('#' + tableID)) {
-    table = $('#' + tableID).DataTable();
-  }
-
-  if (table) {
-    // Refresh existing table data
-    table.clear().draw();
-    table.rows.add(dtd);
-    table.columns.adjust().draw();
-    table.search('').columns().search('').draw();
-  } else {
-    table = $('#' + tableID).DataTable({
-      data: dtd,
-      searchHighlight: true,
-      lengthChange: false,
-      order: [[0, 'asc']],
-      pageLength: 5,
-      language: {
-        info: ' _START_ to _END_ of _TOTAL_ topics',
-        lengthMenu: '_MENU_ tips',
-        search: ' ',
-      },
-      columns: [
-        {
-          data: 'id',
-          visible: false,
-        },
-        {
-          orderable: false,
-          width: '2%',
-          data: null,
-          render: function (data, type, row, meta) {
-            var iconSpan =
-              '<span data-target="' +
-              data.help_id +
-              '" class="side-help-trigger" aria-hidden="true" title="View help content"></span>';
-
-            var parentDiv = $('<div></div>');
-            parentDiv.append(iconSpan);
-
-            return $('<div></div>').append(parentDiv).html();
-          },
-        },
-        {
-          data: null,
-          title: 'Help Topics',
-          render: function (data, type, row, meta) {
-            var helpTopicID = data.help_id;
-
-            var helpTitleDiv = $('<div></div>')
-              .attr('id', 'title_' + helpTopicID)
-              .html('<div>' + data.title + '</div>');
-
-            var helpContentDiv = $('<div></div>')
-              .attr('id', helpTopicID)
-              .attr('class', 'collapse context-help-collapse')
-              .css('margin-top', '10px')
-              .html('<div>' + data.content + '</div>');
-
-            return $('<div></div>')
-              .append(helpTitleDiv)
-              .append(helpContentDiv)
-              .html();
-          },
-        },
-        {
-          data: 'content',
-          visible: false,
-        },
-      ],
-      dom: 'lft<"row">rip',
-      columnDefs: [
-        {
-          orderData: 0,
-        },
-      ],
-    });
-  }
-
-  $('#' + tableID + '_wrapper')
-    .find('.dataTables_filter')
-    .find('input')
-    .removeClass('input-sm')
-    .attr('placeholder', 'Search Help');
-  // .attr("size", 30);
-}
-
-/**
- * Fetches global help data for a component from the server and passes the
- * context-help section to `do_context_help` for rendering.
- *
- * @param {string} component - The component identifier to request help for.
- */
-function do_global_help(component) {
-  $.ajax({
-    url: copoVisualsURL,
-    type: 'POST',
-    headers: {
-      'X-CSRFToken': csrftoken,
-    },
-    data: {
-      task: 'help_messages',
-      component: component,
-    },
-    success: function (data) {
-      //set quick tour message and trigger display event
-      try {
-        do_context_help(data.context_help);
-      } catch (err) {}
-    },
-    error: function () {
-      alert("Couldn't retrieve page help!");
-    },
-  });
-}
-
-/**
  * Returns a formatted timestamp string suitable for use in filenames or IDs.
  * Format: `D_Mon_YYYY_H_M_S` (e.g. `"27_Mar_2026_14_30_00"`).
  *
  * @returns {string} The current date and time as an underscore-delimited string.
  */
-function get_timestamp() {
-  var date = new Date();
-
-  var monthNames = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  var day = date.getDate();
-  var monthIndex = date.getMonth();
-  var year = date.getFullYear();
-  var hour = date.getHours();
-  var minute = date.getMinutes();
-  var second = date.getSeconds();
-
-  return (
-    day +
-    '_' +
-    monthNames[monthIndex] +
-    '_' +
-    year +
-    '_' +
-    hour +
-    '_' +
-    minute +
-    '_' +
-    second
-  );
-}
-
-/**
- * Binds a delegated click handler to `.side-help-trigger` elements in the
- * context-help table.  Toggles the collapse state of the associated help
- * content block and updates the trigger's `shown` class accordingly.
- */
-function do_context_help_event() {
-  $(document).on('click', '.side-help-trigger', function (e) {
-    var dataTargetID = $(this).attr('data-target');
-
-    if ($(this).parent().hasClass('shown')) {
-      $(this).parent().removeClass('shown');
-      $('#' + dataTargetID).collapse('hide');
-    } else {
-      $(this).parent().addClass('shown');
-      $('#' + dataTargetID).collapse('show');
-    }
-  });
-}
-
 /**
  * Binds focus and blur handlers on `.copo-form-group` elements to show/hide
  * contextual help for form inputs.  For elements inside a `.rendered-control`
  * the help is injected into the `.message-segment`; otherwise a webuiPopover is used.
  * Help can be suppressed per-element by setting `data-helptip="no"`.
  */
-function set_inputs_help() {
-  $(document).on('focus', '.copo-form-group', function (event) {
-    var elem = $(this);
-
-    if (elem.attr('data-helptip') == 'no') {
-      //help turned off
-      return false;
-    }
-
-    if (!elem.find('.form-input-help').length) {
-      return false;
-    }
-
-    var title = elem.find('label').html();
-    if (elem.find('label').find('.constraint-label').length) {
-      title = elem.find('label').clone();
-      title.find('.constraint-label').remove();
-      title = title.html();
-    }
-
-    var content = elem.find('.form-input-help').html();
-
-    if (elem.closest('.rendered-control').length) {
-      elem
-        .closest('.rendered-control')
-        .find('.message-segment')
-        .html('')
-        .append(
-          $(
-            '<div style="margin-top: 15px;" class="webpop-content-div message-segment-help ui ignored info message">' +
-              content +
-              '</div>'
-          )
-        );
-    } else {
-      elem.webuiPopover('destroy');
-
-      elem.webuiPopover({
-        title: title,
-        content: '<div class="webpop-content-div">' + content + '</div>',
-        trigger: 'sticky',
-        width: 300,
-        arrow: true,
-        closeable: true,
-        animation: 'fade',
-        placement: 'right',
-      });
-    }
-  });
-
-  $(document).on('blur', '.copo-form-group', function (event) {
-    if ($(this).closest('.rendered-control').length) {
-      $(this)
-        .closest('.rendered-control')
-        .find('.message-segment-help')
-        .remove();
-    } else {
-      $(this).webuiPopover('destroy');
-    }
-  });
-}
-
 // ═══ DIALOG AND UI TEMPLATE FACTORIES ════════════════════════════════════════
 
 /**
@@ -3762,75 +2759,12 @@ function set_inputs_help() {
  * @param {string}          dMessage - The dialog body HTML.
  * @param {string}          dType    - One of `'warning'`, `'danger'`, or `'info'`.
  */
-function dialog_display(dialog, dTitle, dMessage, dType) {
-  var dTypeObject = {
-    warning:
-      '<div class="circular ui large basic red icon button"><i class="large icon remove"></i></div>',
-    danger:
-      '<div class=" ui  basic red icon button"><i class=" icon remove"></i></div>',
-    info: 'fa fa-exclamation-circle copo-icon-info',
-  };
-
-  var dTypeClass = 'fa fa-exclamation-circle copo-icon-default';
-
-  if (dTypeObject.hasOwnProperty(dType)) {
-    dTypeClass = dTypeObject[dType];
-  }
-
-  var iconElement = $(dTypeClass);
-
-  var messageDiv = $('<div/>', {
-    html: dMessage,
-  });
-
-  var $dialogContent = $('<div></div>');
-  $dialogContent.append($('<div/>').append(iconElement));
-  $dialogContent.append(
-    '<div class="copo-custom-modal-message">' + messageDiv.html() + '</div>'
-  );
-  dialog.realize();
-  dialog.getModal().addClass('spreadsheet-modal');
-  dialog.setClosable(false);
-  dialog.setSize(BootstrapDialog.SIZE_SMALL);
-  dialog.getModalHeader().hide();
-  dialog.setTitle(dTitle);
-  dialog.setMessage($dialogContent);
-  dialog
-    .getModalBody()
-    .prepend(
-      '<div class="copo-custom-modal-title">' + dialog.getTitle() + '</div>'
-    );
-  dialog.getModalBody().addClass('copo-custom-modal-body');
-  //dialog.getModalContent().css('border', '4px solid rgba(255, 255, 255, 0.3)');
-  dialog.open();
-}
-
 /**
  * Builds and returns a cloned Semantic UI split-button dropdown element used
  * as the primary actions menu on component cards and bundle panels.
  *
  * @returns {jQuery} A cloned jQuery element for the actions dropdown menu.
  */
-function get_menu_control() {
-  let menu_control = $(
-    '<div class="copo-actions-dropdown ui dropdown">' +
-      '<div class="ui active buttons">' +
-      '<div class="ui big blue button menu-action-label"></div>' +
-      '<div class="ui big basic blue floating dropdown icon button">' +
-      '<i class="dropdown icon"></i>' +
-      '</div>' +
-      '</div>' +
-      '<div class="text" style="color: #35637e; padding-left: 5px;"></div>' +
-      '<i data-html="Please note that some items in the menu may be unavailable depending on the status"' +
-      'class="info circle grey icon copo-tooltip"></i>' +
-      '<div class="menu component-menu">' +
-      '</div>' +
-      '</div>'
-  );
-
-  return menu_control.clone();
-}
-
 /**
  * Builds and returns a cloned description-bundle card panel with a task-menu
  * dropdown, status icon, and a body placeholder (`.pbody`).
@@ -3838,64 +2772,6 @@ function get_menu_control() {
  *
  * @returns {jQuery} A cloned jQuery element for the bundle panel.
  */
-function get_description_bundle_panel() {
-  let panel = $(
-    '<div class="description-bundle-template">\n' +
-      '        <div class="panel panel-dtables3">\n' +
-      '            <div class="panel-heading" style="background-image: none; border: none;">\n' +
-      '                <div class="bundle-header bundlename" style="font-weight: bold; font-size: 15px;"></div>\n' +
-      '                <div class="attr-placeholder" style="font-weight: normal; font-size: 12px; color: #ecf2f9;"> <span class="attr-placeholder-key"> </span> <span class="attr-placeholder-value"></span></div>\n' +
-      '                <div style="font-weight: normal; font-size: 12px; color: #ecf2f9;">Last modified: <span class="bundle-modified-date"></span></div>\n' +
-      '            </div>\n' +
-      '            <div class="panel-body">\n' +
-      '                <div class="row" style="margin-bottom: 20px;">\n' +
-      '                    <div class="col-sm-10 col-md-10 col-lg-10">\n' +
-      '                        <div class="copo-actions-dropdown ui dropdown">\n' +
-      '                            <div class="ui active buttons">\n' +
-      '                                <div class="ui blue button bundle-action-label">Tasks Menu</div>\n' +
-      '                                <div class="ui basic blue floating dropdown icon button">\n' +
-      '                                    <i class="dropdown icon"></i>\n' +
-      '                                </div>\n' +
-      '                            </div>\n' +
-      '                            <div class="text" style="color: #35637e;"></div>\n' +
-      '                            <i data-html="Please note that some items in the menu may be unavailable depending on the status."\n' +
-      '                               class="info circle grey icon copo-tooltip"></i>\n' +
-      '                            <div class="menu component-menu">\n' +
-      '                                <div data-task="add_datafiles" class="item bundlemenu">Add datafiles</div>\n' +
-      '                                <div data-task="view_datafiles" class="item bundlemenu">Show datafiles</div>\n' +
-      '                                <div class="divider"></div>\n' +
-      '                                <div data-task="add_metadata" class="item bundlemenu">Add/Edit metadata</div>\n' +
-      '                                <div data-task="view_metadata" class="item bundlemenu">Show metadata</div>\n' +
-      '                                <div class="divider"></div>\n' +
-      '                                <div data-task="edit_bundle" class="item bundlemenu">Rename bundle</div>\n' +
-      '                                <div data-task="clone_bundle" class="item bundlemenu">Clone bundle</div>\n' +
-      '                                <div data-task="delete_bundle" class="item bundlemenu">Delete bundle</div>\n' +
-      '                                <div class="divider"></div>\n' +
-      // '                                <div data-task="submit_bundle" class="item bundlemenu">Submit bundle</div>\n' +
-      '                                <div data-task="view_accessions" class="item bundlemenu">View accessions</div>\n' +
-      '                                <div data-task="view_issues" class="item bundlemenu">View issues</div>\n' +
-      '                            </div>\n' +
-      '                        </div>\n' +
-      '                    </div>\n' +
-      '                    <div class="col-sm-2 col-md-2 col-lg-2">\n' +
-      '                        <div class="pull-right">\n' +
-      '                            <i title="" class="big icon copo-tooltip bundle-status"></i>\n' +
-      '                        </div>\n' +
-      '                    </div>\n' +
-      '                </div>\n' +
-      '                <div class="row">\n' +
-      '                    <div class="col-sm-12 col-md-12 col-lg-12">\n' +
-      '                        <div class="pbody"></div>\n' +
-      '                    </div>\n' +
-      '                </div>\n' +
-      '            </div>\n' +
-      '        </div>\n' +
-      '    </div>'
-  );
-
-  return panel.clone();
-}
-
 /**
  * Builds and returns a cloned generic component card panel with a task-menu
  * dropdown, optional attribute placeholder, status icon, and body (`.pbody`).
@@ -3970,31 +2846,12 @@ function get_alert_control() {
  *
  * @returns {jQuery} A cloned jQuery alert element.
  */
-function get_alert_control_no_close() {
-  let alert = $(
-    '<div class="alert alert-success alert-dismissable fade in copo-alert-message" style="background-image: none; border: none;">\n' +
-      '            <span class="webpop-content-div alert-message"></span>\n' +
-      '        </div>'
-  );
-
-  return alert.clone();
-}
-
 /**
  * Returns a cloned inline image loader element (an animated GIF `loading.gif`)
  * wrapped in an `.input-group` span, suitable for embedding next to input fields.
  *
  * @returns {jQuery} A cloned jQuery loader element.
  */
-function get_ajax_loader() {
-  let loader = $(
-    '<span class="input-group">\n' +
-      '                    <img style="height: 24px; margin-left:5px;" src="/static/assets/img/loading.gif"></span>'
-  );
-
-  return loader.clone();
-}
-
 /**
  * Builds and returns a cloned collapsible panel structure used throughout COPO
  * component pages (`.panel-dtables` variant with `.copo-details-coll` collapse region
@@ -4005,34 +2862,6 @@ function get_ajax_loader() {
  *
  * @returns {jQuery} A cloned jQuery element containing the panel.
  */
-function get_collapsible_panel() {
-  let panel = $(
-    '<div class="panel-group" style="margin-top: 15px;">\n' +
-      '        <div class="panel panel-dtables">\n' +
-      '            <div class="panel-heading" style="background-image: none; border: none;">\n' +
-      '                <h4 class="panel-title">\n' +
-      '                    <div class="row">\n' +
-      '                        <div class="col-sm-8 col-md-8 col-lg-8 copo-details-header"></div>\n' +
-      '                        <div class="col-sm-2 col-md-2 col-lg-2 pull-right">\n' +
-      '                            <div class="pull-right">\n' +
-      '                                <i data-toggle="collapse" href="" class="fa fa-plus text-primary copo-details-icon"\n' +
-      '                                   style="cursor: pointer; display: block;"\n' +
-      '                                   aria-hidden="true"></i>\n' +
-      '                            </div>\n' +
-      '                        </div>\n' +
-      '                    </div>\n' +
-      '                </h4>\n' +
-      '            </div>\n' +
-      '            <div id="" class="panel-collapse collapse copo-details-coll">\n' +
-      '                <div class="panel-body pbody"></div>\n' +
-      '            </div>\n' +
-      '        </div>\n' +
-      '    </div>'
-  );
-
-  return panel.clone();
-}
-
 // ═══ COMPONENT DROPDOWN MENU ══════════════════════════════════════════════════
 
 /**
@@ -4405,73 +3234,3 @@ function resetValues() {
  * MutationObserver that syncs the `in` class with the element's display state
  * so Bootstrap fade transitions work correctly.
  */
-function moveComponentInfoToTabContent() {
-  // Ensure that component info alerts are displayed with
-  // the other alerts in the sidebar info tab
-  const $container = $('#componentInfoContainer');
-  const $tab = $('#copo-sidebar-info .panel-body');
-
-  if (!$container.length || !$tab.length) return;
-
-  // Move all children of the block into the tab
-  const $children = $container.children().appendTo($tab);
-
-  // Remove the now-empty container
-  $container.remove();
-
-  $children.each(function () {
-    const $child = $(this);
-    // Add dismissible class if missing
-    if (!$child.hasClass('alert-dismissible')) {
-      $child.addClass('alert-dismissible fade');
-    }
-
-    // Add close button if missing
-    if (!$child.find('.close').length) {
-      const $closeBtn = $('<button>', {
-        type: 'button',
-        class: 'close',
-        'aria-label': 'Close',
-        html: '<span aria-hidden="true">&times;</span>',
-      });
-
-      $closeBtn.on('click', function (e) {
-        // Prevent Bootstrap default removal
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        // Empty content then hide alert
-        $child.find('.alert-message').empty();
-        $child.hide().removeClass('in');
-      });
-      $child.prepend($closeBtn);
-    }
-
-    // Wrap text nodes in alert-message span
-    $child
-      .contents()
-      .filter(function () {
-        return this.nodeType === 3; // text nodes
-      })
-      .wrap('<span class="alert-message"></span>');
-
-    // Observe style changes to add/remove 'in' class for fade effect
-    const observer = new MutationObserver((mutationsList) => {
-      mutationsList.forEach((mutation) => {
-        if (mutation.attributeName === 'style') {
-          const display = $child.css('display');
-          if (display !== 'none') {
-            $child.addClass('in');
-          } else {
-            $child.removeClass('in');
-          }
-        }
-      });
-    });
-
-    // $child.data('inClassObserverInstance', observer);
-    observer.observe($child[0], {
-      attributes: true,
-      attributeFilter: ['style'],
-    });
-  });
-}

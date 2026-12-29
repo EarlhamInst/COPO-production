@@ -20,16 +20,6 @@ class ZenodoDeposition:
             method=f"/deposit/depositions/{_id}", params=deposition
         )
 
-    """
-    def upload_files(self, _id, files , bytesstring=None): 
-        file_data = {}
-        for file in files: 
-            file_data[os.path.basename(file)] =  open(file, 'rb')
-        if bytesstring:
-            file_data["manifest"] = bytesstring
-        return ZenodoClient().do_post(method=f"/deposit/depositions/{_id}/files",  files=file_data )
-    """
-
     def upload_files(self, bucket_link, files, bytesstring=None):
         for file in files:
             file_data = {}

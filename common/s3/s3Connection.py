@@ -67,21 +67,6 @@ class S3Connection:
         logger.debug(msg=response['Buckets'])
         return response["Buckets"]
 
-    '''
-    def list_objects(self, bucket):
-        try:
-            response = self.s3_client.list_objects(Bucket=bucket)
-        except Exception as e:
-            Logger().exception(e)
-            return False
-        try:
-            contents = response["Contents"]
-        except KeyError as e:
-            # empty buckets have no 'Contents' fields
-            return list()
-        return contents
-    '''
-
     def list_objects(self, bucket):
         return self._get_all_s3_objects(Bucket=bucket)
 

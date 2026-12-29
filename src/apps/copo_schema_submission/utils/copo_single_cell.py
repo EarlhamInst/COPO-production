@@ -64,7 +64,7 @@ def get_column_title(column_name):
     '''
     The title of a table column from its name. A name that ends with a
     repository gets the repository's label
-    e.g. 'status_ckan' -> 'Status for CKAN' and 'study_accession_ena' ->
+    e.g. 'status_ena' -> 'Status for ENA' and 'study_accession_ena' ->
     'Study Accession for ENA'. Other names are title-cased, with 'ID' in
     capitals e.g. 'study_id' -> 'Study ID'.
     '''
@@ -134,11 +134,6 @@ def generate_singlecell_record(
         {}
     )  # {component_name: [repository_names]} — which repos each component submits to
 
-    """
-    profile = Profile().get_record(profile_id)
-    if not profile:
-        return dict(dataSet=data_set, columns=columns, components=list(columns.keys()))
-    """
     studies = []
     # Resolve schema_name from the study record if not explicitly provided
     if not schema_name:
@@ -656,18 +651,6 @@ def _delete_child_component_data(
                     to_be_delete_child_component_data_df,
                     child_schema,
                 )
-                '''
-                child_schema_df = pd.DataFrame.from_records(child_schema)
-                child_schema_file_df = child_schema_df.loc[child_schema_df["term_type"] == "file", "term_name"]
-                if not child_schema_file_df.empty:
-                    filelist = []
-                    fileslist = to_be_delete_child_component_data_df[child_schema_file_df.values.tolist()]
-                    for files in fileslist:
-                        filelist.extend(list(filter(None, files)))
-                    if filelist:
-                        #delete the files
-                        DataFile().get_collection_handle().delete_many({"profile_id":singlecell_data["profile_id"], "file_name": {"$in": filelist}})        
-                '''
                 # Remove the deleted rows from the DataFrame and update singlecell_data in place
                 child_component_data_df = child_component_data_df.drop(
                     child_component_data_df[
@@ -924,27 +907,6 @@ def delete_singlecell_records(
             )
 
     return {"status": "success", "message": "Record deleted successfully!"}
-
-
-"""
-def submit_singlecell_ena(profile_id, target_ids, target_id,checklist_id, study_id):
-    if target_id:
-        target_ids = [target_id]
-
-    if not target_ids:
-        return dict(status='error', message="Please select one or more records to submit!")
-
-    user = ThreadLocal.get_current_user()
-    dt = get_datetime()
-
-    sub = Submission().get_collection_handle().find_one(
-        {"profile_id": profile_id, "deleted": get_not_deleted_flag()})
-
-    if not sub:
-        return dict(status='error', message="Please contact System Support Error 10211!")
-    
-    return dict(status='error', message="Not Implement.")        
-"""
 
 
 def query_submit_result(profile_id, study_id, schema_name, repository="ena"):
@@ -1584,84 +1546,4 @@ def update_submission_pending():
 
 def make_snapshot(profile_id, target_ids, target_id, checklist_id, study_id):
     """Export a singlecell record to a manifest snapshot file. NOT YET IMPLEMENTED."""
-    """
-    if target_id:
-        target_ids = [target_id]
-
-    if not target_ids:
-        return dict(status='error', message="Please select one or more records to make snapshot!")
-
-    singlecell = SchemaRecords().get_collection_handle().find_one({"profile_id": profile_id, "deleted": get_not_deleted_flag(), "study_id" : study_id})
-    if not singlecell:
-        return dict(status='error', message="No record found.")
-        
-    #export singlecell record to manifest
-
-    #update snapshot version of the singlecell record
-    bytesstring = BytesIO()
-    schemas = Schemas().get_collection_handle().find_one({"name": singlecell["schema_name"]})
-    SingleCellSchemasHandler().write_manifest(singlecell_schema=schemas, checklist_id=singlecell["checklist_id"], singlecell=singlecell, file_path=bytesstring)
-
-    with open("my_file.txt", "wb") as binary_file:
-        binary_file.write(bytesstring.getvalue())
-    """
     return {"status": "error", "message": "Not Implemented yet."}
-
-
-def get_snapshot_file(profile_id, study_id, snapshot_version):
-    """
-    Get the snapshot filename for a single cell study.
-    The filename is in the format: study_id_snapshot_version_snapshot.xlsx
-    """
-    return f"{study_id}_snapshot_{snapshot_version}.xlsx"
-
-
-"""
-class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
-    def __init__(self, profile_id, run_accession_number_map, data_map=dict(), columns=dict(), ena_file_transfer_map=dict()):
-        self.profile_id = profile_id
-        self.run_accession_number_map = run_accession_number_map
-        self.data_map = data_map
-        self.ena_file_transfer_map = ena_file_transfer_map
-
-        super(_GET_ENA_FILE_PROCESSING_STATUS, self).__init__() 
-
-    def run(self):
-        sent_2_frontend_every = 4000
-        #data = []
-        i = 0
-        #data = self.return_dict["dataSet"]
-        ecs_file_complete = []
-
-        for run_accession in self.run_accession_number_map.keys():
-            i += 1
-            file_processing_status = get_run_files_status(run_accession)
-            if file_processing_status:
-               #data.append({"run_accession":run_accession, "msg":file_processing_status})
-
-               row = self.data_map.get(self.run_accession_number_map.get(run_accession), dict())
-               row["ena_file_processing_status"] = file_processing_status
-               complete_cnt = file_processing_status.count("File archived")
-               if complete_cnt > 0:
-                   file_ids = row["DT_RowId"][4:].split("_")    #row_data["DT_RowId"] = "row_fileid1_fileid2"
-                   if complete_cnt == len(file_ids):
-                        for file_id in file_ids:
-                            ecs_location = self.ena_file_transfer_map.get(file_id, {}).get("ecs_location","")
-                            if ecs_location:
-                                ecs_file_complete.append(ecs_location)
-
-
-            if i == sent_2_frontend_every:                 
-               #notify_read_status(data={"profile_id": self.profile_id, "file_processing_status":data},  msg="", action="file_processing_status" )
-               notify_read_status(data={"profile_id": self.profile_id, "table_data" : list(self.data_map.values())},
-                        msg="Refreshing table for file processing status", action="file_processing_status", html_id="sample_info")
-               i = 0
-               #data=[]
-        if i>0:
-            #notify_read_status(data={"profile_id": self.profile_id, "file_processing_status":data},  msg="", action="file_processing_status" )
-            notify_read_status(data={"profile_id": self.profile_id, "table_data" : list(self.data_map.values())},
-                        msg="Refreshing table for file processing status", action="file_processing_status", html_id="sample_info")
-            
-        if ecs_file_complete:
-            EnaFileTransfer().complete_remote_transfer_status_by_ecs_path( ecs_locations=ecs_file_complete)
-"""

@@ -127,10 +127,6 @@ class RepositoryCredentialProvider(ABC):
 # --- storage (encrypted at rest) ------------------------------------------
 
 
-def _secret_field_names(provider: RepositoryCredentialProvider) -> set:
-    return {f.name for f in provider.fields if f.secret}
-
-
 def save_user_credentials(
     user, repo_key: str, values: dict, validate: bool = True
 ) -> tuple:

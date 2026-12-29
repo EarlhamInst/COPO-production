@@ -3,7 +3,7 @@
  */
 
 var olsURL = ''; // url of ols lookup for ontology fields
-var lookupsURL = ''; //lookup url for agrovoc labels
+var lookupsURL = ''; //url for looking up records, e.g. sample sources
 var copoSchemas = {};
 var copoFormsURL = '/copo/copo_forms/';
 var globalDataBuffer = {};
@@ -19,23 +19,6 @@ $(document).ready(function () {
   olsURL = $('#elastic_search_ajax').val();
   lookupsURL = $('#ajax_search_copo_local').val();
 
-  /*
-    //retrieve and set form resources
-    $.ajax({
-        url: copoFormsURL,
-        type: "POST",
-        headers: {'X-CSRFToken': csrftoken},
-        data: {
-            'task': 'resources'
-        },
-        success: function (data) {
-            copoSchemas = data.copo_schemas;
-        },
-        error: function () {
-            alert("Couldn't retrieve form resources!");
-        }
-    });
-    */
   //handle event for form calls
   $(document).on('click', '.new-form-call', function (e) {
     //call to generate form
@@ -79,14 +62,11 @@ var controlsMapping = {
   'copo-single-select': 'do_copo_single_select_ctrl',
   'copo-comment': 'do_copo_comment_ctrl',
   'copo-characteristics': 'do_copo_characteristics_ctrl_2',
-  'copo-environmental-characteristics': 'do_copo_characteristics_ctrl_2',
-  'copo-phenotypic-characteristics': 'do_copo_characteristics_ctrl_2',
   oauth_required: 'do_oauth_required',
   'copo-button-list': 'do_copo_button_list_ctrl',
   'copo-item-count': 'do_copo_item_count_ctrl',
   'date-picker': 'do_date_picker_ctrl',
   'date-picker-dtol': 'do_date_picker_dtol_ctrl',
-  'copo-duration': 'do_copo_duration_ctrl',
   'text-percent': 'do_percent_text_box',
   'copo-resolver': 'do_copo_resolver_ctrl',
   'copo-input-group': 'do_copo_input_group_ctrl',
@@ -532,15 +512,6 @@ function get_form_title(data) {
   }
 
   return formTitle;
-}
-
-function get_help_ctrl() {
-  var helpCtrl = $('<div/>', {
-    html: '<span style="padding:6px;">Help tips</span><input class="copo-help-chk" type="checkbox" name="helptips-chk">',
-    class: 'tips-switch-form-div form-group pull-right',
-  });
-
-  return helpCtrl;
 }
 
 function set_up_help_ctrl(ctrlName) {
@@ -1060,51 +1031,6 @@ var dispatchFormControl = {
     ctrlsDiv.append(selectCtrl);
 
     return get_form_ctrl(ctrlsDiv.clone(), formElem, elemValue);
-  },
-  do_copo_duration_ctrl: function (formElem, elemValue) {
-    var durationSchema = copoSchemas[formElem.control.toLowerCase()];
-
-    var ctrlsDiv = $('<div/>', {
-      class: 'ctrlDIV',
-    });
-
-    for (var i = 0; i < durationSchema.length; ++i) {
-      var mg = '';
-      if (i == 0) {
-        mg = '';
-      }
-      var fv = formElem.id + '.' + durationSchema[i].id.split('.').slice(-1)[0];
-
-      var sp = $('<div/>', {
-        // style: "display: inline-block; " + mg
-      });
-
-      var durationCtrlObject = get_basic_input(sp, durationSchema[i]);
-
-      durationCtrlObject.find(':input').each(function () {
-        //toni's comment
-        // if (this.id) {
-        //     this.id = fv + "." + this.id;
-        // }
-
-        //end toni's comment
-
-        if (this.id) {
-          this.id = fv;
-        }
-
-        //set placeholder text
-        if ($(this).hasClass('ontology-field')) {
-          $(this).attr('placeholder', durationSchema[i].label.toLowerCase());
-        }
-      });
-
-      ctrlsDiv.append(durationCtrlObject);
-    }
-
-    var output = get_form_ctrl(ctrlsDiv.clone(), formElem, elemValue);
-
-    return add_message_segment(output);
   },
   do_copo_characteristics_ctrl_2: function (formElem, elemValue) {
     var workingSchema = copoSchemas[formElem.control.toLowerCase()];
@@ -1901,12 +1827,6 @@ var dispatchFormControl = {
 
     return hiddenCtrl;
   },
-  do_oauth_required: function () {
-    return $('<a/>', {
-      href: '/rest/forward_to_figshare/',
-      html: 'Grant COPO access to your Figshare account',
-    });
-  },
   do_copo_button_list_ctrl: function (formElem, elemValue) {
     var ctrlsDiv = $('<div/>', {
       class: 'ctrlDIV',
@@ -2330,9 +2250,6 @@ var dispatchFormControl = {
 
     return add_message_segment(output);
   },
-  do_dataverse_author: function do_dataverse_author(formElem) {
-    alert('abc');
-  },
 };
 
 function create_attachable_component(formElem) {
@@ -2530,7 +2447,6 @@ function create_attachable_component(formElem) {
 
   var csrftoken = $.cookie('csrftoken');
   var referenced_field = formElem.ref || '';
-  var referenced_type = formElem.cg_type_name || ''; //mostly apply to cgcore types - to determine field constraint
 
   $.ajax({
     url: copoFormsURL,
@@ -2540,7 +2456,6 @@ function create_attachable_component(formElem) {
       task: 'form_and_component_records',
       component: formElem.option_component,
       referenced_field: referenced_field,
-      referenced_type: referenced_type,
     },
     success: function (data) {
       //generate controls and attach to form object
@@ -2575,7 +2490,6 @@ function create_attachable_component(formElem) {
               task: 'component_form_record',
               component: formElem.option_component,
               referenced_field: referenced_field,
-              referenced_type: referenced_type,
               action_type: 'cloning',
               target_id: $(this).val(),
             },
@@ -2679,34 +2593,6 @@ function form_label_ctrl(formElem) {
     }
   }
   return lblCtrl;
-}
-
-function do_array_ctrls(ctrlsDiv, counter, formElem) {
-  var addbtnDiv = $('<div/>', {
-    style: 'margin-top:2px;',
-    class: 'array-add-new-button-div',
-  });
-
-  var addBtn = $('<button/>', {
-    style: 'border-radius:0;',
-    class: 'btn btn-xs btn-success',
-    type: 'button',
-    html: '<i class="fa fa-plus-circle"></i> Add ' + formElem.label,
-    click: function (event) {
-      event.preventDefault();
-      ++counter;
-
-      get_element_clone(ctrlsDiv, counter).insertBefore(addbtnDiv);
-
-      //refresh controls
-      refresh_validator($(this).closest('form'));
-      refresh_tool_tips();
-    },
-  });
-
-  addbtnDiv.append(addBtn);
-
-  return addbtnDiv;
 }
 
 function get_element_clone(ctrlsDiv, counter) {
@@ -2891,31 +2777,6 @@ function resolve_ctrl_values_aux_1(ctrlObjectID, formElem, elemValue) {
   }
 
   return embedValue;
-}
-
-function get_basic_input(sp, formElem) {
-  var fv = formElem.id.split('.').slice(-1)[0];
-
-  var input = $('<input/>', {
-    type: 'text',
-    placeholder: formElem.placeholder,
-    id: fv,
-    name: fv,
-    class: 'form-control',
-  });
-  if (sp) {
-    $(sp).append(input);
-    return sp;
-  }
-  return input;
-}
-
-function get_basic_label(sp, formElem) {
-  var fv = formElem.id.split('.').slice(-1)[0];
-  var label = $('<label/>', {
-    for: fv,
-  }).html(formElem.label);
-  return label;
 }
 
 function get_ontology_span_2(ontologySpan, formElem) {

@@ -355,21 +355,9 @@ def publish_zendo(profile_id, deposition_id, singlecell):
             "message": f"{singlecell['study_id']} has been published to Zenodo.",
             "doi": deposition.get("doi", ""),
         }
-        """
-        notify_singlecell_status(data={"profile_id": singlecell["profile_id"]},
-            msg=f"{singlecell['study_id']} has been published to Zenodo.",
-            action="info",
-            html_id="submission_info")
-        """
     except Exception as e:
         msg = f"Cannot publish to zenodo: {str(e)}"
         logger.error(msg)
         logger.exception(e)
-        """
-        notify_singlecell_status(data={"profile_id": singlecell["profile_id"]},              
-            msg=msg,
-            action="error",
-            html_id="submission_info")
-        """
         result = {"status": "error", "message": msg}
     return result

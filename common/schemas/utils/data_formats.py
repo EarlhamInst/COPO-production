@@ -1,4 +1,3 @@
-import json
 import os
 import re
 
@@ -6,7 +5,6 @@ from django.conf import settings
 
 import common.lookup.lookup as lkup
 from common.schemas.utils import data_utils as d_utils
-from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
 
 
@@ -44,9 +42,6 @@ class DataFormats:
 
     # generates template for UI rendering
     def generate_ui_template(self):
-        # update cg core
-        CgCoreSchemas().process_schema()
-
         new_list = []
         json_files_handle = self.get_mapping_files()
 
@@ -270,42 +265,6 @@ class DataFormats:
                 and "option_values" not in elem_dict
             ):
                 elem_dict["option_values"] = list()
-
-    def update_original_resource(self):
-        """
-        writes generated elements to the respective (resource) mapping files
-        :return:
-        """
-        for ro in self.resource_objects:
-            prop_dict = list()
-            for p in ro["file_dict"]["properties"]:
-                prop_dict.append(
-                    [
-                        elem_dict
-                        for elem_dict in self.generated_controls
-                        if elem_dict['id'] == p['id']
-                    ][0]
-                )
-
-            ro["file_dict"]["properties"] = prop_dict
-
-            with open(ro["file_handle"], 'w') as f:
-                json.dump(ro["file_dict"], f)
-
-    def purify(self, out_dict):
-        for k, v in out_dict.items():
-            if isinstance(v, dict):
-                self.purify(v)
-            elif isinstance(v, list):
-                # de-duplicate fields list
-                new_list = v
-                found_list = []
-                for idx, val in enumerate(new_list):
-                    if val["id"] in found_list:
-                        del v[idx]
-                    else:
-                        found_list.append(val["id"])
-        return out_dict
 
     def namespace(self, element):
         match = re.search(r'\{(.+)\}', element.tag)

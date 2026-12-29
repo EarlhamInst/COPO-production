@@ -204,69 +204,6 @@ def copo_profile_index(request):
         return JsonResponse(output)
 
 
-"""
-@login_required
-def copo_profile_forms(request):
-    context = dict()
-    task = request.POST.get("task", str())
-
-    profile_id = request.session.get("profile_id", str())
-
-    if request.POST.get("profile_id", str()):
-        profile_id = request.POST.get("profile_id")
-        request.session["profile_id"] = profile_id
-
-    broker_da = BrokerDA(auto_fields=request.POST.get("auto_fields", dict()),
-                         component=request.POST.get("component", str()),
-                         context=context,
-                         profile_id=profile_id,
-                         target_id=request.POST.get("target_id", str()),
-                         user_email=request.POST.get("user_email", str()),
-                         visualize=request.POST.get("visualize", str()))
-
-    task_dict = dict(edit=broker_da.do_save_edit,
-                     delete=broker_da.do_delete,
-                     form=broker_da.do_form,
-                     resources=broker_da.do_form_control_schemas,
-                     save=broker_da.do_save_edit,
-                     user_email=broker_da.do_user_email,
-                     validate_and_delete=broker_da.validate_and_delete)
-
-    if task in task_dict:
-        context = task_dict[task]()
-
-    return JsonResponse(context, encoder=JsonEncoder)
-
-
-@login_required
-def copo_profile_visualise(request):
-    context = dict()
-
-    task = request.POST.get("task", str())
-
-    profile_id = request.session.get("profile_id", str())
-
-    context["quick_tour_flag"] = request.session.get("quick_tour_flag", True)
-    request.session["quick_tour_flag"] = context["quick_tour_flag"]  # for displaying tour message across site
-
-    broker_visuals = BrokerVisuals(context=context,
-                                   profile_id=profile_id,
-                                   request=request,
-                                   user_id=request.user.id,
-                                   component=request.POST.get("component", str()),
-                                   quick_tour_flag=request.POST.get("quick_tour_flag", False))
-
-    task_dict = dict(help_messages=broker_visuals.get_component_help_messages,
-                     profiles_counts=broker_visuals.do_profiles_counts,
-                     update_quick_tour_flag=broker_visuals.do_update_quick_tour_flag)
-
-    if task in task_dict:
-        context = task_dict[task]()
-
-    return JsonResponse(context, encoder=JsonEncoder)
-"""
-
-
 @login_required
 def delete_profile(request):
     profile_id = request.POST.get("target_id", "")

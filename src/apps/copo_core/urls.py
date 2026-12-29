@@ -38,7 +38,6 @@ urlpatterns = [
         views.resolve_submission_id,
         name="resolve_submission_id",
     ),
-    path('get_source_count/', views.get_source_count, name="get_source_count"),
     re_path(
         r'^ajax_search_copo_local/(?P<data_source>[a-zA-Z0-9,_]+)/$',
         views.search_copo_components,

@@ -1,7 +1,5 @@
 from django.urls import path
 
-# from web.apps.web_copo.file_server import BaseFileDownloadView  deprecated
-# from src.apps.web_copo.utils import annotation_handlers, template_handlers, EnaSpreadsheetParse
 from . import views
 
 app_name = 'copo_dtol_submission'

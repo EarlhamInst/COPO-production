@@ -260,12 +260,6 @@ def delete_ena_records(profile_id, target_ids=list(), target_id=None):
             for file_id in f["file_id"].split(","):
                 file_ids.remove(file_id) if file_id in file_ids else None
 
-    '''
-    for a in other_annotation_with_same_file:
-        for f in a.get("files", []):
-            file_ids.remove(f) if f in file_ids else None
-    '''
-
     if file_ids:
         DataFile(profile_id=profile_id).get_collection_handle().delete_many(
             {"_id": {"$in": [ObjectId(f) for f in file_ids]}}

@@ -110,15 +110,6 @@ class ProcessValidationQueue:
             else:
                 self.type = "DTOL"
             self.current_schema_version = settings.MANIFEST_VERSION.get(self.type, "")
-            """
-            try:
-                self.data = pandas.read_excel(self.sample_data, keep_default_na=False, na_values=lookup.NA_VALS)
-                #self.data = self.data.dropna(how='all')
-            except:
-                notify_frontend(data={"profile_id": self.profile_id}, msg="Failed to load manifest", action="info",
-                                html_id="sample_info")
-                return False
-            """
             notify_frontend(
                 data={"profile_id": self.profile_id},
                 msg="Loading",
@@ -128,11 +119,6 @@ class ProcessValidationQueue:
             )
 
             try:
-                # self.data = self.data.loc[:, ~self.data.columns.str.contains('^Unnamed')]
-                '''
-                for column in self.allowed_empty:
-                    self.data[column] = self.data[column].fillna("")
-                '''
                 # self.data = self.data.apply(lambda x: x.astype(str))
                 # self.data = self.data.apply(lambda x: x.str.strip())
 

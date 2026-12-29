@@ -58,35 +58,6 @@ user_token = get_env('WEBIN_USER').split("@")[0]
 ena_service = get_env('ENA_SERVICE')
 PORTAL_SEARCH_URL = get_env('ENA_PORTAL_SEARCH_URL')
 
-"""
-def upload_assembly_files(files):
-    assembly_path = Path(settings.MEDIA_ROOT) / "ena_assembly_files"
-    request = ThreadLocal.get_current_request()
-    profile_id = request.session["profile_id"]
-    these_assemblies = assembly_path / profile_id
-    if os.path.isdir(these_assemblies):
-        #todo maybe remove this depending on the decision if keeping the reports and about multiple assemblies per project
-        rmtree(these_assemblies)
-    these_assemblies.mkdir(parents=True)
-
-    write_path = Path(these_assemblies)
-    for f in files:
-        file = files[f]
-
-        file_path = Path(settings.MEDIA_ROOT) / "ena_assembly_files" / profile_id / file.name
-        with default_storage.open(file_path, 'wb+') as destination:
-            for chunk in file.chunks():
-                destination.write(chunk)
-
-        filename = os.path.splitext(file.name)[0].upper()
-
-    # save to session
-    request = ThreadLocal.get_current_request()
-    output = "done"
-    return output
-"""
-
-
 def validate_assembly(form, profile_id, assembly_id):
     # check assemblyname unique
     form["assemblyname"] = '_'.join(form["assemblyname"].split())
@@ -505,25 +476,6 @@ def process_assembly_pending_submission():
                 file_path=manifest_path, submission_type=submission_type
             )
 
-            """
-            test = ""
-            if "dev" in ena_service:
-                test = " -test "
-            #cli_path = "tools/reposit/ena_cli/webin-cli.jar"
-           
-            webin_cmd = f"java -Xmx6144m -jar {ENA_CLI} -username {user_token} -password '{pass_word}' {test} -context {submission_type} -manifest {str(manifest_path)} -validate -ascp"
-            Logger().debug(msg=webin_cmd)
-            #print(webin_cmd)
-            try:
-                output = subprocess.check_output(webin_cmd, stderr=subprocess.STDOUT, shell=True)
-                Logger().debug(output)
-                output = output.decode("ascii")
-                return_code = 0
-            except subprocess.CalledProcessError as cpe:
-                return_code = cpe.returncode
-                output = cpe.stdout
-                output = output.decode("ascii") + " ERROR return code " + str(return_code)
-            """
             Submission().update_assembly_submission(
                 sub_id=str(sub["_id"]), assembly_id=assembly_id
             )
