@@ -2,6 +2,8 @@
 
 These cover the two pure functions in that module. Everything else in it calls
 out to ENA, OLS or NCBI and belongs in a later batch with patched HTTP clients.
+
+To execute these tests, run: $ pytest test/unit/validators/test_validator_helpers.py
 """
 
 # Test suite for validator helper functions: validate_date, clean_str, and check_biocollection

@@ -14,6 +14,7 @@ import pytest
 from bson import ObjectId
 from lxml import etree
 
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import submission
 from src.apps.copo_profile import views as profile_views
 from src.apps.copo_read_submission.utils import ena_read_submission
@@ -133,6 +134,7 @@ def profile_release():
     submission_record = {
         '_id': 'sub1',
         'accessions': {'project': [{'accession': ACCESSION}]},
+        'ena_accounts': {ACCESSION: ena_accounts.account_of(None)},
     }
     with mock.patch.object(
         profile_views, 'Submission'
@@ -245,6 +247,7 @@ def reads():
     helper.collection_handle.find_one.side_effect = lambda *a, **k: {
         '_id': ObjectId(SUBMISSION_ID),
         'accessions': {'project': [{'accession': ACCESSION}]},
+        'ena_accounts': {ACCESSION: ena_accounts.account_of(None)},
     }
     with mock.patch.object(
         ena_read_submission, 'EnaSubmissionHelper', return_value=helper

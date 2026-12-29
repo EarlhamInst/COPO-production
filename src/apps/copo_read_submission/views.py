@@ -14,14 +14,14 @@ import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile, EnaChecklist
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
-from common.dal.submission_da import Submission
+from common.dal.submission_da import Submission, current_submitter
 from common.repositories.ena import taxonomy as ena_taxonomy
 from common.repositories.ena.checklists import (
     EnaChecklistSpreadsheet,
     write_manifest,
 )
 from common.s3.checksum import verify_s3_checksums
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import (
     get_datetime,
@@ -586,6 +586,7 @@ def save_ena_records(request):
 
     sub["complete"] = "false"
     sub["user_id"] = uid
+    sub.update(current_submitter())
     # sub["bundle_meta"] = existing_bundle_meta
     # sub["bundle"] = existing_bundle
     sub["manifest_submission"] = 1

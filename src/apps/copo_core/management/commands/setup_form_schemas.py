@@ -3,7 +3,6 @@ Sets up the forms in COPO's own pages, such as the profile and publication
 forms.
 '''
 
-
 from django.core.management.base import BaseCommand
 
 from common.dal.copo_base_da import DataSchemas

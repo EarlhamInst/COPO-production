@@ -1,7 +1,7 @@
 '''
-Test the ERGA submission workflows such as the sample manifest submission, 
-sample manager approval of submitted samples then the reads, assemblies, 
-barcodes and sequence annotations submissions (which require samples to 
+Test the ERGA submission workflows such as the sample manifest submission,
+sample manager approval of submitted samples then the reads, assemblies,
+barcodes and sequence annotations submissions (which require samples to
 be submitted first).
 
 Each test adds its samples so, any of them can be run independently. Tests
@@ -10,6 +10,10 @@ marked as `external` will submit to ENA's test service.
 Apart from the sample manifest type used and the permit files,
 this test case applies to ASG and DTOL submission workflows as well.
 They were excluded to avoid duplication of individual tests.
+
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_erga_project_submissions.py
+Add `--headed` to run them live i.e. see the tests live.
+Add `-e` to include the tests marked `external`.
 '''
 
 import gzip
@@ -93,7 +97,9 @@ def test_valid_manifest_can_be_submitted(
     assert erga_profile.get_samples() == []
 
 
-def test_invalid_manifest_is_rejected(page: Page, erga_profile, manifest):
+def test_invalid_manifest_is_rejected(
+    page: Page, ena_dev_sandbox, erga_profile, manifest
+):
     path = manifest.write(SPECIMEN_ID='WRONG_PREFIX_1')
     upload_erga_manifest(page, erga_profile, path)
 
@@ -176,6 +182,27 @@ def test_new_manifest_creates_samples(
     assert {s['status'] for s in samples} == {'pending'}
 
 
+# -- Test ERGA sample images --
+
+
+def test_sample_images_can_be_viewed(page: Page, erga_profile, manifest):
+    erga_profile.add_samples(manifest.write())
+    specimen_id = manifest.specimen_ids[0]
+    file_name = erga_profile.add_sample_image(specimen_id)
+
+    page.goto(f'/copo/copo_sample/view/{erga_profile.id}/sample')
+    page.wait_for_load_state('networkidle')
+    dismiss_tour_if_present(page)
+    page.locator('#sample_table tbody tr', has_text=specimen_id).click()
+    page.click('.copo-dt[data-action="view-images"]')
+
+    image = page.locator('#imageModal img')
+    expect(image).to_have_count(1)
+    expect(image).to_have_attribute('src', f'/media/sample_images/{file_name}')
+    # The width is 0 if the browser couldn't load the image
+    expect(image).to_have_js_property('naturalWidth', 1)
+
+
 # -- Test ERGA sample manifest approval workflow --
 
 
@@ -198,11 +225,18 @@ def sample_rows(page, manifest):
 def select_all_samples(page, manifest):
     count = len(manifest.specimen_ids)
     expect(sample_rows(page, manifest)).to_have_count(count, timeout=30000)
-    # Clicking a profile reloads its samples more than once, which clears the
-    # selection. Wait for that to end before selecting them.
+    # Clicking a profile reloads its samples more than once and each reload
+    # clears the selection. `networkidle` can be reached between two reloads
+    # when the server is slow so, select them again if a reload cleared them.
     page.wait_for_load_state('networkidle')
-    page.click('.select-all')
     checked = sample_rows(page, manifest).locator('.form-check-input:checked')
+    for _ in range(3):
+        page.click('.select-all')
+        try:
+            expect(checked).to_have_count(count, timeout=5000)
+            return
+        except AssertionError:
+            page.wait_for_load_state('networkidle')
     expect(checked).to_have_count(count)
 
 

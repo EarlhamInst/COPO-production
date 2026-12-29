@@ -105,7 +105,7 @@ def register_assembly(tmp_path):
                     columns=['assembly_id', 'assembly_file_type', 'assembly_file'],
                 ),
                 parent_map={'assembly_file': {'assembly': 'assembly_id'}},
-                singlecell_id='singlecell1',
+                schema_record_id='singlecell1',
             )
             return mock.Mock(
                 result=result,

@@ -8,7 +8,7 @@ so, don't remove it. Without it, submissions and file transfers
 to ENA fail with
 "No credential provider registered for repository 'ena'".
 
-To execute this test, run: $ pytest test/unit/ena_utils/test_ena_credentials_registered.py
+To execute these tests, run: $ pytest test/unit/ena_utils/test_ena_credentials_registered.py
 '''
 
 import subprocess

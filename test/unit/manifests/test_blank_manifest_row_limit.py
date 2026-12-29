@@ -4,6 +4,8 @@ A profile type can limit a blank sample manifest's rows (see
 `ProfileTypeHooks.get_blank_sample_manifest_row_limit`), e.g. to the number
 of samples left to upload. Only that many rows below the separator row can be
 filled in: the rows below them are locked and greyed out.
+
+To execute these tests, run: $ pytest test/unit/manifests/test_blank_manifest_row_limit.py
 '''
 
 from io import BytesIO

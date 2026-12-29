@@ -1,4 +1,7 @@
-'''Unit tests for calling ENA without the Webin password on a command line.'''
+'''Unit tests for calling ENA without the Webin password on a command line.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_ena_requests.py
+'''
 
 from unittest import mock
 

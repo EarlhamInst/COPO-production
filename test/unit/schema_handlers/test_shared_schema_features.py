@@ -8,6 +8,8 @@
 - Each manifest has a hidden worksheet with the checklist it was made for
   and an uploaded manifest made for another checklist is rejected.
 - The field that a blank manifest writes each sample's name to.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_shared_schema_features.py
 '''
 
 from io import BytesIO
@@ -26,9 +28,9 @@ from common.schemas.schema_handlers.base import (
     SchemaHandler,
 )
 from common.schemas.schema_handlers.update import update_all_schemas
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SingleCellSchemasHandler,
-    SinglecellschemasSpreadsheet,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaHandler,
+    DefaultSchemaSpreadsheet,
 )
 from test.unit.manifests.test_singlecell_manifest_layout import (
     CHECKLIST_ID,
@@ -136,7 +138,7 @@ def test_a_schema_that_fails_to_update_does_not_stop_the_others():
 
 def write_manifest():
     file = BytesIO()
-    SingleCellSchemasHandler().write_manifest(
+    DefaultSchemaHandler().write_manifest(
         SINGLECELL_SCHEMA, checklist_id=CHECKLIST_ID, file_path=file
     )
     file.seek(0)
@@ -160,10 +162,10 @@ def load(file, checklist_id):
         profile_id='p1',
         schema_name=SINGLECELL_SCHEMA['name'],
         checklist_id=checklist_id,
-        component='singlecell',
+        component='schema_records',
     )
     with mock.patch.object(base, 'ThreadLocal'), mock.patch.object(
-        base, 'notify_singlecell_status'
+        base, 'notify_schema_status'
     ) as notify, mock.patch.object(
         Schemas, 'get_collection_handle'
     ) as get_collection_handle, mock.patch.object(
@@ -179,7 +181,7 @@ def load(file, checklist_id):
             'enums': SINGLECELL_SCHEMA['enums'],
             'components': {},
         }
-        loaded = SinglecellschemasSpreadsheet(**spreadsheet_kwargs).load_manifest('xls')
+        loaded = DefaultSchemaSpreadsheet(**spreadsheet_kwargs).load_manifest('xls')
     errors = [
         c.kwargs['msg'] for c in notify.call_args_list if c.kwargs['action'] == 'error'
     ]
@@ -198,14 +200,14 @@ def test_a_manifest_made_for_another_checklist_is_rejected():
     loaded, errors = load(write_manifest(), OTHER_CHECKLIST_ID)
 
     assert loaded is False
-    assert SinglecellschemasSpreadsheet.messages['incorrect_manifest'] in errors[0]
+    assert DefaultSchemaSpreadsheet.messages['incorrect_manifest'] in errors[0]
 
 
 # --- Blank manifests ---
 
 
 def test_blank_manifests_write_sample_names_to_the_sample_identifier_by_default():
-    handler = SingleCellSchemasHandler()
+    handler = DefaultSchemaHandler()
 
     with mock.patch.object(
         Schemas, 'get_identifier_map', return_value={'sample': 'sample_id'}
@@ -214,7 +216,7 @@ def test_blank_manifests_write_sample_names_to_the_sample_identifier_by_default(
 
 
 def test_a_schema_can_write_sample_names_to_another_field():
-    class OtherHandler(SingleCellSchemasHandler):
+    class OtherHandler(DefaultSchemaHandler):
         sample_name_field = 'specimen_name'
 
     assert OtherHandler().get_sample_name_field({}) == 'specimen_name'

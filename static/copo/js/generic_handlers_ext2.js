@@ -239,7 +239,7 @@ function place_task_buttons(componentMeta) {
     componentMeta.submission_repository.forEach(function (item) {
       button_types = ['submit', 'publish'];
       button_types.forEach(function (button_type) {
-        action_button_name = button_type + '_singlecell_single_' + item;
+        action_button_name = button_type + '_schema_records_single_' + item;
         // Do not show buttons that are already within the component's `recordActions` buttons
         if (componentMeta.recordActions.includes(action_button_name)) return;
 
@@ -301,6 +301,15 @@ function do_crud_action_feedback(meta) {
   // Ensure the sidebar shows the info tab and route to the log pane.
   trigger_global_notification();
   displayAlert(alertType, meta.message);
+}
+
+function boldQuotedText(message) {
+  // 'Text in single quotes' becomes <strong>Text in single quotes</strong>.
+  // NB: Apostrophes (e.g. profile's, can't, samples') are left alone.
+  return String(message ?? '').replace(
+    /(?<!\w)'([^'\n]+?)'(?!\w)/g,
+    '<strong>$1</strong>'
+  );
 }
 
 function format_feedback_message(message, messageClass, messageTitle) {

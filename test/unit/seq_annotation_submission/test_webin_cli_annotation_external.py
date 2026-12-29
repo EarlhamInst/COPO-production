@@ -15,8 +15,9 @@ ENA discards test submissions after 24 hours.
 Requirements: java, tools/reposit/ena_cli/webin-cli.jar and the WEBIN_USER
 and WEBIN_USER_PASSWORD environment variables (or their *_FILE variants).
 
-These are opt-in. A plain `pytest` skips them; run them with:
-    $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
+These are opt-in. A plain `pytest` skips them.
+
+To execute these tests, run: $ pytest test/unit/seq_annotation_submission/test_webin_cli_annotation_external.py -m external -s
 '''
 
 import gzip
@@ -34,7 +35,7 @@ from common.repositories.ena import submission
 from common.repositories.ena.upload.webin_upload_area import (
     webin_cli_test_upload_folder,
 )
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation
 from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
     delete_uploads_afterwards,
 )
@@ -149,7 +150,7 @@ def write_gff3(gff3_path, work_dir):
 
 @pytest.fixture
 def run_copo_submission(tmp_path, delete_uploads_afterwards):
-    '''Run EnaAnnotation.submit_decoupled_annotation with real Webin-CLI.
+    '''Run ena_annotation.submit_decoupled_annotation with real Webin-CLI.
 
     Returns a function taking (gca, gff3_path) and returning what happened:
     the Webin-CLI calls made, and the accession or error COPO saved.
@@ -169,7 +170,7 @@ def run_copo_submission(tmp_path, delete_uploads_afterwards):
         }
         if ALSO_SUBMIT:
             # Webin-CLI uploads the GFF3 on -submit, in a folder named after the
-            # manifest NAME, which EnaAnnotation builds as '<title>_<id>'
+            # manifest NAME, which ena_annotation builds as '<title>_<id>'
             name = f"{seq_annotation['title']}_{annotation_id}"
             delete_uploads_afterwards.append(
                 webin_cli_test_upload_folder('annotation', name)
@@ -198,20 +199,20 @@ def run_copo_submission(tmp_path, delete_uploads_afterwards):
         ), mock.patch.object(
             submission.EnaSubmissionHelper, 'run_webin_cli', run_webin_cli
         ), mock.patch.object(
-            EnaAnnotation, 'logger'
+            ena_annotation, 'logger'
         ), mock.patch.object(
-            EnaAnnotation, 'notify_annotation_status'
+            ena_annotation, 'notify_annotation_status'
         ), mock.patch.object(
-            EnaAnnotation, 'Submission'
+            ena_annotation, 'Submission'
         ), mock.patch.object(
-            EnaAnnotation, 'DataFile'
+            ena_annotation, 'DataFile'
         ) as data_file, mock.patch.object(
-            EnaAnnotation, 'SequenceAnnotation'
+            ena_annotation, 'SequenceAnnotation'
         ) as seq_annotation_da:
             data_file.return_value.get_record.return_value = {
                 'file_location': str(gff3)
             }
-            EnaAnnotation.submit_decoupled_annotation(seq_annotation, sub)
+            ena_annotation.submit_decoupled_annotation(seq_annotation, sub)
 
         work_dir = tmp_path / 'ena_annotation_files' / sub['profile_id'] / annotation_id
         da = seq_annotation_da.return_value

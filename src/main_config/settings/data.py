@@ -249,12 +249,12 @@ COPO_SCHEMA_URL = {
     ),
     'COPO_IMAGE_REMBI': _copo_schema(
         'COPO_IMAGE_REMBI',
-        'images/rembi_image_schema_main',
+        'images/rembi/rembi_image_schema_main',
         api_manifest_type='rembi_images',
     ),
     'COPO_IMAGE_STX_FISH': _copo_schema(
         'COPO_IMAGE_STX_FISH',
-        'images/stx_fish_image_schema_main',
+        'images/stx_fish/stx_fish_image_schema_main',
         api_manifest_type='stx_fish_images',
     ),
     'COPO_READ': _copo_schema(
@@ -266,10 +266,6 @@ COPO_SCHEMA_URL = {
 # spreadsheet schema in `COPO_SCHEMA_URL`
 # e.g. '/copo/schemas/<component>/<profile_id>/'
 SCHEMA_SUBMISSION_URL_PREFIX = 'copo/schemas/'
-
-# Older URL prefix is still routed so that existing links
-# and JSON-LD term URIs work
-SCHEMA_SUBMISSION_LEGACY_URL_PREFIX = 'copo/copo_single_cell/'
 
 
 # -- Data files and housekeeping --

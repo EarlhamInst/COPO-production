@@ -7,10 +7,11 @@ from common.dal.copo_da import DataFile, EnaChecklist, EnaFileTransfer
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
-from common.dal.submission_da import Submission
-from common.repositories.ena.reports import get_run_files_status
+from common.dal.submission_da import Submission, current_submitter
+from common.repositories.ena.reports import account_login, get_run_files_status
+from common.repositories.ena.upload.file_transfer import assign_files_to_account
 from common.s3.checksum import verify_s3_checksums
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils.helpers import get_datetime, get_not_deleted_flag
 from common.utils.logger import logger
@@ -138,9 +139,11 @@ def submit_read(profile_id, target_ids=list(), target_id=None, checklist_id=None
                 "complete": "false",
                 "date_modified": dt,
                 "updated_by": str(user.id),
+                **current_submitter(),
             },
         },
     )
+    assign_files_to_account(str(sub["_id"]), file_ids)
 
     for id in paired_file_ids:
         Sample(profile_id=profile_id).get_collection_handle().update_one(
@@ -425,7 +428,14 @@ def generate_read_record(profile_id=str(), checklist_id=str()):
 
     submission = Submission().get_all_records_columns(
         filter_by={"profile_id": profile_id, "repository": "ena"},
-        projection={"_id": 1, "name": 1, "accessions": 1},
+        projection={
+            "_id": 1,
+            "name": 1,
+            "accessions": 1,
+            "submitter": 1,
+            "credential_source": 1,
+            "ena_accounts": 1,
+        },
     )
     if not submission:
         return dict(dataSet=[], columns=columns)
@@ -529,6 +539,7 @@ def generate_read_record(profile_id=str(), checklist_id=str()):
             run_accession_number_map=run_accession_number_map,
             data_map=data_map,
             ena_file_transfer_map=ena_file_transfer_map,
+            login=account_login(submission[0]),
         )
         thread.start()
 
@@ -543,7 +554,9 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
         data_map=dict(),
         columns=dict(),
         ena_file_transfer_map=dict(),
+        login=None,
     ):
+        self.login = login or dict()
         self.profile_id = profile_id
         self.run_accession_number_map = run_accession_number_map
         self.data_map = data_map
@@ -560,7 +573,7 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
 
         for run_accession in self.run_accession_number_map.keys():
             i += 1
-            file_processing_status = get_run_files_status(run_accession)
+            file_processing_status = get_run_files_status(run_accession, **self.login)
             if file_processing_status:
                 # data.append({"run_accession":run_accession, "msg":file_processing_status})
 

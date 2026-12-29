@@ -64,7 +64,9 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
     taxinfo = None
 
     if by not in ("id", "binomial"):
-        errors.append(MESSAGES['validation_msg_not_submittable_taxon'].format(taxon_id=taxon))
+        errors.append(
+            MESSAGES['validation_msg_not_submittable_taxon'].format(taxon_id=taxon)
+        )
         return errors, taxinfo
 
     try:
@@ -117,6 +119,8 @@ def check_taxon_ena_submittable(taxon, is_binomial_required=True, by="id"):
                 + taxon
             )
         except (NameError, AttributeError):
-            errors.append(MESSAGES['validation_msg_not_submittable_taxon'].format(taxon_id=taxon))
+            errors.append(
+                MESSAGES['validation_msg_not_submittable_taxon'].format(taxon_id=taxon)
+            )
 
     return errors, taxinfo

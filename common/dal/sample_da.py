@@ -156,7 +156,7 @@ class Source(DAComponent):
             have to set the `public_name` value to an empty string first.
 
             See the "remove public name if specimen_id / taxon_id changes" logic
-            in the `update_records` function in `Dtol_Spreadsheet.py`.
+            in the `update_records` function in `dtol_spreadsheet.py`.
             '''
 
             condition['public_name'] = {'$in': ['', None]}
@@ -419,7 +419,7 @@ class Sample(DAComponent):
             have to set the `public_name` value to an empty string first.
 
             See the "remove public name if specimen_id / taxon_id changes" logic
-            in the `update_records` function in `Dtol_Spreadsheet.py`.
+            in the `update_records` function in `dtol_spreadsheet.py`.
             '''
 
             condition['public_name'] = {'$in': ['', None]}

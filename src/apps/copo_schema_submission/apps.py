@@ -6,28 +6,31 @@ class CopoSchemaSubmissionConfig(AppConfig):
     name = 'src.apps.copo_schema_submission'
 
     def ready(self):
-        # Schemas use the single-cell classes and store their records in the
+        # Schemas use the default classes and store their records in the
         # single-cell records collection unless they register their own
         from common.schemas.schema_handlers.registry import (
             register_default_schema_classes,
             register_schema_classes,
         )
 
-        from .utils.SingleCellSchemasHandler import (
-            SingleCellSchemasHandler,
-            SinglecellschemasSpreadsheet,
+        from .utils.default_schema_classes import (
+            DefaultSchemaHandler,
+            DefaultSchemaSpreadsheet,
         )
 
         register_default_schema_classes(
-            handler=SingleCellSchemasHandler,
-            spreadsheet=SinglecellschemasSpreadsheet,
+            handler=DefaultSchemaHandler,
+            spreadsheet=DefaultSchemaSpreadsheet,
             records_component='singlecell',
         )
 
         # Built-in schemas without an app of their own that store their
         # records in their own collection. A schema with its own app
-        # registers it there instead (e.g. `EI_EDP` in `ei_edp/apps.py`)
-        for schema_name, records_component in BUILT_IN_SCHEMA_RECORDS_COMPONENTS.items():
+        # registers it there instead
+        for (
+            schema_name,
+            records_component,
+        ) in BUILT_IN_SCHEMA_RECORDS_COMPONENTS.items():
             register_schema_classes(schema_name, records_component=records_component)
 
 

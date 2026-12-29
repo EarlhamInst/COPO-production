@@ -17,8 +17,9 @@ Requirements: java, ascp on PATH, tools/reposit/ena_cli/webin-cli.jar, and the
 WEBIN_USER and WEBIN_USER_PASSWORD environment variables (or their *_FILE
 variants). STUDY_ACCESSION and PRIMARY_ID must belong to that Webin account.
 
-This is opt-in. A plain `pytest` skips it; run it with:
-    $ pytest test/unit/ena_utils/test_webin_cli_aspera_external.py -m external -s
+This is opt-in. A plain `pytest` skips it.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_webin_cli_aspera_external.py -m external -s
 '''
 
 import gzip
@@ -122,7 +123,7 @@ def test_webin_cli_submits_with_aspera_upload(
     ).stdout.splitlines()
     print(f'\nascp on PATH: {shutil.which("ascp")}\n' + '\n'.join(ascp_version[:2]))
 
-    # Same 'title_id' form as EnaAnnotation, so the upload folder is
+    # Same 'title_id' form as ena_annotation, so the upload folder is
     # COPO_external_test_copo_test_aspera_<hex>, like the annotation test's
     name = f'COPO external test_copo_test_aspera_{uuid.uuid4().hex[:12]}'
     manifest = write_manifest(tmp_path, name)

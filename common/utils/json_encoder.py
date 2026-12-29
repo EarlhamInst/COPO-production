@@ -27,8 +27,8 @@ class JsonEncoder(json.JSONEncoder):
     '''Encodes the values that returns in JSON responses:
     `JsonResponse(data, encoder=JsonEncoder)`
 
-    The output is the same as that of 
-    `jsonpickle.encode(data, unpicklable=False)`, which it replaced, 
+    The output is the same as that of
+    `jsonpickle.encode(data, unpicklable=False)`, which it replaced,
     for dates, times, `ObjectId`, bytes and sets.
     '''
 

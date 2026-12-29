@@ -1,8 +1,7 @@
 import importlib
 import pkgutil
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-import pytz
 from asgiref.sync import sync_to_async
 from django.apps import apps
 from django.conf import settings
@@ -193,7 +192,7 @@ class ViewLock(models.Model):
         # method will throw error if lock already exists for url
         self.url = url
         self.user = get_current_user()
-        self.timeLocked = datetime.utcnow()
+        self.timeLocked = timezone.now()
         try:
             self.save()
             return True
@@ -214,14 +213,11 @@ class ViewLock(models.Model):
             return False
         if lock.user == get_current_user():
             # lock is owned by page requester, update timeLocked
-            lock.timeLocked = datetime.utcnow()
+            lock.timeLocked = timezone.now()
             lock.save()
             return False
         else:
-            if (
-                datetime.utcnow().replace(tzinfo=pytz.utc) - lock.timeLocked
-                > self.timeout
-            ):
+            if timezone.now() - lock.timeLocked > self.timeout:
                 # lock has expired
                 lock.delete()
                 self.lock_view(url=url)
@@ -343,6 +339,7 @@ class TitleButton(models.Model):
         TitleButton.objects.all().delete()
         return True
 
+
 class RecordActionButton(models.Model):
     class action_types(models.TextChoices):
         SINGLE = 'single', _("Single")
@@ -413,6 +410,7 @@ class RecordActionButton(models.Model):
         RecordActionButton.objects.all().delete()
         return True
 
+
 class Component(models.Model):
     class Meta:
         ordering = ['id']
@@ -481,6 +479,7 @@ class Component(models.Model):
     def remove_all_components(self):
         Component.objects.all().delete()
         return True
+
 
 class ProfileType(models.Model):
     class Meta:

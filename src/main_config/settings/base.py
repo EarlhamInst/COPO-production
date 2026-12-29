@@ -146,8 +146,8 @@ MIDDLEWARE = [
     'django_tools.middlewares.threadlocal.ThreadLocalMiddleware',
     'django_user_agents.middleware.UserAgentMiddleware',
     'compression_middleware.middleware.CompressionMiddleware',
-    'src.apps.copo_core.middlewares.LocksMiddleware.LocksMiddleware',
-    'src.apps.copo_core.middlewares.LogUncaughtExceptions.LogUncaughtExceptions',
+    'src.apps.copo_core.middlewares.locks_middleware.LocksMiddleware',
+    'src.apps.copo_core.middlewares.log_uncaught_exceptions.LogUncaughtExceptions',
     'allow_cidr.middleware.AllowCIDRMiddleware',
 ]
 

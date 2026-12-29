@@ -1,9 +1,9 @@
-'''Test data for the Tree of Life (ToL) profile tests. They cover the scenarios 
+'''Test data for the Tree of Life (ToL) profile tests. They cover the scenarios
 which use ERGA profiles (as well as ASG and DTOL).
 
 Samples and sample approvals are only created for associated profile types that the
-tests add themselves and that only the browser test user belongs to. Everyone 
-in a profile's associated types is emailed about a sample submission so 
+tests add themselves and that only the browser test user belongs to. Everyone
+in a profile's associated types is emailed about a sample submission so
 fictional sample managers are used in tests to be emailed.
 '''
 
@@ -33,6 +33,11 @@ ERGA_MANIFEST = os.path.join(TEST_FILES_DIR, 'ERGA_SAMPLE_MANIFEST_success_ei.xl
 DESCRIPTION = 'A description that is at least twenty characters long.'
 PERMIT_FILE_NAME = 'playwright_permit.pdf'
 SAMPLES_PER_MANIFEST = 2
+# A PNG image of one pixel
+IMAGE_BASE64 = (
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+    'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+)
 
 
 class ErgaManifest:
@@ -115,6 +120,7 @@ class ErgaProfile:
         self.approver_type = f'PLAYWRIGHT_APPROVER_{suffix}'
         self.other_type = f'PLAYWRIGHT_OTHER_{suffix}'
         self.id = None
+        self.image_names = []
 
     def create(self, needs_other_approval=False):
         run_django_shell(
@@ -152,6 +158,9 @@ class ErgaProfile:
             # Celery copies the data files of saved records to these folders
             f"shutil.rmtree(Path(settings.MEDIA_ROOT) / 'ena_assembly_files' / {self.id!r}, ignore_errors=True)\n"
             f"shutil.rmtree(Path(settings.LOCAL_UPLOAD_PATH) / {self.id!r}, ignore_errors=True)\n"
+            f"handle_dict['datafile'].delete_many({{'name': {{'$in': {self.image_names!r}}}}})\n"
+            f'for name in {self.image_names!r}:\n'
+            "    (Path(settings.MEDIA_ROOT) / 'sample_images' / name).unlink(missing_ok=True)\n"
         )
 
     def add_samples(self, manifest_path, status='pending'):
@@ -167,7 +176,7 @@ class ErgaProfile:
             'from common.dal.sample_da import Sample\n'
             'from common.schema_versions.lookup import dtol_lookups as lookup\n'
             'from common.utils.helpers import get_datetime\n'
-            'from src.apps.copo_dtol_upload.utils.Dtol_Spreadsheet import make_species_list\n'
+            'from src.apps.copo_dtol_upload.utils.dtol_spreadsheet import make_species_list\n'
             f'data = pandas.read_excel({manifest_path!r}, keep_default_na=False, na_values=lookup.NA_VALS)\n'
             "data = data.replace(np.nan, '').astype(str).apply(lambda column: column.str.strip())\n"
             'manifest_id = str(uuid.uuid4())\n'
@@ -243,6 +252,25 @@ class ErgaProfile:
 
     def upload_data_files(self, files):
         upload_data_files(self.id, files)
+
+    def add_sample_image(self, specimen_id):
+        # Saves an image the way DtolSpreadsheet does when images are uploaded
+        # with a manifest. Returns its file name.
+        file_name = f'{specimen_id}-1.png'
+        self.image_names.append(file_name)
+        run_django_shell(
+            'import base64\n'
+            'from pathlib import Path\n'
+            'from django.conf import settings\n'
+            'from common.dal.collections import handle_dict\n'
+            "folder = Path(settings.MEDIA_ROOT) / 'sample_images'\n"
+            'folder.mkdir(parents=True, exist_ok=True)\n'
+            f'(folder / {file_name!r}).write_bytes(base64.b64decode({IMAGE_BASE64!r}))\n'
+            "handle_dict['datafile'].insert_one({\n"
+            f"    'name': {file_name!r}, 'profile_id': {self.id!r},\n"
+            f"    'file_location': str(Path(settings.MEDIA_URL) / 'sample_images' / {file_name!r})}})\n"
+        )
+        return file_name
 
     def get_records(self, component):
         return query_django_shell(

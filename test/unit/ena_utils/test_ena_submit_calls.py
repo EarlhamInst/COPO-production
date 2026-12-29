@@ -12,12 +12,15 @@ from unittest import mock
 
 import pytest
 
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import submission
-from src.apps.copo_assembly_submission.utils import EnaAssembly
-from src.apps.copo_barcoding_submission.utils import EnaTaggedSequence as tagged_seq
-from src.apps.copo_dtol_submission.utils import Dtol_Submission as dtol
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation as annotation
+from src.apps.copo_assembly_submission.utils import ena_assembly
+from src.apps.copo_barcoding_submission.utils import ena_tagged_sequence as tagged_seq
+from src.apps.copo_dtol_submission.utils import dtol_submission as dtol
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation as annotation
 
+# COPO's ENA Webin credentials
+DEFAULT_ENA_WEBIN_ACCOUNT = ena_accounts.account_of(None)
 ASYNC_RECEIPT = json.dumps(
     {
         'submissionId': 'ERA-SUBMIT-1',
@@ -86,6 +89,7 @@ def test_analysis_xml_is_posted_and_the_async_receipt_saved(helper):
         'analysis_ids': ['a1', 'a2'],
         'href': 'https://ena.example.org/poll/1',
         'study_id': 'S1',
+        'ena_account': DEFAULT_ENA_WEBIN_ACCOUNT,
     }
 
 
@@ -158,7 +162,11 @@ def test_annotation_xml_is_posted_and_the_async_receipt_saved(annotation_submit)
         annotation.pass_word,
     )
     annotation_submit.submission_da.update_seq_annotation_submission_async.assert_called_once_with(
-        'sub1', 'https://ena.example.org/poll/1', ['sa1'], 'ERA-SUBMIT-1'
+        'sub1',
+        'https://ena.example.org/poll/1',
+        ['sa1'],
+        'ERA-SUBMIT-1',
+        ena_account=DEFAULT_ENA_WEBIN_ACCOUNT,
     )
 
 
@@ -219,7 +227,11 @@ def test_dtol_async_sample_submission_saves_the_poll_url(dtol_files):
     assert posted['name'] == 'filesubmission_X.xml'
     assert '<WEBIN>' in posted['xml'] and 'alias="a1"' in posted['xml']
     submission_da.return_value.update_submission_async.assert_called_once_with(
-        'sub1', 'https://ena.example.org/poll/1', ['s1'], 'ERA-SUBMIT-1'
+        'sub1',
+        'https://ena.example.org/poll/1',
+        ['s1'],
+        'ERA-SUBMIT-1',
+        ena_account=DEFAULT_ENA_WEBIN_ACCOUNT,
     )
 
 
@@ -363,7 +375,7 @@ def run_webin_cli():
     with mock.patch.object(
         tagged_seq, 'run_webin_cli_command', return_value=(0, 'ERZ1 assigned')
     ) as tagged, mock.patch.object(
-        EnaAssembly, 'run_webin_cli_command', return_value=(0, 'ERZ2 assigned')
+        ena_assembly, 'run_webin_cli_command', return_value=(0, 'ERZ2 assigned')
     ) as assembly:
         yield tagged, assembly
 
@@ -421,20 +433,20 @@ def test_barcoding_submit_runs_webin_cli_on_the_manifest(run_webin_cli):
 def test_assembly_submit_runs_webin_cli_with_the_assembly_context(run_webin_cli):
     _, assembly = run_webin_cli
 
-    with mock.patch.object(EnaAssembly, 'notify_assembly_status'), mock.patch.object(
-        EnaAssembly, 'logger'
+    with mock.patch.object(ena_assembly, 'notify_assembly_status'), mock.patch.object(
+        ena_assembly, 'logger'
     ):
-        assert EnaAssembly._submit_assembly('/work/manifest.txt', 'p1', 'genome') == (
+        assert ena_assembly._submit_assembly('/work/manifest.txt', 'p1', 'genome') == (
             0,
             'ERZ2 assigned',
         )
 
     args, kwargs = assembly.call_args
     assert args == (
-        EnaAssembly.user_token,
-        EnaAssembly.pass_word,
+        ena_assembly.user_token,
+        ena_assembly.pass_word,
         '/work/manifest.txt',
         'genome',
         'submit',
     )
-    assert kwargs == {'test': 'dev' in EnaAssembly.ena_service}
+    assert kwargs == {'test': 'dev' in ena_assembly.ena_service}

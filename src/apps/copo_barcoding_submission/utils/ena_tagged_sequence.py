@@ -1,0 +1,831 @@
+import glob
+import gzip
+import os
+import re
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from bson import ObjectId
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, JsonResponse
+from django.utils.decorators import method_decorator
+from django_tools.middlewares import threadlocal as ThreadLocal
+from lxml import etree as ET
+from rest_framework import status
+
+from common.dal.copo_da import EnaChecklist
+from common.dal.submission_da import Submission
+from common.lookup.lookup import SRA_PROJECT_TEMPLATE, SRA_SETTINGS
+from common.repositories.ena import accounts as ena_accounts
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.checklists import EnaChecklistSpreadsheet
+from common.repositories.ena.submission import EnaSubmissionHelper
+from common.repositories.ena.webin_cli import run_webin_cli_command
+from common.utils.helpers import (
+    get_datetime,
+    get_env,
+    get_not_deleted_flag,
+    json_to_pytype,
+    map_to_dict,
+)
+from common.utils.logger import logger
+from common.utils.notifications import notify_tagged_seq_status
+
+from .da import TaggedSequence
+
+
+class EnaTaggedSequence:
+    pass_word = get_env('WEBIN_USER_PASSWORD')
+    user_token = get_env('WEBIN_USER').split("@")[0]
+    ena_service = get_env('ENA_SERVICE')
+    headers = {'Accept': 'application/xml'}
+    sra_settings = json_to_pytype(SRA_SETTINGS).get("properties", dict())
+    submission_helper = None
+    submission_path = os.path.join(Path(settings.MEDIA_ROOT), "ena_tagged_seq_files")
+    the_submission = None
+
+    # The Webin credentials in use or `None` for COPO's credentials
+    credentials = None
+
+    @method_decorator(login_required, name='dispatch')
+    def parse_ena_taggedseq_spreadsheet(self, request):
+        profile_id = request.session["profile_id"]
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg='',
+            action="info",
+            html_id="tagged_seq_info",
+        )
+        # method called by rest
+        file = request.FILES["file"]
+        checklist_id = request.POST["checklist_id"]
+        name = file.name
+        ena = EnaChecklistSpreadsheet(
+            file=file,
+            checklist_id=checklist_id,
+            with_read=False,
+            component="tagged_seq",
+        )
+        if name.endswith("xlsx") or name.endswith("xls"):
+            fmt = 'xls'
+        else:
+            return HttpResponse(
+                status=415, content="Please make sure your manifest is in xlxs format"
+            )
+
+        if ena.load_manifest(fmt):
+            logger.log("Dtol manifest loaded")
+            if ena.validate():
+                ena.collect()
+                return HttpResponse()
+            return HttpResponse(status=status.HTTP_400_BAD_REQUEST)
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST)
+
+    @method_decorator(login_required, name='dispatch')
+    def save_ena_taggedseq_records(self, request):
+        tagged_seq_data = request.session.get("tagged_seq_data")
+        profile_id = request.session["profile_id"]
+        uid = str(request.user.id)
+        checklist = (
+            EnaChecklist()
+            .get_collection_handle()
+            .find_one({"primary_id": request.session["checklist_id"]})
+        )
+        column_name_mapping = {
+            field["label"].upper(): key for key, field in checklist["fields"].items()
+        }
+        fields = checklist["fields"]
+        if tagged_seq_data:
+            for p in range(1, len(tagged_seq_data)):
+                # for each row in the manifest
+                s = map_to_dict(tagged_seq_data[0], tagged_seq_data[p])
+
+                record = {}
+                record["profile_id"] = profile_id
+                record["updated_by"] = uid
+                record["modified_date"] = get_datetime()
+                record["deleted"] = get_not_deleted_flag()
+                record["checklist_id"] = request.session["checklist_id"]
+
+                for key, value in s.items():
+                    header = key
+                    header = header.replace(" (optional)", "", -1)
+                    upper_key = header.upper()
+                    if upper_key in column_name_mapping:
+                        record[column_name_mapping[upper_key]] = value
+
+                insert_record = {}
+                insert_record["created_by"] = uid
+                insert_record["created_date"] = get_datetime()
+                insert_record["status"] = "pending"
+
+                TaggedSequence().get_collection_handle().find_one_and_update(
+                    {
+                        "profile_id": profile_id,
+                        column_name_mapping["ORGANISM"]: s["Organism"],
+                    },
+                    {"$set": record, "$setOnInsert": insert_record},
+                    upsert=True,
+                )
+
+        table_data = self.generate_taggedseq_record(
+            profile_id=profile_id, checklist_id=request.session["checklist_id"]
+        )
+        result = {"table_data": table_data, "component": "taggedseq"}
+        return JsonResponse(status=200, data=result)
+
+    def submit_tagged_seq(
+        self, profile_id, checklist_id=None, target_ids=[], target_id=str()
+    ):
+        if profile_id:
+            submissions = Submission().get_records_by_field("profile_id", profile_id)
+            if submissions and len(submissions) > 0:
+                sub_id = str(submissions[0]["_id"])
+                if not target_ids:
+                    target_ids = []
+                if target_id:
+                    target_ids.append(target_id)
+
+                tagged_seq_obj_ids = [ObjectId(x) for x in target_ids]
+                count = (
+                    TaggedSequence()
+                    .get_collection_handle()
+                    .count_documents(
+                        {
+                            "_id": {"$in": tagged_seq_obj_ids},
+                            "profile_id": profile_id,
+                            "accession": {"$exists": False},
+                        }
+                    )
+                )
+                if count != len(target_ids):
+                    return dict(
+                        status='error',
+                        message="One of the barcoding sequence have been accessed. Cannot submit again!",
+                    )
+
+                submission_status = submissions[0].get("tagged_seq_status", "complete")
+                if submission_status in ["pending", "complete"]:
+                    TaggedSequence().update_tagged_seq_processing(
+                        profile_id=profile_id, tagged_seq_ids=target_ids
+                    )
+                    Submission().make_tagged_seq_submission_pending(
+                        sub_id=str(submissions[0]["_id"]), target_ids=target_ids
+                    )
+                    return dict(
+                        status='success',
+                        message="Barcoding manifest submission has been scheduled!",
+                    )
+                else:
+                    return dict(
+                        status='error',
+                        message="Barcoding manifest submission is processing. Please wait for the current submission to complete before submitting another.",
+                    )
+
+        return dict(
+            status='error',
+            message="System error. Barcoding manifest submission has NOT been scheduled! Please contact system administrator.",
+        )
+
+    def _write_xml_file(self, location=str(), xml_object=None, file_name=str()):
+        """
+        function writes xml to the specified location or to a default one
+        :param location:
+        :param xml_object:
+        :param file_name:
+        :return:
+        """
+
+        result = dict(status=True, value='')
+
+        output_location = self.the_submission
+        if location:
+            output_location = location
+
+        xml_file_path = os.path.join(output_location, file_name)
+        tree = ET.ElementTree(xml_object)
+
+        try:
+            tree.write(
+                xml_file_path, encoding="utf8", xml_declaration=True, pretty_print=True
+            )
+        except Exception as e:
+            message = 'Error writing xml file ' + file_name + ": " + str(e)
+            logger.error(message)
+            raise
+
+        message = file_name + ' successfully written to  ' + xml_file_path
+        logger.log(message)
+
+        result['value'] = xml_file_path
+
+        return result
+
+    def processing_pending_tagged_seq_submission(self):
+
+        # submit tagged seqs
+        submissions = Submission().get_tagged_seq_pending_submission()
+        # sub_ids = []
+        if not submissions:
+            return
+
+        for sub in submissions:
+            notify_tagged_seq_status(
+                data={"profile_id": sub["profile_id"]},
+                msg="Biomanifest submitting...",
+                action="info",
+                html_id="tagged_seq_info",
+            )
+
+            try:
+                credentials = ena_accounts.resolve(sub)
+            except ena_accounts.EnaAccountError as e:
+                # The submission remains in `sending` so that it is tried again later
+                notify_tagged_seq_status(
+                    data={'profile_id': sub['profile_id']},
+                    msg=str(e),
+                    action='error',
+                    html_id='tagged_seq_info',
+                )
+                continue
+
+            self.the_submission = os.path.join(self.submission_path, sub["profile_id"])
+            try:
+                self._use_login(credentials)
+                enaSubmissionHelper = EnaSubmissionHelper(
+                    submission_id=str(sub['_id']),
+                    profile_id=sub['profile_id'],
+                    credentials=credentials,
+                )
+                self.submission_helper = enaSubmissionHelper
+
+                if not os.path.exists(self.the_submission):
+                    os.makedirs(self.the_submission)
+
+                context = enaSubmissionHelper.get_submission_xml(self.the_submission)
+                submission_xml_path = context['value']
+
+                context = enaSubmissionHelper.get_edit_submission_xml(
+                    self.the_submission, submission_xml_path
+                )
+                modify_submission_xml_path = context['value']
+
+                # register project
+                if not self.submission_helper.get_study_accessions():
+                    xml = submission_xml_path
+                # do the modifiction
+                else:
+                    xml = modify_submission_xml_path
+                tagged_seqs = TaggedSequence().get_records(sub["tagged_seqs"])
+                context = self._register_project(
+                    sub["profile_id"], str(sub["_id"]), submission_xml_path=xml
+                )
+                if context['status'] is False:
+                    self._reject_submission(
+                        sub["_id"], tagged_seqs, context.get("message", str())
+                    )
+                    notify_tagged_seq_status(
+                        data={"profile_id": sub["profile_id"]},
+                        msg=context.get("message", str()),
+                        action="error",
+                        html_id="tagged_seq_info",
+                    )
+                    continue
+
+                project_accession = context['value']
+                notify_tagged_seq_status(
+                    data={"profile_id": sub["profile_id"]},
+                    msg="Project registered with accession: "
+                    + project_accession["accession"],
+                    action="info",
+                    html_id="tagged_seq_info",
+                )
+
+                tagged_seqs_map = dict()
+                accessed_tagged_seqs = []
+                if tagged_seqs:
+                    for tagged_seq in tagged_seqs:
+                        if tagged_seq.get("accession", ""):
+                            accessed_tagged_seqs.append(tagged_seq)
+                            continue
+                        checklist_id = tagged_seq["checklist_id"]
+                        if checklist_id not in tagged_seqs_map:
+                            tagged_seqs_map[checklist_id] = []
+                        tagged_seqs_map[checklist_id].append(tagged_seq)
+
+                self._remove_accessed_tagged_seqs(sub["_id"], accessed_tagged_seqs)
+
+                for checklist_id, tagged_seqs_per_checklist in tagged_seqs_map.items():
+
+                    for tagged_seq in tagged_seqs_per_checklist:
+                        # validate tagged seqs
+                        notify_tagged_seq_status(
+                            data={"profile_id": sub["profile_id"]},
+                            msg="Validating barcoding sequence......",
+                            action="info",
+                            html_id="tagged_seq_info",
+                        )
+                        context = self._validate_tagged_seq(
+                            sub["profile_id"],
+                            str(sub["_id"]),
+                            project_accession["accession"],
+                            checklist_id,
+                            [tagged_seq],
+                        )
+                        table_data = self.generate_taggedseq_record(
+                            profile_id=sub["profile_id"], checklist_id=checklist_id
+                        )
+                        action = "info"
+                        message = context.get("success", str())
+                        if context.get('error', str()):
+                            self._reject_submission(
+                                sub["_id"], [tagged_seq], context.get("error", str())
+                            )
+                            action = "error"
+                            message = context.get("error", str())
+                        notify_tagged_seq_status(
+                            data={
+                                "profile_id": sub["profile_id"],
+                                "table_data": table_data,
+                                "component": "taggedseq",
+                            },
+                            msg=message,
+                            action=action,
+                            html_id="tagged_seq_info",
+                        )
+
+            except Exception as e:
+                logger.exception(e)
+                message = (
+                    "Submission processing failed due to exception! Retry again : "
+                    + str(e)
+                )
+                notify_tagged_seq_status(
+                    data={"profile_id": sub["profile_id"]},
+                    msg=message,
+                    action="error",
+                    html_id="tagged_seq_info",
+                )
+                # reset sample status to pending & remove bundle / bundle samples
+                Submission().get_collection_handle().update_one(
+                    {"_id": sub["_id"]}, {'$set': {'tagged_seq_status': 'pending'}}
+                )
+
+    def _use_login(self, credentials):
+        # Several submissions are processed in one run so, return to COPO's login
+        # (on the class) for those that use COPO's account
+        self.credentials = credentials
+        copo = type(self)
+        credentials = credentials or dict()
+        self.user_token = credentials.get('user_token', copo.user_token)
+        self.pass_word = credentials.get('password', copo.pass_word)
+
+    def _remove_accessed_tagged_seqs(self, submission_id, accessed_tagged_seqs):
+        dt = get_datetime()
+        submission = (
+            Submission().get_collection_handle().find_one({"_id": submission_id})
+        )
+        accessed_tagged_seqs_ids = [x["_id"] for x in accessed_tagged_seqs]
+        TaggedSequence().get_collection_handle().update_many(
+            {"_id": {"$in": accessed_tagged_seqs_ids}},
+            {'$set': {'status': 'accepted', "modified_date": dt, "error": str()}},
+        )
+        submission["tagged_seqs"] = [
+            x
+            for x in submission["tagged_seqs"]
+            if ObjectId(x) not in accessed_tagged_seqs_ids
+        ]
+        if len(submission["tagged_seqs"]) == 0:
+            submission["tagged_seq_status"] = "complete"
+        Submission().get_collection_handle().update_one(
+            {"_id": submission_id}, {"$set": submission}
+        )
+
+    def _add_tagged_seq_accession(self, submission_id, accession, alias, tagged_seqs):
+        dt = get_datetime()
+        submission = (
+            Submission().get_collection_handle().find_one({"_id": submission_id})
+        )
+        tagged_seq_ids = [x["_id"] for x in tagged_seqs]
+        TaggedSequence().get_collection_handle().update_many(
+            {"_id": {"$in": tagged_seq_ids}},
+            {
+                '$set': {
+                    'status': 'accepted',
+                    'accession': accession,
+                    "modified_date": dt,
+                    "error": str(),
+                    "submission_alias": alias,
+                }
+            },
+        )
+        submission["tagged_seqs"] = [
+            x for x in submission["tagged_seqs"] if ObjectId(x) not in tagged_seq_ids
+        ]
+        if len(submission["tagged_seqs"]) == 0:
+            submission["tagged_seq_status"] = "complete"
+        Submission().get_collection_handle().update_one(
+            {"_id": submission_id},
+            {
+                "$set": {
+                    "tagged_seq_status": submission["tagged_seq_status"],
+                    "tagged_seqs": submission["tagged_seqs"],
+                },
+                "$addToSet": {
+                    "accessions.tagged_seq_accessions": {
+                        "accession": accession,
+                        "alias": alias,
+                    }
+                },
+            },
+        )
+
+    def _reject_submission(self, submission_id, tagged_seqs, message=str()):
+        dt = get_datetime()
+        submission = (
+            Submission().get_collection_handle().find_one({"_id": submission_id})
+        )
+        tagged_seq_object_ids = [x["_id"] for x in tagged_seqs]
+        TaggedSequence().get_collection_handle().update_many(
+            {"_id": {"$in": tagged_seq_object_ids}},
+            {'$set': {'status': 'pending', 'error': message}},
+        )
+        submission["tagged_seqs"] = [
+            x
+            for x in submission["tagged_seqs"]
+            if ObjectId(x) not in tagged_seq_object_ids
+        ]
+        if len(submission["tagged_seqs"]) == 0:
+            submission["tagged_seq_status"] = "complete"
+        Submission().get_collection_handle().update_one(
+            {"_id": submission_id},
+            {
+                '$set': {
+                    "tagged_seqs": submission["tagged_seqs"],
+                    'tagged_seq_status': submission["tagged_seq_status"],
+                    "modified_date": dt,
+                }
+            },
+        )
+
+    def _register_project(self, profile_id, submission_id, submission_xml_path=str()):
+        """
+        function creates and submits project (study) xml
+        :return:
+        """
+
+        # create project xml
+        log_message = "Registering project..."
+        logger.log(log_message)
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg=log_message,
+            action="info",
+            html_id="tagged_seq_info",
+        )
+
+        parser = ET.XMLParser(remove_blank_text=True)
+        root = ET.parse(SRA_PROJECT_TEMPLATE, parser).getroot()
+
+        # set SRA contacts
+        project = root.find('PROJECT')
+
+        # set project descriptors
+        project.set("alias", submission_id)
+        project.set("center_name", self.sra_settings["sra_center"])
+
+        study_attributes = self.submission_helper.get_study_descriptors()
+
+        if study_attributes.get("name", str()):
+            ET.SubElement(project, 'NAME').text = study_attributes.get("name", str())
+
+        # TITLE is required by ENA schema and must precede DESCRIPTION and SUBMISSION_PROJECT
+        ET.SubElement(project, 'TITLE').text = study_attributes.get("title", str())
+
+        if study_attributes.get("description", str()):
+            ET.SubElement(project, 'DESCRIPTION').text = study_attributes.get(
+                "description", str()
+            )
+
+        # set project type - sequencing project
+        submission_project = ET.SubElement(project, 'SUBMISSION_PROJECT')
+        ET.SubElement(submission_project, 'SEQUENCING_PROJECT')
+
+        # write project xml
+        result = self._write_xml_file(xml_object=root, file_name="project.xml")
+        if result['status'] is False:
+            return result
+
+        project_xml_path = result['value']
+
+        # register project to the ENA service
+        xml_files = {
+            'SUBMISSION': submission_xml_path,
+            'PROJECT': project_xml_path,
+        }
+
+        logger.log("Submitting project xml to ENA via requests: " + str(xml_files))
+
+        try:
+            receipt = ena_requests.post_xml_files(
+                self.ena_service, self.user_token, self.pass_word, xml_files
+            ).content
+        except Exception as e:
+            if settings.DEBUG:
+                logger.exception(e)
+            message = (
+                'API call error '
+                + "Submitting project xml to ENA: "
+                + str(e).replace(self.pass_word, "xxxxxx")
+            )
+            raise e
+
+        root = ET.fromstring(receipt)
+
+        if root.get('success') == 'false':
+            result['status'] = False
+            result['message'] = "Couldn't register STUDY due to the following errors: "
+            errors = root.findall('.//ERROR')
+            if errors:
+                error_text = str()
+                for e in errors:
+                    error_text = error_text + " \n" + e.text
+
+                result['message'] = result['message'] + error_text
+
+            # log error
+            logger.error(result['message'])
+
+            return result
+
+        # save project accession
+        self._write_xml_file(xml_object=root, file_name="project_receipt.xml")
+        logger.log("Saving project accessions to the database")
+        project_accessions = list()
+        accession = root.find('PROJECT')
+        if accession is None:
+            return dict(status=False, value='NO_PROJECT_ACCESSION_FOUND')
+        project_accessions.append(
+            dict(
+                accession=accession.get('accession', default=str()),
+                alias=accession.get('alias', default=str()),
+                status=accession.get('status', default=str()),
+                release_date=accession.get('holdUntilDate', default=str()),
+            )
+        )
+
+        collection_handle = Submission().get_collection_handle()
+        doc = collection_handle.find_one(
+            {"_id": ObjectId(submission_id)}, {"accessions": 1}
+        )
+
+        if doc:
+            submission_record = doc
+            accessions = submission_record.get("accessions", dict())
+            accessions['project'] = project_accessions
+            submission_record['accessions'] = accessions
+
+            collection_handle.update_one(
+                {"_id": submission_record.pop('_id')}, {'$set': submission_record}
+            )
+            ena_accounts.remember(
+                collection_handle,
+                ObjectId(submission_id),
+                project_accessions[0]['accession'],
+                self.credentials,
+            )
+
+            # update submission status
+            status_message = "Project successfully registered, and accessions saved."
+            logger.log(status_message)
+        return dict(status=True, value=project_accessions[0])
+
+    def _validate_tagged_seq(
+        self,
+        profile_id,
+        submission_id,
+        accession=str(),
+        checklist_id=None,
+        tagged_seqs=list(),
+    ):
+        dt = get_datetime()
+        request = ThreadLocal.get_current_request()
+        self.the_submission = os.path.join(self.submission_path, profile_id)
+        the_submission_url_path = (
+            f"{settings.MEDIA_URL}ena_tagged_seq_files/{profile_id}"
+        )
+        tsv_file = os.path.join(
+            self.the_submission, f"{submission_id}_{checklist_id}.tsv"
+        )
+        manifest_path = os.path.join(self.the_submission, "manifest.txt")
+
+        # tagged_seq_obj_ids = [ObjectId(x) for x in tagged_seq_ids]
+
+        # tagged_seqs = TaggedSequence().execute_query({"_id": {"$in": tagged_seq_obj_ids}, "profile_id": profile_id, "checklist_id": checklist_id})
+
+        # if len(tagged_seqs) != len(tagged_seq_ids):
+        #    return dict(status=False, value="Tagged sequence checklist id mismatch")
+
+        checklists = EnaChecklist().execute_query({"primary_id": checklist_id})
+
+        if not checklists:
+            return {"error": f"Barcoding checklist {checklist_id} was not found"}
+        checklist = checklists[0]
+
+        fields = checklist["fields"]
+        new_column_name = {key: value["name"] for key, value in fields.items()}
+
+        df = pd.DataFrame(tagged_seqs)
+
+        df = df.drop(['SPECIMEN_ID', 'TAXON_ID'], axis=1)
+        df = df.drop(
+            [x for x in df.columns if x not in fields.keys() or df[x][0].strip() == ""],
+            axis=1,
+        )
+        df = df.rename(columns=new_column_name)
+
+        with open(tsv_file, "w") as destination:
+            destination.write(
+                "Checklist" + "\t" + checklist_id + "\t" + checklist["name"] + "\n"
+            )
+            df.to_csv(destination, sep="\t", index=False, mode="a")
+
+        with open(tsv_file, 'rb') as f_in:
+            with gzip.open(tsv_file + ".gz", "w") as f_out:
+                shutil.copyfileobj(f_in, f_out)
+
+        manifest_name = (
+            submission_id + "_" + str(tagged_seqs[0]["_id"]) + "_" + checklist_id
+        )
+        manifest_content = "STUDY" + "\t" + accession + "\n"
+        manifest_content += "NAME" + "\t" + manifest_name + "\n"
+        manifest_content += "TAB" + "\t" + tsv_file + ".gz" + "\n"
+
+        with open(manifest_path, "w") as destination:
+            destination.write(manifest_content)
+
+        logger.log(msg='validating tagged sequence submission')
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg="Validating barcoding sequence submission",
+            action="info",
+            html_id="tagged_seq_info",
+        )
+        return_code, output = self._run_webin_cli(manifest_path, 'validate')
+        # print(output)
+        # todo decide if keeping or deleting these files
+        # report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
+        if not "ERROR" in output:
+            notify_tagged_seq_status(
+                data={"profile_id": profile_id},
+                msg="Submitting barcoding sequence......",
+                action="info",
+                html_id="tagged_seq_info",
+            )
+            output = self._submit_tagged_seq(profile_id)
+            if "ERROR" in output:
+                # handle possibility submission is not successful
+                # this may happen for instance if the same assembly has already been submitted, which would not get caught
+                # by the validation step
+                return {"error": output}
+
+            accession = re.search(r"ERZ\d*\w", output).group(0).strip()
+            self._add_tagged_seq_accession(
+                ObjectId(submission_id),
+                accession,
+                "webin-sequence-" + manifest_name,
+                tagged_seqs,
+            )
+            table_data = self.generate_taggedseq_record(profile_id, checklist_id)
+            return {
+                "success": f"Barcoding sequence has been submitted with accession {accession}",
+                "table_data": table_data,
+                "component": "taggedseq",
+            }
+        else:
+            if return_code == 2:
+                with open(f"{manifest_path}.report") as report_file:
+                    return {"error": (report_file.read())}
+            elif return_code == 3:
+
+                directories = sorted(
+                    glob.glob(f"{self.the_submission}/sequence/*"), key=os.path.getmtime
+                )
+                with open(
+                    f"{directories[-1]}/validate/webin-cli.report"
+                ) as report_file:
+                    error = report_file.read()
+
+                for file in os.scandir(f"{directories[-1]}/validate"):
+                    if file.name != "webin-cli.report":
+                        with open(file) as report_file:
+                            error = (
+                                error
+                                + f'<br/><a href="{the_submission_url_path}/sequence/{os.path.basename(directories[-1])}/validate/{file.name}">{file.name}</a>'
+                            )
+                return {"error": error}
+            else:
+                return {"error": output}
+
+    def _run_webin_cli(self, manifest_path, action):
+        return run_webin_cli_command(
+            self.user_token,
+            self.pass_word,
+            manifest_path,
+            'sequence',
+            action,
+            test='dev' in self.ena_service,
+            max_memory='2048m',
+        )
+
+    def _submit_tagged_seq(self, profile_id):
+        manifest_path = os.path.join(self.the_submission, "manifest.txt")
+
+        logger.log(msg="submitting assembly")
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg="Submitting barcoding sequence",
+            action="info",
+            html_id="tagged_seq_info",
+        )
+        _, output = self._run_webin_cli(manifest_path, 'submit')
+
+        # todo delete files after successful submission
+        # todo decide if keeping manifest.txt and store accession in assembly object too
+        return output
+
+    def generate_taggedseq_record(self, profile_id=str(), checklist_id=str()):
+        checklist = EnaChecklist().execute_query({"primary_id": checklist_id})
+        if not checklist:
+            return dict(
+                dataSet=[],
+                columns=[],
+            )
+
+        fields = checklist[0]["fields"]
+        label = [x for x in fields.keys() if fields[x]["type"] != "TEXT_AREA_FIELD"]
+        data_set = []
+        columns = []
+
+        detail_dict = dict(
+            className='summary-details-control detail-hover-message',
+            orderable=False,
+            data=None,
+            title='',
+            defaultContent='',
+            width="5%",
+        )
+        columns.insert(0, detail_dict)
+
+        columns.append(dict(data="record_id", visible=False))
+        columns.append(dict(data="DT_RowId", visible=False))
+
+        columns.extend(
+            [dict(data=x, title=fields[x]["name"], defaultContent='') for x in label]
+        )
+        columns.append(dict(data="status", title="STATUS", defaultContent=''))
+        columns.append(
+            dict(
+                data="accession",
+                title="ACCESSION",
+                defaultContent='',
+                render="render_repo_accession('ena')",
+            )
+        )
+        columns.append(dict(data="error", title="ERROR", defaultContent=''))
+
+        tag_sequences = TaggedSequence(profile_id=profile_id).execute_query(
+            {
+                "checklist_id": checklist_id,
+                "profile_id": profile_id,
+                'deleted': get_not_deleted_flag(),
+            }
+        )
+
+        if len(tag_sequences):
+            df = pd.DataFrame(tag_sequences)
+            # df['s_n'] = df.index
+
+            df['record_id'] = df._id.astype(str)
+            df["DT_RowId"] = df.record_id
+            df.DT_RowId = 'row_' + df.DT_RowId
+            df = df.drop('_id', axis='columns')
+            df = df.replace(np.nan, '', regex=True)
+
+            for name in df.columns:
+                if name in ["record_id", "DT_RowId", "status", "accession", "error"]:
+                    continue
+                if name not in label:
+                    df = df.drop(name, axis='columns')
+
+            data_set = df.to_dict('records')
+
+        return_dict = dict(
+            dataSet=data_set,
+            columns=columns,
+        )
+
+        return return_dict

@@ -21,9 +21,9 @@ from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.sample_da import Sample
 from common.dal.schema_da import SchemaRecords
 from common.dal.submission_da import Submission
-from common.exceptions.ServiceUnavailableError import ServiceUnavailableError
+from common.exceptions.service_unavailable_error import ServiceUnavailableError
 from common.repositories import base as repo_credentials
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.schema_versions.lookup.dtol_lookups import (
     SAMPLE_MANAGERS_ACCESSIBLE_WEB_PAGES,
 )
@@ -52,8 +52,10 @@ da_dict = dict(
     files=s3,
     taggedseq=TaggedSequence,
     read=Sample,
-    singlecell=SchemaRecords,
+    schema_records=SchemaRecords,
 )
+
+
 def web_page_access_checker(func):
     # Custom decorator to check if the current web page should be
     # viewed/accessed by the current web page viewer
@@ -289,7 +291,6 @@ def copo_forms(request):
         component_record=broker_da.do_component_record,
         component_form_record=broker_da.component_form_record,
         # create_rename_description_bundle=broker_da.create_rename_description_bundle,
-        lift_submission_embargo=broker_da.do_lift_submission_embargo,
         submit_assembly=broker_da.do_submit_assembly,
         submit_annotation=broker_da.do_submit_annotation,
         submit_read=broker_da.do_submit_read,
@@ -297,11 +298,11 @@ def copo_forms(request):
         delete_read=broker_da.do_delete_read,
         delete_sample=broker_da.do_delete_sample,
         submit_tagged_seq=broker_da.do_submit_tagged_seq,
-        delete_singlecell=broker_da.do_delete_singlecell,
-        submit_singlecell_ena=broker_da.do_submit_singlecell_ena,
-        submit_singlecell_zenodo=broker_da.do_submit_singlecell_zenodo,
-        publish_singlecell_ena=broker_da.do_publish_singlecell_ena,
-        publish_singlecell_zenodo=broker_da.do_publish_singlecell_zenodo,
+        delete_schema_records=broker_da.do_delete_schema_records,
+        submit_schema_records_ena=broker_da.do_submit_schema_records_ena,
+        submit_schema_records_zenodo=broker_da.do_submit_schema_records_zenodo,
+        publish_schema_records_ena=broker_da.do_publish_schema_records_ena,
+        publish_schema_records_zenodo=broker_da.do_publish_schema_records_zenodo,
         make_snapshot=broker_da.do_make_snapshot,
         check_blank_manifest=broker_da.do_check_blank_manifest,
         check_manifest_upload=broker_da.do_check_manifest_upload,
@@ -859,7 +860,7 @@ def reset_tour_progress(request):
 @login_required
 @web_page_access_checker
 def get_transfer_milestones(request, profile_id):
-    # The latest data file transfer milestones of a 
+    # The latest data file transfer milestones of a
     # profile are displayed with the oldest shown first
     milestones = StatusMessage.objects.filter(
         profile_id=profile_id, event__isnull=False

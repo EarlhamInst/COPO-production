@@ -20,9 +20,9 @@ from PIL import Image, ImageFile
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.profile_da import Profile
 from common.lookup.copo_enums import Loglvl
-from common.repositories import base as credential_resolver
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.shared import aspera
-from common.s3.s3Connection import S3Connection as s3
+from common.s3.s3_connection import S3Connection as s3
 from common.utils.helpers import (
     get_datetime,
     get_env,
@@ -32,7 +32,7 @@ from common.utils.helpers import (
 from common.utils.logger import logger
 from common.utils.notifications import notify_frontend, notify_submission_status
 from src.apps.copo_core.models import StatusMessage, User
-from src.apps.copo_file.utils.CopoFiles import create_image_thumbnail
+from src.apps.copo_file.utils.copo_files import create_image_thumbnail
 
 WEBIN_USER_PASSWORD = get_env('WEBIN_USER_PASSWORD')
 WEBIN_USER = get_env('WEBIN_USER')
@@ -56,7 +56,7 @@ _NON_RETRYABLE_S3_CODES = {"NoSuchBucket", "NoSuchKey", "AccessDenied", "404", "
 _MAX_CONSECUTIVE_FAILURES = 5
 
 # Number of days to retain notifications of data file transfer
-# milestones in the notifications popover in the 
+# milestones in the notifications popover in the
 # top navigation before deleting them
 MILESTONE_RETENTION_DAYS = 30
 
@@ -315,7 +315,7 @@ def _do_ftp_transfers(
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
             )
-            
+
             # Record the failure so that users can see it in the notifications
             # popover after they leave the page or log out
             record_transfer_milestone(
@@ -337,7 +337,7 @@ def _do_ftp_transfers(
                     _notify_transfer_method(
                         "FTP", f'Transfer timed out for {file_path}', profile_id
                     )
-                    
+
                     # Record the timeout so that users can see it in the notifications
                     # popover after they leave the page or log out
                     record_transfer_milestone(
@@ -379,7 +379,7 @@ def _do_ftp_transfers(
                 _notify_transfer_method(
                     "FTP", f'Transfer failed for {file_path}', profile_id
                 )
-                
+
                 # Record the curl's exit code so that users can see in the
                 # notifications popover why the upload failed after
                 # they leave the page or log out
@@ -404,7 +404,7 @@ def _do_ftp_transfers(
             _notify_transfer_method(
                 "FTP", f'Transfer failed for {file_path}', profile_id
             )
-            
+
             # Record the failure so that users can see in the
             # notifications popover that the upload failed
             record_transfer_milestone(
@@ -578,7 +578,7 @@ def check_for_stuck_transfers():
             '''
             tx_status = tx["transfer_status"]
             chk = tx["last_checked"]
-            delta = datetime.utcnow() - chk
+            delta = get_datetime() - chk
             if tx_status in (1, 3, 4):
                 # these are the processes which should be quick
                 if delta.total_seconds() > 60 * 10:
@@ -796,7 +796,7 @@ def process_pending_file_transfers():
 
 
 def prune_transfer_milestones(now=None):
-    # Data file transfer milestones are deleted 
+    # Data file transfer milestones are deleted
     # 30 days after they are stored
     cutoff = (now or timezone.now()) - timedelta(days=MILESTONE_RETENTION_DAYS)
     deleted, _ = StatusMessage.objects.filter(created__lt=cutoff).delete()
@@ -1013,10 +1013,13 @@ def _resolve_transfer_credentials(tx):
     """Resolve the Webin credentials to upload this transfer record's file under.
 
     A transfer record only carries a `submission_id` (the SubmissionCollection
-    ObjectId), so we fetch that submission and defer to the shared resolver,
-    which reads its `submitter` + `credential_source`. Returns the canonical
-    credential dict (keys: webin_user, user_token, webin_domain, password), or
-    None so the transfer functions fall back to COPO's default env credentials.
+    ObjectId), so we fetch that submission and work out its account.
+
+    Data files of a schema's study (like single-cell etc.) also carries the
+    study's accession and submitter, as each study can have its
+    account. Returns the canonical credential dict (keys: webin_user, user_token,
+    webin_domain, password) or None so the transfer functions fall back to COPO's
+    default environment credentials.
 
     """
     submission_id = tx.get("submission_id")
@@ -1035,24 +1038,92 @@ def _resolve_transfer_credentials(tx):
         )
         return None
 
-    # resolve_for_submission returns None for legacy submissions with no
-    # submitter (intended default-fallback signal), or the user's/COPO-default
-    # creds otherwise. We deliberately do NOT swallow errors from here: if a
-    # user supplied their own creds and resolution fails, the accountability
-    # rule says the record must NOT silently upload under COPO's account — let
-    # it propagate so the transfer is reset and retried, not misattributed.
-    return credential_resolver.resolve_for_submission(sub, "ena")
+    return ena_accounts.resolve(
+        {**sub, **(tx.get('ena_submitter') or {})}, study=tx.get('ena_study')
+    )
+
+
+def assign_files_to_account(submission_id, file_ids, study=None, submitter=None):
+    '''Make sure that data files are or will be in the upload area of the ENA
+    Webin account that they will be submitted from. Those in another
+    Webin account's upload area are uploaded again.
+
+    ENA only finds the data files in the area of the account that submits them.
+    Files can be uploaded before that is known and the user may save their
+    Webin login later.
+
+    :param study: accession of the schema's study that the data files belong to ('' if
+        it is new) and `submitter`, its submitter fields. None for other files.
+    '''
+    file_ids = [str(file_id) for file_id in file_ids]
+    owner = {'ena_study': study, 'ena_submitter': submitter}
+    handle = EnaFileTransfer().get_collection_handle()
+    handle.update_many(
+        {'file_id': {'$in': file_ids}, 'submission_id': str(submission_id)},
+        {'$set': owner},
+    )
+    try:
+        creds = _resolve_transfer_credentials(
+            {'submission_id': submission_id, 'local_path': '', **owner}
+        )
+    except ena_accounts.EnaAccountError as e:
+        # The user is told when the submission is processed
+        logger.error(f'Files of submission {submission_id} were not checked: {e}')
+        return
+    account = (creds or {}).get('webin_user') or WEBIN_USER
+    uploaded = handle.find(
+        {
+            'file_id': {'$in': file_ids},
+            'submission_id': str(submission_id),
+            'status': {'$in': ['complete', 'failed']},
+            'remote_path': {'$exists': True, '$nin': ['', None]},
+        }
+    )
+    for record in uploaded:
+        # Records from before the account was saved were
+        # uploaded to COPO's Webin account
+        is_failed = record['status'] == 'failed'
+        if not is_failed and record.get('webin_user', WEBIN_USER) == account:
+            continue
+
+        # Archived data files are no longer on disk so retrieve
+        # them from the S3 bucket again
+        is_local = not (is_failed or record.get('is_archived'))
+        handle.update_one(
+            {'_id': record['_id'], 'status': record['status']},
+            {
+                '$set': {
+                    'transfer_status': 5 if is_local else 1,
+                    'is_archived': False,
+                    'status': 'pending',
+                    'failure_count': 0,
+                    'last_checked': get_datetime(),
+                }
+            },
+        )
 
 
 def to_ena(user_details, tx, user=None):
     profile_id = tx.get('profile_id', '')
     submission_id = tx.get('submission_id', '')
     kwargs = dict(profile_id=profile_id, submission_id=submission_id)
-    creds = _resolve_transfer_credentials(tx)
+
+    try:
+        creds = _resolve_transfer_credentials(tx)
+    except ena_accounts.EnaAccountCheckError:
+        reset_status_counter(tx, user=user)
+        return
+    except ena_accounts.EnaAccountError as e:
+        mark_failed(tx, reason=str(e), user=user)
+        return
 
     if creds:
         kwargs["webin_user"] = creds.get("webin_user")
         kwargs["webin_password"] = creds.get("password")
+
+    # Saved with the record so that a data file can be
+    # uploaded again if it is submitted from another account
+    tx['webin_user'] = kwargs.get('webin_user') or WEBIN_USER
 
     # `failure_count` resets when a stage succeeds so,
     # it is used to count failed uploads files to ENA
@@ -1087,7 +1158,7 @@ def to_ena(user_details, tx, user=None):
     # Mark file transfer as complete
     mark_complete(tx)  # Check if active tasks can be marked false
 
-    # Record that the data file transfer has been 
+    # Record that the data file transfer has been
     # completed in the notifications popover
     record_transfer_milestone(
         profile_id,

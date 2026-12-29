@@ -3,6 +3,8 @@
 `update_manifest_schemas` in `copo_core` executes `update_all_schemas()`
 which updates each schema in `settings.COPO_SCHEMA_URL` with its handler.
 It runs daily and when a worker starts.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_update_manifest_schemas_task.py
 '''
 
 from unittest import mock
@@ -56,7 +58,6 @@ def test_old_single_cell_schema_task_is_gone():
         not in copo_celery.app.tasks
     )
     assert all(
-        e['task']
-        != 'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
+        e['task'] != 'src.apps.copo_schema_submission.tasks.update_singlecell_schema'
         for e in copo_celery.app.conf.beat_schedule.values()
     )

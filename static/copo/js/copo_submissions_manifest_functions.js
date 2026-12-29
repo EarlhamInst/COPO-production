@@ -162,10 +162,6 @@ function do_display_manifest_submissions(data) {
             );
             componentMenu.append('<div class="divider"></div>');
             componentMenu.append(
-              '<div data-task="lift_embargo" class="item submissionmenu">Lift Embargo</div>'
-            );
-            componentMenu.append('<div class="divider"></div>');
-            componentMenu.append(
               '<div data-task="delete_submission" class="item submissionmenu">Delete Submission</div>'
             );
 

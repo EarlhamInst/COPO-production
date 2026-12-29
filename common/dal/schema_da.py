@@ -50,16 +50,17 @@ class Schemas(DAComponent):
         study    study            study
         file     read
         """
+        schema_definition = None
         if schemas:
-            singlecell_schemas = schemas
+            schema_definition = schemas
         elif schema_name:
-            singlecell_schemas = (
+            schema_definition = (
                 Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"components": 1})
             )
-        if singlecell_schemas:
-            components = singlecell_schemas["components"]
+        if schema_definition:
+            components = schema_definition["components"]
             component_df = pd.DataFrame.from_dict(components, orient='index')
             # component_df = component_df.set_index("key", inplace=True)
             not_repository_columns = [
@@ -77,13 +78,13 @@ class Schemas(DAComponent):
 
     def get_term_mapping(self, schema_name):
         # get all the components from the schema
-        singlecell = (
+        schema_definition = (
             Schemas()
             .get_collection_handle()
             .find_one({"name": schema_name}, {"term_mapping": 1})
         )
-        if singlecell:
-            return singlecell["term_mapping"]
+        if schema_definition:
+            return schema_definition["term_mapping"]
         return {}
 
     # target_id is the checklist_id
@@ -93,23 +94,23 @@ class Schemas(DAComponent):
         if schemas is None:
             schemas = dict()
 
-        singlecell_schemas = schemas
-        if not singlecell_schemas and schema_name:
-            singlecell = (
+        component_schemas = schemas
+        if not component_schemas and schema_name:
+            schema_definition = (
                 Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"schemas": 1})
             )
-            singlecell_schemas = singlecell["schemas"]
+            component_schemas = schema_definition["schemas"]
 
-        if not (singlecell_schemas and target_id):
+        if not (component_schemas and target_id):
             return schemas
 
         # Build the filtered schemas in a new dict so that the `schemas`
         # passed in are left unchanged and can be filtered again for
         # another checklist
         checklist_schemas = dict()
-        for component, item in singlecell_schemas.items():
+        for component, item in component_schemas.items():
             component_schema_df = pd.DataFrame.from_records(item)
             component_schema_df = component_schema_df.drop(
                 component_schema_df[pd.isna(component_schema_df[target_id])].index
@@ -125,19 +126,19 @@ class Schemas(DAComponent):
         return checklist_schemas
 
     def get_schemas(self, schema_name, schemas=None, target_ids=None):
-        singlecell_schemas = schemas or dict()
-        if not singlecell_schemas and schema_name:
-            singlecell = (
+        component_schemas = schemas or dict()
+        if not component_schemas and schema_name:
+            schema_definition = (
                 Schemas()
                 .get_collection_handle()
                 .find_one({"name": schema_name}, {"schemas": 1})
             )
-            singlecell_schemas = singlecell["schemas"]
+            component_schemas = schema_definition["schemas"]
         result = {}
-        if singlecell_schemas and target_ids:
+        if component_schemas and target_ids:
             for target_id in target_ids:
                 result[target_id] = self.get_schema(
-                    schemas=singlecell_schemas, target_id=target_id
+                    schemas=component_schemas, target_id=target_id
                 )
         return result
 
@@ -259,11 +260,11 @@ class Schemas(DAComponent):
         return data_files_by_repository
 
     # Get all files from the manifest
-    def get_all_files(self, singlecell, schemas=[], repository=None):
-        # Get all data files from single-cell manifests based on the
+    def get_all_files(self, schema_record, schemas=[], repository=None):
+        # Get all data files from a schema's manifests based on the
         # repository that the data files should be deposited to
         filelist = []
-        for component, component_data in singlecell["components"].items():
+        for component, component_data in schema_record["components"].items():
             file_terms = self.get_file_terms(
                 schemas.get(component, []), repository=repository
             )
@@ -372,14 +373,14 @@ class SchemaRecords(DAComponent):
             subcomponent_id = study_id
 
         # The study's schema isn't known so, every records collection is searched
-        singlecell = self.find_record(
+        schema_record = self.find_record(
             {"profile_id": self.profile_id, "study_id": study_id},
             {"schema_name": 1, "checklist_id": 1, "components": 1},
         )
         schemas = Schemas().get_schema(
-            schema_name=singlecell["schema_name"],
+            schema_name=schema_record["schema_name"],
             schemas=dict(),
-            target_id=singlecell["checklist_id"],
+            target_id=schema_record["checklist_id"],
         )
 
         fields = []
@@ -391,9 +392,9 @@ class SchemaRecords(DAComponent):
             return fields, data
 
         repositories = Schemas().get_submission_repository(
-            schema_name=singlecell["schema_name"]
+            schema_name=schema_record["schema_name"]
         )
-        component_data = singlecell["components"].get(self.subcomponent, [])
+        component_data = schema_record["components"].get(self.subcomponent, [])
 
         for row in component_data:
             if row[subcomponent_identifioer] != subcomponent_id:
@@ -455,7 +456,7 @@ class SchemaRecords(DAComponent):
             {"$set": update_element_values},
         )
 
-        singlecell = records.get_collection_handle().find_one(
+        schema_record = records.get_collection_handle().find_one(
             {"_id": ObjectId(id)},
             {"schema_name": 1, "checklist_id": 1, "components": 1, "profile_id": 1},
         )
@@ -467,7 +468,7 @@ class SchemaRecords(DAComponent):
             "accepted",
             "rejected",
         ):
-            profile_id = singlecell.get("profile_id") if singlecell else ""
+            profile_id = schema_record.get("profile_id") if schema_record else ""
             if profile_id:
                 notify_frontend(
                     action="refresh_table",
@@ -480,15 +481,15 @@ class SchemaRecords(DAComponent):
         if with_child_components:
             # get all the child components
             schemas = Schemas().get_schema(
-                schema_name=singlecell["schema_name"],
+                schema_name=schema_record["schema_name"],
                 schemas=dict(),
-                target_id=singlecell["checklist_id"],
+                target_id=schema_record["checklist_id"],
             )
             _, foreignkey_map = Schemas().get_key_map(schemas=schemas)
             child_map = Schemas().get_child_map(foreignkey_map=foreignkey_map)
             if component in child_map:
                 for child_component, foreign_key in child_map[component].items():
-                    child_component_data = singlecell["components"].get(
+                    child_component_data = schema_record["components"].get(
                         child_component, []
                     )
                     for row in child_component_data:

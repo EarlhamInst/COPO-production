@@ -16,7 +16,7 @@ Each submission type follows what ENA documents for it:
 
 So .bz2 is only accepted for reads; every other type rejects it.
 
-To execute these tests, run: $ pytest test/unit/ena_utils/test_ena_file_compression.py
+To execute these tests, run: $ pytest test/unit/ena_utils/test_file_compression.py
 '''
 
 import pandas as pd

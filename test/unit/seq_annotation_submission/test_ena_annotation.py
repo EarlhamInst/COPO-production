@@ -32,7 +32,7 @@ from django.test import override_settings
 from common.repositories.ena.upload.file_transfer import TransferStatus
 from common.repositories.ena.validation_messages import MESSAGES
 from common.utils import helpers
-from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
+from src.apps.copo_seq_annotation_submission.utils import ena_annotation
 
 PROFILE_ID = 'profile1'
 ANNOTATION_ID = 'annotation1'
@@ -50,7 +50,7 @@ VALID_GFF3 = (
 def silent_loggers():
     # Logger writes logs/<date>.log into the repo
     with mock.patch.object(
-        EnaAnnotation, 'logger', mock.MagicMock()
+        ena_annotation, 'logger', mock.MagicMock()
     ), mock.patch.object(helpers, 'logger', mock.MagicMock()):
         yield
 
@@ -92,21 +92,21 @@ def serve_s3_file(s3obj, content):
 def save_mocks(tmp_path):
     '''Mock S3 and MongoDB for validate_annotation. Yields the mocks to check calls on.'''
     with override_settings(LOCAL_UPLOAD_PATH=str(tmp_path)), mock.patch.object(
-        EnaAnnotation, 's3'
+        ena_annotation, 's3'
     ) as s3, mock.patch.object(
-        EnaAnnotation, 'Submission'
+        ena_annotation, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAnnotation, 'SequenceAnnotation'
+        ena_annotation, 'SequenceAnnotation'
     ) as seq_annotation, mock.patch.object(
-        EnaAnnotation, 'DataFile'
+        ena_annotation, 'DataFile'
     ) as data_file, mock.patch.object(
-        EnaAnnotation, 'tx'
+        ena_annotation, 'tx'
     ) as tx, mock.patch.object(
-        EnaAnnotation, 'htags'
+        ena_annotation, 'htags'
     ), mock.patch.object(
-        EnaAnnotation, 'generate_additional_columns'
+        ena_annotation, 'generate_additional_columns'
     ), mock.patch.object(
-        EnaAnnotation, 'notify_annotation_status'
+        ena_annotation, 'notify_annotation_status'
     ):
         s3obj = s3.return_value
         s3obj.check_for_s3_bucket.return_value = True
@@ -138,7 +138,7 @@ def save_mocks(tmp_path):
 def test_valid_decoupled_annotation_is_saved_and_scheduled(save_mocks):
     form_data = make_form_data()
 
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         form_data, make_formset(GFF3_FILE), PROFILE_ID
     )
 
@@ -164,7 +164,7 @@ def test_valid_decoupled_annotation_is_saved_and_scheduled(save_mocks):
 def test_file_transfer_depends_on_annotation_type(
     save_mocks, annotation_type, file_name, file_type, local_only
 ):
-    EnaAnnotation.validate_annotation(
+    ena_annotation.validate_annotation(
         make_form_data(annotation_type),
         make_formset(file_name, file_type=file_type),
         PROFILE_ID,
@@ -179,7 +179,7 @@ def test_missing_annotation_type_is_saved_as_sequence_annotation(save_mocks):
     form_data = make_form_data('sequence_annotation')
     form_data.pop('annotation_type')
 
-    EnaAnnotation.validate_annotation(
+    ena_annotation.validate_annotation(
         form_data, make_formset('features.tab.gz', file_type='tab'), PROFILE_ID
     )
 
@@ -190,7 +190,7 @@ def test_missing_annotation_type_is_saved_as_sequence_annotation(save_mocks):
 
 
 def test_decoupled_annotation_with_two_files_is_rejected(save_mocks):
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         make_form_data(), make_formset(GFF3_FILE, 'other.gff3.gz'), PROFILE_ID
     )
 
@@ -204,7 +204,7 @@ def test_submitted_decoupled_annotation_cannot_be_edited(save_mocks):
         'accession': 'ERZ123',
     }
 
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         make_form_data(),
         make_formset(GFF3_FILE),
         PROFILE_ID,
@@ -223,7 +223,7 @@ def test_unsubmitted_decoupled_annotation_can_be_edited(save_mocks):
         'accession': '',
     }
 
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         make_form_data(),
         make_formset(GFF3_FILE),
         PROFILE_ID,
@@ -243,7 +243,7 @@ def test_unsubmitted_decoupled_annotation_can_be_edited(save_mocks):
 def test_gff3_file_not_really_gzipped_is_rejected(save_mocks, content):
     serve_s3_file(save_mocks.s3obj, content)
 
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         make_form_data(), make_formset(GFF3_FILE), PROFILE_ID
     )
 
@@ -260,7 +260,7 @@ def test_gff3_header_problems_are_reported(save_mocks):
         gzip.compress(b'##gff-version 3\nchr1\t.\tgene\t1\t9\t.\t+\t.\tID=g1\n'),
     )
 
-    result = EnaAnnotation.validate_annotation(
+    result = ena_annotation.validate_annotation(
         make_form_data(), make_formset(GFF3_FILE), PROFILE_ID
     )
 
@@ -279,13 +279,13 @@ def test_gff3_header_problems_are_reported(save_mocks):
 def pending_mocks():
     '''Mock MongoDB for update_seq_annotation_submission_pending, for one annotation with one file.'''
     with mock.patch.object(
-        EnaAnnotation, 'Submission'
+        ena_annotation, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAnnotation, 'SequenceAnnotation'
+        ena_annotation, 'SequenceAnnotation'
     ) as seq_annotation, mock.patch.object(
-        EnaAnnotation, 'EnaFileTransfer'
+        ena_annotation, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        EnaAnnotation.tx, 'get_transfer_status'
+        ena_annotation.tx, 'get_transfer_status'
     ) as get_transfer_status:
         submission.return_value.get_seq_annotation_file_uploading.return_value = [
             {
@@ -306,7 +306,7 @@ def pending_mocks():
             )
             get_transfer_status.return_value = transfer_status
 
-            EnaAnnotation.update_seq_annotation_submission_pending()
+            ena_annotation.update_seq_annotation_submission_pending()
 
             # True if the submission was moved on to 'pending', ready to submit
             return (
@@ -344,7 +344,7 @@ def test_sequence_annotation_waits_for_the_ftp_upload(pending_mocks, status, rea
 
 def test_missing_transfer_record_does_not_crash(pending_mocks):
     assert pending_mocks('decoupled_annotation', None) is True
-    EnaAnnotation.logger.error.assert_called_once_with('file not found file1')
+    ena_annotation.logger.error.assert_called_once_with('file not found file1')
 
 
 # ── Submitting with Webin-CLI (submit_decoupled_annotation) ─────────────
@@ -369,15 +369,15 @@ def submit_mocks(tmp_path):
     }
 
     with override_settings(MEDIA_ROOT=str(tmp_path)), mock.patch.object(
-        EnaAnnotation, 'DataFile'
+        ena_annotation, 'DataFile'
     ) as data_file, mock.patch.object(
-        EnaAnnotation, 'EnaSubmissionHelper'
+        ena_annotation, 'EnaSubmissionHelper'
     ) as helper, mock.patch.object(
-        EnaAnnotation, 'Submission'
+        ena_annotation, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAnnotation, 'SequenceAnnotation'
+        ena_annotation, 'SequenceAnnotation'
     ) as seq_annotation, mock.patch.object(
-        EnaAnnotation, 'notify_annotation_status'
+        ena_annotation, 'notify_annotation_status'
     ) as notify:
         data_file.return_value.get_record.return_value = {
             'file_location': f'/local_uploads/{GFF3_FILE}'
@@ -392,7 +392,7 @@ def submit_mocks(tmp_path):
                 return next(results)
 
             helper.return_value.run_webin_cli.side_effect = run_webin_cli
-            EnaAnnotation.submit_decoupled_annotation(
+            ena_annotation.submit_decoupled_annotation(
                 record, {'_id': 'sub1', 'profile_id': PROFILE_ID}
             )
             return SimpleNamespace(
@@ -500,6 +500,112 @@ def test_reports_from_an_earlier_attempt_are_not_shown_again(submit_mocks, tmp_p
     )
 
 
+# -- Registering the project of an annotation without a study --
+
+
+@pytest.fixture
+def project_mocks():
+    '''Submit an annotation without a study.
+
+    Yields a function taking the project accession before and after registration, and
+    the result (or exception) of the registration.
+    '''
+    record = {
+        '_id': ANNOTATION_ID,
+        'title': 'Golden_jackal_genes',
+        'study': '',
+        'primary_id': GCA_ACCESSION,
+        'description': 'Gene models for mCanAur2',
+        'files': ['file1'],
+    }
+    sub = {'_id': '65a000000000000000000001', 'profile_id': PROFILE_ID}
+
+    with mock.patch.object(ena_annotation, 'DataFile'), mock.patch.object(
+        ena_annotation, 'EnaSubmissionHelper'
+    ), mock.patch.object(ena_annotation, 'Submission') as submission, mock.patch.object(
+        ena_annotation, 'SequenceAnnotation'
+    ) as seq_annotation, mock.patch.object(
+        ena_annotation, 'notify_annotation_status'
+    ), mock.patch.object(
+        ena_annotation, 'EnaReads'
+    ) as ena_reads, mock.patch.object(
+        ena_annotation,
+        'submit_decoupled_annotation_with_webin_cli',
+        return_value=('ERZ12345678', ''),
+    ) as webin_cli:
+        register = ena_reads.return_value.register_project
+
+        def run(before, after='', result=None):
+            find_one = (
+                submission.return_value.get_collection_handle.return_value.find_one
+            )
+            find_one.side_effect = [
+                {'accessions': {'project': [{'accession': a}]}} if a else {}
+                for a in (before, after)
+            ]
+            register.side_effect = [result]
+            ena_annotation.submit_decoupled_annotation(record, sub)
+            return SimpleNamespace(
+                register=register,
+                webin_cli=webin_cli,
+                submission=submission.return_value,
+                seq_annotation=seq_annotation.return_value,
+            )
+
+        yield run
+
+
+def test_project_is_registered_before_the_annotation_is_submitted(project_mocks):
+    result = project_mocks('', 'PRJEB1', {'status': True})
+
+    result.register.assert_called_once_with()
+    result.seq_annotation.set_study.assert_called_once_with(ANNOTATION_ID, 'PRJEB1')
+    assert result.webin_cli.call_args.kwargs['study'] == 'PRJEB1'
+
+
+def test_existing_project_is_used_and_not_registered_again(project_mocks):
+    result = project_mocks('PRJEB1')
+
+    result.register.assert_not_called()
+    assert result.webin_cli.call_args.kwargs['study'] == 'PRJEB1'
+
+
+@pytest.mark.parametrize(
+    'outcome, expected_error',
+    [
+        ({'status': False, 'message': 'Too short'}, 'Too short'),
+        (ConnectionError('ENA is down'), 'Please try again later.'),
+    ],
+)
+def test_failed_project_registration_does_not_submit_the_annotation(
+    project_mocks, outcome, expected_error
+):
+    result = project_mocks('', '', outcome)
+
+    result.webin_cli.assert_not_called()
+    result.submission.update_seq_annotation_submission.assert_called_once()
+    result.seq_annotation.update_seq_annotation_error.assert_called_once_with(
+        [ANNOTATION_ID],
+        None,
+        f'Project could not be registered with ENA. {expected_error}',
+    )
+
+
+def test_submission_without_xml_submissions_is_completed():
+    # A submission first created by the annotation form has no `seq_annotation_submission`
+    from common.dal.submission_da import Submission
+
+    handle = mock.MagicMock()
+    handle.find_one.return_value = {'seq_annotations': []}
+    with mock.patch.object(Submission, 'get_collection_handle', return_value=handle):
+        Submission().update_seq_annotation_submission(
+            sub_id='65a000000000000000000001', seq_annotation_id=ANNOTATION_ID
+        )
+
+    updated = handle.update_one.call_args.args[1]['$set']
+    assert updated['seq_annotation_status'] == 'complete'
+
+
 # ── Routing in Celery (process_seq_annotation_pending_submission) ───────
 
 
@@ -508,26 +614,26 @@ def test_decoupled_annotations_are_submitted_with_webin_cli_not_xml():
     record = {'_id': ANNOTATION_ID, 'annotation_type': 'decoupled_annotation'}
 
     with mock.patch.object(
-        EnaAnnotation, 'Submission'
+        ena_annotation, 'Submission'
     ) as submission, mock.patch.object(
-        EnaAnnotation, 'SequenceAnnotation'
+        ena_annotation, 'SequenceAnnotation'
     ) as seq_annotation, mock.patch.object(
-        EnaAnnotation, 'notify_annotation_status'
+        ena_annotation, 'notify_annotation_status'
     ), mock.patch.object(
-        EnaAnnotation, 'submit_decoupled_annotation'
+        ena_annotation, 'submit_decoupled_annotation'
     ) as submit_decoupled, mock.patch.object(
-        EnaAnnotation, 'build_analysis_dom'
+        ena_annotation, 'build_analysis_dom'
     ) as build_analysis_dom, mock.patch.object(
-        EnaAnnotation, 'submit_ena_dtol_v2'
+        ena_annotation, 'submit_ena_dtol_v2'
     ) as submit_xml:
         submission.return_value.get_seq_annotation_pending_submission.return_value = [
             sub
         ]
         seq_annotation.return_value.get_record.return_value = record
 
-        EnaAnnotation.process_seq_annotation_pending_submission()
+        ena_annotation.process_seq_annotation_pending_submission()
 
-    submit_decoupled.assert_called_once_with(record, sub)
+    submit_decoupled.assert_called_once_with(record, sub, None)
     build_analysis_dom.assert_not_called()
     submit_xml.assert_not_called()
 
@@ -557,7 +663,7 @@ def test_analysis_xml_refers_to_the_runs_and_experiments(saved, expected_refs):
         'files': [],
         **saved,
     }
-    analysis = EnaAnnotation.build_analysis_dom(annotation, {'_id': 'submission1'})
+    analysis = ena_annotation.build_analysis_dom(annotation, {'_id': 'submission1'})
 
     children = [(child.tag, child.get('accession')) for child in analysis]
     assert children == [

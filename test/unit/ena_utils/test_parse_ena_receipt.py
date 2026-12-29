@@ -3,6 +3,8 @@
 ENA returns an empty body or an HTML/plain-text error page when it encounters an HTTP
 error instead of an XML receipt. As such, these tests check that such responses are
 reported as a clear error message instead of a crash in the lxml.
+
+To execute these tests, run: $ pytest test/unit/ena_utils/test_parse_ena_receipt.py
 '''
 
 from unittest import mock
@@ -99,7 +101,7 @@ def test_process_project_rejects_study_instead_of_crashing(
             root=None,
             submission_xml_path='submission.xml',
             study=study,
-            singlecell_id='sc1',
+            schema_record_id='sc1',
         )
 
     assert result['status'] is False

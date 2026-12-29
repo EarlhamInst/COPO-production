@@ -1,7 +1,10 @@
-'''Test assigning users to Django groups, sequencing centres and 
+'''Test assigning users to Django groups, sequencing centres and
 associated profile types on the Django admin site.
 
-Each test adds its users, sequencing centre and associated profile type 
+Each test adds its users, sequencing centre and associated profile type
+
+To execute these tests, run: $ test/playwright/scripts/run_playwright_tests.sh test/playwright/e2e/test_case_admin.py
+Add `--headed` to run them live i.e. see the tests live.
 '''
 
 import secrets

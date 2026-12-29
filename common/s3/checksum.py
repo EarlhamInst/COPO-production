@@ -48,7 +48,7 @@ def compute_s3_object_md5(bucket, key, etag):
     If the file has since been replaced, the hash is dropped and the
     latest file upload gets its own hash.
     '''
-    from common.s3.s3Connection import S3Connection
+    from common.s3.s3_connection import S3Connection
 
     try:
         response = S3Connection().s3_client.get_object(

@@ -7,6 +7,8 @@ done with `converters` in `pd.read_excel`, which pandas warned about because
 
 The expected values were recorded from the `converters` version, so these
 tests pass with it too except `test_pandas_does_not_warn_about_converters`.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_manifest_zero_values.py
 '''
 
 import warnings
@@ -20,8 +22,8 @@ from openpyxl import Workbook
 
 from common.dal.schema_da import Schemas
 from common.schemas.schema_handlers import base
-from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
-    SinglecellschemasSpreadsheet,
+from src.apps.copo_schema_submission.utils.default_schema_classes import (
+    DefaultSchemaSpreadsheet,
 )
 
 
@@ -38,20 +40,20 @@ def manifest_file(sheets):
     return file
 
 
-def load(file):
+def load(file, checklist_id='chk'):
     with mock.patch.object(base, 'ThreadLocal'), mock.patch.object(
-        base, 'notify_singlecell_status'
+        base, 'notify_schema_status'
     ), mock.patch.object(Schemas, 'get_collection_handle') as handle, mock.patch.object(
         Schemas, 'get_checklists', return_value={}
     ):
         # Without schemas, nothing is done to the worksheets after they are cleaned
         handle.return_value.find_one.return_value = {'schemas': {}, 'enums': {}}
-        spreadsheet = SinglecellschemasSpreadsheet(
+        spreadsheet = DefaultSchemaSpreadsheet(
             file=file,
             profile_id='p1',
             schema_name='TEST',
-            checklist_id='chk',
-            component='singlecell',
+            checklist_id=checklist_id,
+            component='schema_records',
         )
         loaded = spreadsheet.load_manifest('xls')
     return loaded, spreadsheet.data

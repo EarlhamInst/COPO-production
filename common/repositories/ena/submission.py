@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 import requests
@@ -29,11 +29,13 @@ from common.lookup.lookup import (
     SRA_SUBMISSION_MODIFY_TEMPLATE,
     SRA_SUBMISSION_TEMPLATE,
 )
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena import receipts as ena_receipts
 from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.annotation_files import get_sequence_annotation_file_error
 from common.repositories.ena.assembly_files import (
     get_assembly_file_error,
+    get_ena_assembly_name,
     read_file_header,
 )
 from common.repositories.ena.file_types import evaluate_read_file_type
@@ -48,7 +50,6 @@ from common.schemas.utils.data_utils import (
     is_valid_object_id,
     join_with_and,
     render_html_list,
-    simple_utc,
 )
 from common.utils import helpers
 from common.utils.helpers import (
@@ -90,17 +91,19 @@ def build_release_xml(accession):
 
 
 class EnaSubmissionHelper:
+    # The Webin credentials in use or None for COPO's
+    credentials = None
+
     def __init__(self, submission_id=str(), profile_id=str(), credentials=None):
+        self.credentials = credentials
         self.submission_id = submission_id
         self.profile_id = profile_id
         self.__converter_errors = list()
         self.profile = Profile().get_record(self.profile_id)
         self.sra_settings = json_to_pytype(SRA_SETTINGS).get("properties", dict())
 
-        # Per-submission Webin credentials. When `credentials` is supplied (a
-        # resolved dict from common.repositories.credentials) we use it;
-        # otherwise we fall back to COPO's module-scope defaults, so callers
-        # that don't pass credentials behave exactly as before.
+        # Per-submission Webin credentials when user Webin `credentials`
+        # is supplied otherwise fall back to the default credentials
         credentials = credentials or {}
         self.user_token = credentials.get("user_token") or user_token
         self.pass_word = credentials.get("password") or pass_word
@@ -225,7 +228,7 @@ class EnaSubmissionHelper:
         root.set("center_name", self.sra_settings["sra_center"])
         root.set(
             "submission_date",
-            datetime.utcnow().replace(tzinfo=simple_utc()).isoformat(),
+            datetime.now(timezone.utc).isoformat(),
         )
 
         # set SRA contacts
@@ -382,6 +385,7 @@ class EnaSubmissionHelper:
             'analysis_ids': analysis_ids,
             'href': async_receipt.poll_href,
             "study_id": study_id,
+            'ena_account': ena_accounts.account_of(self.credentials),
         }
         return Submission().update_analysis_submission_async(
             self.submission_id, analysis_submission
@@ -634,6 +638,13 @@ class EnaSubmissionHelper:
                     sample_id=sample_id,
                 )
             )
+
+        ena_accounts.remember(
+            Submission().get_collection_handle(),
+            ObjectId(self.submission_id),
+            ena_accounts.SAMPLES,
+            self.credentials,
+        )
 
         if is_new:
             submission_handler = Submission().get_collection_handle()
@@ -1067,7 +1078,7 @@ class EnaSubmissionHelper:
         submission_xml_path=str(),
         modify_submission_xml_path=str(),
         study=None,
-        singlecell_id=None,
+        schema_record_id=None,
     ):
         """
         function creates and submits project (study) xml
@@ -1087,7 +1098,7 @@ class EnaSubmissionHelper:
         project = root.find('PROJECT')
 
         # set project descriptors
-        # study = singlecell.get("components", {}).get("study", [{}])[0]
+        # study = schema_record.get("components", {}).get("study", [{}])[0]
         project.set("alias", self.submission_id + ":" + study["study_id"])
         project.set("center_name", self.sra_settings["sra_center"])
 
@@ -1100,7 +1111,7 @@ class EnaSubmissionHelper:
             etree.SubElement(identifiers, 'PRIMARY_ID').text = study["accession_ena"]
 
         # NAME and DESCRIPTION come from the profile; TITLE comes from the manifest
-        # (the per-study record on the singlecell component). Fall back to the
+        # (the per-study record on the schema_record component). Fall back to the
         # profile title / study_id so TITLE is never empty --- ENA NPEs on an
         # empty required element.
         profile = getattr(self, "profile", {}) or {}
@@ -1122,9 +1133,9 @@ class EnaSubmissionHelper:
                     "Please update the profile description and resubmit."
                 )
                 self.logging_error(message)
-                if singlecell_id and study:
+                if schema_record_id and study:
                     SchemaRecords().update_component_status(
-                        id=singlecell_id,
+                        id=schema_record_id,
                         component="study",
                         identifier="study_id",
                         identifier_value=study["study_id"],
@@ -1150,14 +1161,18 @@ class EnaSubmissionHelper:
         # do it for modify
         if study.get("accession_ena"):
             result = self.process_project(
-                output_location, root, modify_submission_xml_path, study, singlecell_id
+                output_location,
+                root,
+                modify_submission_xml_path,
+                study,
+                schema_record_id,
             )
         else:
             result = self.process_project(
-                output_location, root, submission_xml_path, study, singlecell_id
+                output_location, root, submission_xml_path, study, schema_record_id
             )
 
-        # Submission().remove_component_from_submission(sub_id=str(self.submission_id), component="study", component_ids=[singlecell["study_id"]])
+        # Submission().remove_component_from_submission(sub_id=str(self.submission_id), component="study", component_ids=[schema_record["study_id"]])
 
         if result['status'] is False:
             message = result.get('message', "Study not registered.")
@@ -1173,7 +1188,7 @@ class EnaSubmissionHelper:
         return result
 
     def process_project(
-        self, output_location, root, submission_xml_path, study, singlecell_id
+        self, output_location, root, submission_xml_path, study, schema_record_id
     ):
         """
         function processes study xml
@@ -1208,9 +1223,9 @@ class EnaSubmissionHelper:
             logger.exception(e)
             message = 'API call error ' + str(e).replace(self.pass_word, "xxxxxx")
             self.logging_error(message)
-            if singlecell_id:
+            if schema_record_id:
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component="study",
                     identifier="study_id",
                     identifier_value=study["study_id"],
@@ -1240,9 +1255,9 @@ class EnaSubmissionHelper:
                     result['message'] = result['message'] + error_text
 
             # log error
-            if singlecell_id:
+            if schema_record_id:
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component="study",
                     identifier="study_id",
                     identifier_value=study["study_id"],
@@ -1297,7 +1312,7 @@ class EnaSubmissionHelper:
             )
 
             SchemaRecords().update_component_status(
-                id=singlecell_id,
+                id=schema_record_id,
                 component="study",
                 identifier="study_id",
                 identifier_value=study["study_id"],
@@ -1352,6 +1367,12 @@ class EnaSubmissionHelper:
                     }
                 },
             )
+            ena_accounts.remember(
+                Submission().get_collection_handle(),
+                ObjectId(self.submission_id),
+                project_accessions[study['study_id']]['accession'],
+                self.credentials,
+            )
 
             # update submission status
             status_message = "Project successfully registered, and accessions saved."
@@ -1366,7 +1387,7 @@ class EnaSubmissionHelper:
         modify_submission_xml_path=str(),
         component_df=pd.DataFrame(),
         identifier_map={},
-        singlecell=None,
+        schema_record=None,
         file_component_name="file",
         file_columns=("read_1_file", "read_2_file"),
     ):
@@ -1382,10 +1403,10 @@ class EnaSubmissionHelper:
         output_location = tempfile.gettempdir()
         non_attribute_names = []
 
-        study = singlecell.get("components", {}).get("study", [{}])[0]
+        study = schema_record.get("components", {}).get("study", [{}])[0]
         project_accession = study.get("accession_ena", str())
 
-        samples = singlecell.get("components", {}).get("sample", [])
+        samples = schema_record.get("components", {}).get("sample", [])
         sample_accession_map = {
             sample[identifier_map["sample"]]: sample['biosampleAccession']
             for sample in samples
@@ -1620,7 +1641,7 @@ class EnaSubmissionHelper:
                 result['message'] = receipt_error
                 errors.append(receipt_error)
                 SchemaRecords().update_component_status(
-                    id=singlecell['_id'],
+                    id=schema_record['_id'],
                     component=file_component_name,
                     identifier=file_identifier,
                     identifier_value=row[file_identifier],
@@ -1648,7 +1669,7 @@ class EnaSubmissionHelper:
 
                 errors.append(result['message'])
                 SchemaRecords().update_component_status(
-                    id=singlecell["_id"],
+                    id=schema_record["_id"],
                     component=file_component_name,
                     identifier=file_identifier,
                     identifier_value=row[file_identifier],
@@ -1699,7 +1720,7 @@ class EnaSubmissionHelper:
                 )
 
             SchemaRecords().update_component_status(
-                id=singlecell["_id"],
+                id=schema_record["_id"],
                 component=file_component_name,
                 identifier=file_identifier,
                 identifier_value=row[file_identifier],
@@ -1745,9 +1766,9 @@ class EnaSubmissionHelper:
         return datafiles_pairing
 
     # -- Study/project helpers --
-    def release_study(self, singlecell=None):
+    def release_study(self, schema_record=None):
         result = dict(status="error", message='')
-        study = singlecell.get("components", {}).get("study", [{}])[0]
+        study = schema_record.get("components", {}).get("study", [{}])[0]
         study_accession = study.get('accession_ena', str())
         if not study_accession:
             # get study accession
@@ -1787,7 +1808,7 @@ class EnaSubmissionHelper:
 
             accession = {"state": "PUBLIC", "release_date": first_public}
             SchemaRecords().update_component_status(
-                id=singlecell["_id"],
+                id=schema_record["_id"],
                 component="study",
                 identifier="study_id",
                 identifier_value=study["study_id"],
@@ -1851,7 +1872,7 @@ class EnaSubmissionHelper:
 
             accession = {"state": "PUBLIC", "release_date": get_datetime()}
             SchemaRecords().update_component_status(
-                id=singlecell["_id"],
+                id=schema_record["_id"],
                 component="study",
                 identifier="study_id",
                 identifier_value=study["study_id"],
@@ -1946,7 +1967,7 @@ class EnaSubmissionHelper:
         analysis_run_ref_data_df=pd.DataFrame(),
         analysis_file_data_df=pd.DataFrame(),
         parent_map=dict(),
-        singlecell_id=str(),
+        schema_record_id=str(),
         analysis_component_name="sequencing_annotation",
     ):
         if analysis_component_data_df.empty:
@@ -2053,7 +2074,7 @@ class EnaSubmissionHelper:
                     f'Sequencing annotation {seq_annotation[identifier]} has invalid data files: {file_errors_text}'
                 )
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component=analysis_component_name,
                     identifier=identifier,
                     identifier_value=seq_annotation[identifier],
@@ -2131,6 +2152,34 @@ class EnaSubmissionHelper:
                 file_errors.append(file_error)
         return file_errors
 
+    def _get_annotation_alias(self, seq_annotation):
+        # Returns a unique alias that identifies a sequencing annotation in ENA
+        study_id = seq_annotation['study_id']
+        annotation_id = seq_annotation['sequencing_annotation_id']
+        accession = seq_annotation.get('accession_ena', '')
+
+        if accession:
+            submission = (
+                Submission()
+                .get_collection_handle()
+                .find_one(
+                    {'_id': ObjectId(self.submission_id)},
+                    {'accessions.sequencing_annotation': 1},
+                )
+            ) or {}
+            registered = (
+                submission.get('accessions', {})
+                .get('sequencing_annotation', {})
+                .get('accession', [])
+            )
+            for item in registered:
+                if item.get('accession') == accession and item.get('alias'):
+                    return item['alias']
+            # Registered before the submission ID was included in the alias
+            return f'{study_id}:{annotation_id}'
+
+        return f'{self.submission_id}:{study_id}:{annotation_id}'
+
     def _build_analysis_dom(
         self, seq_annotation, run_accessions, experiment_accessions, analysis_file_df
     ):
@@ -2154,12 +2203,7 @@ class EnaSubmissionHelper:
         """
         # analysis_set = ET.Element("ANALYSIS_SET")
         analysis = ET.Element(
-            "ANALYSIS",
-            alias=str(
-                seq_annotation["study_id"]
-                + ":"
-                + seq_annotation["sequencing_annotation_id"]
-            ),
+            "ANALYSIS", alias=self._get_annotation_alias(seq_annotation)
         )
         ET.SubElement(analysis, "TITLE").text = seq_annotation[
             "sequencing_annotation_title"
@@ -2195,7 +2239,7 @@ class EnaSubmissionHelper:
         self,
         identifier,
         component_data_df,
-        singlecell_id,
+        schema_record_id,
         component_name='sequencing_annotation_gff3_file',
     ):
         '''Submit each GFF3 annotation from the `sequencing_annotation_gff3_file`
@@ -2226,7 +2270,7 @@ class EnaSubmissionHelper:
 
             def save_status(**status_column_value):
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component=component_name,
                     identifier=identifier,
                     identifier_value=row_id,
@@ -2319,7 +2363,7 @@ class EnaSubmissionHelper:
         assembly_run_ref_data_df=pd.DataFrame(),
         assembly_file_data_df=pd.DataFrame(),
         parent_map=dict(),
-        singlecell_id=str(),
+        schema_record_id=str(),
     ):
 
         if assembly_component_data_df.empty:
@@ -2355,11 +2399,17 @@ class EnaSubmissionHelper:
                 "SAMPLE" + "\t" + row.get("biosampleAccession", "") + "\n"
             )
 
+            assembly_name = get_ena_assembly_name(
+                study_id=row['study_id'],
+                assembly_id=row['assembly_id'],
+                name=row.get('assemblyname', ''),
+                submission_id=self.submission_id,
+            )
             for field in ena_fields:
                 value = row.get(field, None)
                 if value:
                     if field.upper() == "ASSEMBLYNAME":
-                        value = f'{row["study_id"]}_{row["assembly_id"]}_{value}'
+                        value = assembly_name
                     manifest_content += field.upper() + "\t" + str(value) + "\n"
 
             assembly_file_df = assembly_file_data_df.loc[
@@ -2404,7 +2454,7 @@ class EnaSubmissionHelper:
                     f'Assembly {row[identifier]} has invalid data files: {file_errors_text}'
                 )
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component='assembly',
                     identifier=identifier,
                     identifier_value=row[identifier],
@@ -2480,7 +2530,7 @@ class EnaSubmissionHelper:
                 accession = re.search(r"ERZ\d*\w", output).group(0).strip()
                 assembly_accession = dict(
                     accession=accession,
-                    alias=f'webin-{submission_type}-{row["study_id"]}_{row["assembly_id"]}_{row["assemblyname"]}',
+                    alias=f'webin-{submission_type}-{assembly_name}',
                     project_accession=row["study_accession"],
                     sample_accession=row["biosampleAccession"],
                 )
@@ -2502,7 +2552,7 @@ class EnaSubmissionHelper:
                         {"$addToSet": {"accessions.assembly": assembly_accession}},
                     )
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component="assembly",
                     identifier=identifier,
                     identifier_value=row[identifier],
@@ -2523,7 +2573,7 @@ class EnaSubmissionHelper:
                 report = get_webin_cli_report(submission_folder)
                 error = f'{output}<br>{report}' if report else output
                 SchemaRecords().update_component_status(
-                    id=singlecell_id,
+                    id=schema_record_id,
                     component="assembly",
                     identifier=identifier,
                     identifier_value=row[identifier],

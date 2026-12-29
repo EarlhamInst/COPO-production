@@ -26,6 +26,8 @@ table_id_dict = dict(  # publication="publication_table",
     # annotation="annotation_table",
     profile="profile_table",
 )
+
+
 def get_control_options(f, profile_id=None):
     # option values are typically defined as a list,
     # or in some cases (e.g., 'copo-multi-search'),
@@ -179,7 +181,7 @@ def get_labels():
         datafile=dict(label="Datafile"),
         repository=dict(label="Repository"),
         taggedseq=dict(label="Tagged Sequence"),
-        singlecell=dict(label="Single Cell"),
+        schema_records=dict(label="Single Cell"),
     )
 
     return label_dict

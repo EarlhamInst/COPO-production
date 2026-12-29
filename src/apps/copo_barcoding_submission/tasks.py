@@ -2,7 +2,7 @@ from common.utils.logger import logger
 from src.apps.copo_core.tasks import CopoBaseClassForTask
 from src.celery import app
 
-from .utils.EnaTaggedSequence import EnaTaggedSequence
+from .utils.ena_tagged_sequence import EnaTaggedSequence
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)

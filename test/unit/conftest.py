@@ -1,6 +1,6 @@
 """Shared fixtures and guards for the unit test suite.
 
-Both fixtures here are autouse: they apply to every unit test without being
+The fixtures here are autouse: they apply to every unit test without being
 asked for, because they enforce properties the whole suite depends on.
 """
 
@@ -41,6 +41,28 @@ def no_network():
 
     with mock.patch('requests.sessions.Session.request', refuse):
         yield
+
+
+@pytest.fixture(autouse=True)
+def no_email():
+    '''Fail if a unit test tries to send an email.
+
+    Without this, a test that forgot to patch the email step
+    would email actual users wherever an email login is set.
+    '''
+    attempts = []
+
+    def refuse(self, host='localhost', port=0, *args, **kwargs):
+        attempts.append(f'{host}:{port}')
+        raise AssertionError('Unit tests must not send emails')
+
+    with mock.patch('smtplib.SMTP.connect', refuse):
+        yield
+
+    assert not attempts, (
+        f'This test tried to send an email using {", ".join(attempts)}. Patch the '
+        'email step for this test e.g. the `Email` class that the code uses.'
+    )
 
 
 @pytest.fixture(autouse=True)

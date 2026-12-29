@@ -1,6 +1,6 @@
 '''Checks that every package listed in `requirements/base.txt` and
-`requirements/dev.txt` is used directly in the project so that 
-unused packages and dependencies of other packages don't build 
+`requirements/dev.txt` is used directly in the project so that
+unused packages and dependencies of other packages don't build
 up in those files.
 
 A package counts as used if one of these is true:

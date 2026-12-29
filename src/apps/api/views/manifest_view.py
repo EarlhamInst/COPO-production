@@ -31,7 +31,7 @@ from src.apps.copo_core.templatetags.web_tags import (
     get_blank_tol_manifest_url,
     get_sop_url,
 )
-from src.apps.copo_schema_submission.utils.copo_single_cell import (
+from src.apps.copo_schema_submission.utils.copo_schema import (
     Schemas,
 )
 
@@ -642,6 +642,7 @@ def apply_data_validation_to_column(
     return pandas_writer.sheets[sheet_name].data_validation(
         row_start_end, {'validate': 'list', 'source': data_validation_column}
     )
+
 
 def apply_dropdown_list(
     dataframe,

@@ -1,4 +1,6 @@
 # Unit tests for the ENA run.xml filetype chosen for each read file
+#
+# To execute these tests, run: $ pytest test/unit/ena_utils/test_read_file_type.py
 
 import pytest
 

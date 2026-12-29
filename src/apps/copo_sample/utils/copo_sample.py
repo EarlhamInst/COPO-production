@@ -13,7 +13,7 @@ from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
 from common.lookup.lookup import SRA_SAMPLE_TEMPLATE, SRA_SETTINGS
-from common.repositories import base as credential_resolver
+from common.repositories.ena import accounts as ena_accounts
 from common.repositories.ena.submission import EnaSubmissionHelper
 from common.repositories.ena.synchroniser import EnaRecordSynchroniser
 from common.schemas.utils.data_utils import render_html_list
@@ -301,7 +301,20 @@ def process_pending_submission():
             if sample.get("status", "") == "processing"
         }
 
-        credentials = credential_resolver.resolve_for_submission(submission, "ena")
+        try:
+            credentials = ena_accounts.resolve(submission, samples_first=True)
+        except ena_accounts.EnaAccountError as e:
+            # The submission remains in `sending` so that it is tried again later
+            notify_submission_status(
+                data={'profile_id': profile_id},
+                msg=str(e),
+                action='error',
+                html_id='submission_info',
+            )
+            update_submission_status(
+                status='error', message=str(e), submission_id=submission_id
+            )
+            continue
         ena_submission_helper = EnaSubmissionHelper(
             submission_id=submission_id, profile_id=profile_id, credentials=credentials
         )

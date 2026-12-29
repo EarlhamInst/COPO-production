@@ -27,6 +27,12 @@
     <div class="repositories-div" style="margin-top: 1.5em;">
         <h4 class="page-title-custom">Submission repository credentials</h4>
         <p class="text-muted">Supply your own credentials for a repository, or leave them blank to use COPO's shared defaults.</p>
+        <p class="text-muted">If your ENA (Webin) account registers a profile's study, everything that
+            is later submitted to that study is sent from your account, including submissions
+            made by people you share the profile with. COPO does not show them your login details.
+            If you delete it or change it to another account, nothing more can be submitted
+            to those studies until it is saved again.
+        </p>
         {% csrf_token %}
         {% for r in repos %}
             <div class="repo-credential-card" data-repo-key="{{ r.key }}"

@@ -1,3 +1,7 @@
+'''
+To execute these tests, run: $ pytest test/unit/ena_utils/test_checklist_spreadsheet.py
+'''
+
 from unittest import mock
 
 from common.repositories.ena import checklists, validators

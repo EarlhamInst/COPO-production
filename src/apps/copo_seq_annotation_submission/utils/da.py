@@ -16,6 +16,11 @@ class SequenceAnnotation(DAComponent):
             {"_id": ObjectId(id)}, {"$set": {"accession": accession, "error": []}}
         )
 
+    def set_study(self, id, study_accession):
+        self.get_collection_handle().update_one(
+            {'_id': ObjectId(id)}, {'$set': {'study': study_accession}}
+        )
+
     def update_seq_annotation_error(
         self, seq_annotation_ids, seq_annotation_sub_id, msg
     ):

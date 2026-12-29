@@ -16,7 +16,7 @@ import pytest
 from common.repositories.ena import validators as ena_validators
 from common.repositories.ena.samples import RegisteredSample
 from common.validators.validator import Validator
-from src.apps.copo_schema_submission.utils.validator import SingleCellSchemaValidators
+from src.apps.copo_schema_submission.utils.validator import schema_validators
 
 ACCESSION = 'SAMEA123456789'
 HUMAN = RegisteredSample('ERS0000001', '9606', 'Homo sapiens')
@@ -139,17 +139,15 @@ def validate_singlecell(taxon_id, scientific_name, registered):
         if isinstance(registered, Exception)
         else {'return_value': registered}
     )
-    with mock.patch.object(
-        SingleCellSchemaValidators, 'Sample'
-    ) as sample, mock.patch.object(
-        SingleCellSchemaValidators, 'get_profile', return_value=None
+    with mock.patch.object(schema_validators, 'Sample') as sample, mock.patch.object(
+        schema_validators, 'get_profile', return_value=None
     ), mock.patch.object(
-        SingleCellSchemaValidators, 'get_public_sample', **lookup
+        schema_validators, 'get_public_sample', **lookup
     ) as get_sample, mock.patch.object(
-        SingleCellSchemaValidators, 'logger'
+        schema_validators, 'logger'
     ):
         sample.return_value.get_all_records_columns.return_value = []
-        errors, _, flag, _ = SingleCellSchemaValidators.IncorrectValueValidator(
+        errors, _, flag, _ = schema_validators.IncorrectValueValidator(
             profile_id='p1',
             fields=[],
             data=data,

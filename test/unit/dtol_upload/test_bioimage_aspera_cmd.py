@@ -12,7 +12,7 @@ import pytest
 
 from common.repositories.bioimage import upload as bioimage_repo
 from common.repositories.shared import aspera
-from src.apps.copo_dtol_submission.utils import Dtol_Bioimage_Submission as bioimage
+from src.apps.copo_dtol_submission.utils import dtol_bioimage_submission as bioimage
 
 BIOIMAGE_SERVER = 'fake-upload@bioimage.example.org'
 PASSWORD = 'bioimage-s3cret'

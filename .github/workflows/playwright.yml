@@ -172,7 +172,7 @@ jobs:
       - name: Start COPO
         run: |
           nohup python manage.py runserver localhost:8000 --noreload > logs/ci_web.log 2>&1 &
-          GEVENT_SUPPORT=True nohup celery -A src worker -l info -P gevent --concurrency 10 -Q celery,file_transfers > logs/ci_worker.log 2>&1 &
+          GEVENT_SUPPORT=True DJANGO_ALLOW_ASYNC_UNSAFE=true nohup celery -A src worker -l info -P gevent --concurrency 10 -Q celery,file_transfers > logs/ci_worker.log 2>&1 &
           nohup celery -A src beat -l info -s /tmp/celerybeat-schedule > logs/ci_beat.log 2>&1 &
           curl --fail --silent --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$BASE_URL/"
 

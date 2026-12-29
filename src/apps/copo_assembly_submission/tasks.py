@@ -2,7 +2,7 @@ from common.utils.logger import logger
 from src.apps.copo_core.tasks import CopoBaseClassForTask
 from src.celery import app
 
-from .utils import EnaAssembly as enaAssembly
+from .utils import ena_assembly as enaAssembly
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)

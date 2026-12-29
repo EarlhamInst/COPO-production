@@ -1,7 +1,7 @@
 from django.urls import path, re_path
 
 from . import views
-from .utils.EnaTaggedSequence import EnaTaggedSequence
+from .utils.ena_tagged_sequence import EnaTaggedSequence
 
 app_name = 'copo_barcoding_submission'
 

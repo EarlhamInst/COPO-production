@@ -43,7 +43,7 @@ def _count_data_files(profile_ids):
     # named after the profile ID)
     # `None` is returned if S3 cannot be reached so that no count is
     # shown instead of a misleading 0 count
-    from common.s3.s3Connection import S3Connection
+    from common.s3.s3_connection import S3Connection
 
     s3 = S3Connection()
     try:

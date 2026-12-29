@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from celery import Celery
 from celery.signals import worker_ready
+from celery.worker.control import inspect_command
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'src.main_config.settings.all')
 # crontab(minute="*/1")
@@ -55,16 +56,6 @@ app.conf.beat_schedule = {
         'task': 'src.apps.copo_dtol_submission.tasks.process_bioimage_submission',
         'schedule': timedelta(seconds=30),
     },
-    'process_bioimage_housekeeping': {
-        'task': 'src.apps.copo_dtol_submission.tasks.process_bioimage_housekeeping',
-        'schedule': timedelta(days=1),
-    },
-    '''
-    'find_incorrectly_rejected_samples': {
-        'task': 'src.apps.copo_dtol_submission.tasks.find_incorrectly_rejected_samples',
-        'schedule': timedelta(seconds=60),
-    },
-    '''
     'poll_missing_tolids': {
         'task': 'src.apps.copo_dtol_submission.tasks.poll_missing_tolids',
         'schedule': timedelta(hours=2),  # shortened cause sometimes it doesn't work?
@@ -157,6 +148,14 @@ app.conf.task_routes = {
 @app.task(bind=True)
 def debug_task(self):
     print('Request: {0!r}'.format(self.request))
+
+
+@inspect_command()
+def holds_browser_test_emails(state, **kwargs):
+    # Tell the Playwright tests that this worker does not send their emails
+    from django.conf import settings
+
+    return settings.IS_TEST_ENVIRONMENT
 
 
 @worker_ready.connect

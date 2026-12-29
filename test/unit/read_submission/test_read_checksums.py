@@ -9,6 +9,8 @@ ERGA) profiles, so these checks apply to both:
 - At submission, a mismatch or a file still being hashed blocks the
   submission, because the data files may have been uploaded after the
   manifest.
+
+To execute these tests, run: $ pytest test/unit/read_submission/test_read_checksums.py
 """
 
 from unittest import mock

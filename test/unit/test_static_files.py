@@ -1,3 +1,7 @@
+'''
+To execute these tests, run: $ pytest test/unit/test_static_files.py
+'''
+
 import pytest
 from django.contrib.staticfiles import finders
 

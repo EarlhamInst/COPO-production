@@ -5,6 +5,8 @@ stored in the collection of the records component that the schema registers,
 or in `SingleCellCollection` by default. `SchemaRecords` uses the schema's
 collection when the schema is known and searches every schema's collection
 when only a study or record ID is known.
+
+To execute these tests, run: $ pytest test/unit/schema_handlers/test_records_collections.py
 '''
 
 from unittest import mock
@@ -160,7 +162,7 @@ def test_a_schema_based_components_page_url_names_the_component():
 def test_the_older_page_url_with_the_schema_name_still_works():
     match = resolve('/copo/schemas/view/abc123/COPO_IMAGE_REMBI/rembi')
 
-    assert match.view_name == 'copo_schema_submission:copo_singlecell'
+    assert match.view_name == 'copo_schema_submission:copo_schema'
 
 
 # -- Moving schemas and records into their collections --

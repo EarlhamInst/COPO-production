@@ -4,6 +4,8 @@ isnull() and isna() are aliases of the same pandas check, not two different
 tests -- extending null_rows with both meant a single blank cell landed in
 the list twice, and the researcher saw the same missing value reported as
 two separate errors.
+
+To execute these tests, run: $ pytest test/unit/validators/test_ena_checklist_validators.py
 """
 
 import pandas as pd

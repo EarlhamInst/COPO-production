@@ -1,13 +1,15 @@
-'''Unit tests for `common/dal/collections.py` which lists 
+'''Unit tests for `common/dal/collections.py` which lists
 MongoDB database collections
 
 `handle_dict` must have a handle for each component in
 `COMPONENT_COLLECTIONS` and `DAComponent` must find its
 respective collection there.
 
-Each collection in `COMPONENT_COLLECTIONS` must be either 
-cleaned up on test environments (local, demo and dev) or 
+Each collection in `COMPONENT_COLLECTIONS` must be either
+cleaned up on test environments (local, demo and dev) or
 deliberately kept there.
+
+To execute these tests, run: $ pytest test/unit/dal/test_collections.py
 '''
 
 from common.dal import collections

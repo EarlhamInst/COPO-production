@@ -386,6 +386,7 @@ class Annotation(DAComponent):
             profile_id, "annotation", subcomponent=subcomponent
         )
 
+
 class Person(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
         super(Person, self).__init__(profile_id, "person", subcomponent=subcomponent)
@@ -467,6 +468,7 @@ class Description(DAComponent):
                 [[sort_by, sort_direction]]
             )
         )
+
 
 class EnaFileTransfer(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
@@ -707,6 +709,13 @@ class CopoGroup(DAComponent):
                 shared_users_info.append(x)
         return shared_users_info
 
+    def get_member_ids_of_profile(self, profile_id):
+        # IDs of the users that a profile is shared with
+        groups = self.Group.find(
+            {'shared_profile_ids': ObjectId(profile_id)}, {'member_ids': 1}
+        )
+        return [user_id for group in groups for user_id in group.get('member_ids', [])]
+
     def add_profile(self, group_id, profile_id):
         return self.Group.update_one(
             {'_id': ObjectId(group_id)},
@@ -774,6 +783,7 @@ class CopoGroup(DAComponent):
         return self.Group.update_one(
             {'_id': ObjectId(group_id)}, {'$pull': {'member_ids': user_id}}
         )
+
 
 class DataFile(DAComponent):
     def __init__(self, profile_id=None, subcomponent=None):
@@ -854,9 +864,11 @@ class DataFile(DAComponent):
                             f'Image file path does not exist: {local_image_file_path}'
                         )
 
-        # Return a list of image file paths ensuring that it beings with '/'
-        # All images within the 'media/samples_images' directory should start with a '/'
-        image_filenames = [f'/{x}' if 'media' in x else x for x in image_filenames]
+        # Return a list of image file paths ensuring that each begins with one '/'.
+        image_filenames = [
+            f'/{x}' if 'media' in x and not x.startswith(('/', 'http')) else x
+            for x in image_filenames
+        ]
         return image_filenames
 
     def insert_sample_ids(self, file_name, sample_ids):

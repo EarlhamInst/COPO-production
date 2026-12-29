@@ -431,10 +431,6 @@ $(document).ready(function () {
               );
               componentMenu.append('<div class="divider"></div>');
               componentMenu.append(
-                '<div data-task="lift_embargo" class="item submissionmenu">Lift Embargo</div>'
-              );
-              componentMenu.append('<div class="divider"></div>');
-              componentMenu.append(
                 '<div data-task="delete_submission" class="item submissionmenu">Delete Submission</div>'
               );
 
@@ -615,125 +611,7 @@ $(document).ready(function () {
                 view_repo_details(submission_id);
             } */ else if (task == 'delete_submission') {
       delete_submission_record(submission_id);
-    } else if (task == 'lift_embargo') {
-      lift_submission_embargo(submission_id);
     }
-  }
-
-  function lift_submission_embargo(submission_id) {
-    var viewPort = get_viewport(submission_id);
-
-    viewPort.html('');
-
-    let table = $('#' + componentMeta.tableID).DataTable();
-    let submission_data = table.row('#row_' + submission_id).data();
-    var submission_name = '';
-    if (submission_data.hasOwnProperty('bundle_name')) {
-      submission_name = submission_data.bundle_name;
-    }
-    var messageContent = `Are you sure you want to lift embargo on the submission <strong>${submission_name}</strong>?`;
-
-    var message = $('<div/>', { class: 'webpop-content-div MessageDiv' });
-    message.append(messageContent);
-    message.append(
-      '<div style="margin-top:5px;">Please note that this submission will be made public should you choose to proceed.</div>'
-    );
-
-    var doTidyClose = {
-      closeIt: function (dialogRef) {
-        dialogRef.close();
-
-        var loader = $(
-          '<div class="copo-i-loader" style="margin-left: 40%;"></div>'
-        );
-        viewPort.html(loader);
-
-        $.ajax({
-          url: copoFormsURL,
-          type: 'POST',
-          headers: {
-            'X-CSRFToken': csrftoken,
-          },
-          data: {
-            task: 'lift_submission_embargo',
-            component: component,
-            target_id: submission_id,
-          },
-          success: function (data) {
-            viewPort.html('');
-            var messageClass = 'info';
-            var status_message = 'Request returned no feedback';
-            if (
-              data.hasOwnProperty('status') &&
-              data.hasOwnProperty('message')
-            ) {
-              var status = data.status.toString();
-
-              if (status == 'success' || status == 'true') {
-                messageClass = 'success';
-              } else if (status == 'error' || status == 'false') {
-                messageClass = 'error';
-              }
-
-              if (data.message != '') {
-                status_message = data.message;
-              }
-
-              var messageTitle = 'Lift submission embargo';
-              var getInstructionsPane = format_feedback_message(
-                status_message,
-                messageClass,
-                messageTitle
-              );
-              viewPort.prepend(getInstructionsPane);
-            }
-          },
-          error: function (data) {
-            console.log(data.responseText);
-
-            let feedbackControl = get_alert_control();
-            let alertClass = 'alert-danger';
-
-            feedbackControl.removeClass('alert-success').addClass(alertClass);
-            feedbackControl
-              .find('.alert-message')
-              .html(
-                'Encountered an error. Please check that you are connected to a network and try again.'
-              );
-
-            return true;
-          },
-        });
-      },
-    };
-
-    BootstrapDialog.show({
-      title: 'Lift embargo on submission',
-      message: message,
-      // cssClass: 'copo-modal2',
-      closable: false,
-      animate: true,
-      type: BootstrapDialog.TYPE_WARNING,
-      size: BootstrapDialog.SIZE_NORMAL,
-      buttons: [
-        {
-          id: 'btn-cancel-embargo-lift',
-          label: 'Cancel',
-          cssClass: 'tiny ui basic button',
-          action: function (dialogRef) {
-            dialogRef.close();
-          },
-        },
-        {
-          label:
-            '<i style="padding-right: 5px;" class="fa fa-cloud-upload" aria-hidden="true"></i> Lift embargo',
-          cssClass: 'tiny ui basic orange button',
-          action: function (dialogRef) {
-            doTidyClose['closeIt'](dialogRef);
-          },
-        },
-      ],
-    });
   }
 
   function view_in_remote(submission_id) {

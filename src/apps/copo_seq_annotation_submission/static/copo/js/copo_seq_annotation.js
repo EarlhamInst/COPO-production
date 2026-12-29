@@ -7,7 +7,7 @@ $(document).ready(function () {
   var s3socket;
 
   var dialog = new BootstrapDialog({
-    title: 'Add sequence annotation',
+    title: 'Add annotation',
     cssClass: 'form-modal',
     message: '',
     buttons: [
@@ -112,7 +112,9 @@ $(document).ready(function () {
       $('body').trigger(event);
     }
   };
-  window.addEventListener('beforeunload', function (event) {
+  // `beforeunload` runs when a file is downloaded and
+  // it doesn't leave the page so `pagehide` is used instead
+  window.addEventListener('pagehide', function (event) {
     s3socket.close();
   });
 
@@ -249,15 +251,29 @@ $(document).ready(function () {
     */
 
   //******************************Functions Block******************************//
-  
+
   function toggleAnnotationTypeFields($modal) {
-    // Decoupled annotations types target an assembly (PRIMARY ID) while other types 
+    // Decoupled annotations types target an assembly (PRIMARY ID) while other types
     // like sequence annotation types need the others need sample/run/experiment fields
-    const isDecoupled = $modal.find('#id_annotation_type').val() === 'decoupled_annotation';
+    const isDecoupled =
+      $modal.find('#id_annotation_type').val() === 'decoupled_annotation';
     $modal.find('#div_id_primary_id').toggle(isDecoupled);
-    $modal.find('#div_id_sample, #div_id_run, #div_id_experiment').toggle(!isDecoupled);
+    $modal
+      .find('#div_id_sample, #div_id_run, #div_id_experiment')
+      .toggle(!isDecoupled);
+
+    // The form only sets this message if the profile has no project. The project is
+    // registered automatically for decoupled annotation types only
+    const $study = $modal.find('#id_study');
+    const noProjectMessage = $study.data('no-project-message');
+    if (noProjectMessage) {
+      $study.attr(
+        'placeholder',
+        isDecoupled ? noProjectMessage : 'Study accession'
+      );
+    }
   }
-  
+
   function handle_add_n_edit(url) {
     dialog.realize();
     dialog.getButton('submit_annotation_button').disable();
@@ -301,7 +317,7 @@ $(document).ready(function () {
                     }
                   );
               });
-    
+
             $modal
               .find('#id_sample')
               .off('change')
@@ -309,10 +325,7 @@ $(document).ready(function () {
                 console.log('changed');
                 event.preventDefault();
 
-                value = $modal
-                  .find('#id_sample')
-                  .find(':selected')
-                  .val();
+                value = $modal.find('#id_sample').find(':selected').val();
                 if (value == undefined || value === '') {
                   var $el = $modal.find('#id_run');
                   $el.empty(); // remove old options
@@ -382,10 +395,7 @@ $(document).ready(function () {
                     );
                   });
               });
-            selected_sample = $modal
-              .find('#id_sample')
-              .find(':selected')
-              .val();
+            selected_sample = $modal.find('#id_sample').find(':selected').val();
             if (selected_sample == '') {
               var $el = $modal.find('#id_run');
               $el.empty(); // remove old options
@@ -393,10 +403,7 @@ $(document).ready(function () {
               $el.empty(); // remove old options
             } else {
               var event = jQuery.Event('change');
-              $modal
-                .find('#id_sample')
-                .val(selected_sample)
-                .trigger(event);
+              $modal.find('#id_sample').val(selected_sample).trigger(event);
               console.log('triggered');
             }
           }

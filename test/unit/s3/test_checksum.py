@@ -5,6 +5,8 @@ manifest with the data files stored in S3. A single-part upload's ETag is
 its MD5. A multipart upload's ETag is not, so its MD5 is looked up in
 DataFileChecksum and, if not known yet, queued for hashing and reported
 as pending.
+
+To execute these tests, run: $ pytest test/unit/s3/test_checksum.py
 """
 
 from unittest import mock

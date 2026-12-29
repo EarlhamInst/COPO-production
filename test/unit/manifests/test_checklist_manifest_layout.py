@@ -18,6 +18,8 @@ still give the spreadsheet row. Validators report `index + 2`, so the data
 index must not be reset after rows 2-4 are removed.
 
 Manifests in the old layout (data from row 2) are still accepted.
+
+To execute these tests, run: $ pytest test/unit/manifests/test_checklist_manifest_layout.py
 '''
 
 from io import BytesIO

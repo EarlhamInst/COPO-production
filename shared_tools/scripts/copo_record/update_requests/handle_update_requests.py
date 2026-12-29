@@ -42,7 +42,7 @@ Outputs:
   verify that the updates were successful.
 - ENA update data is generated in the same file to complement the COPO updates.
   * The ENA update data i.e. the 'data' list,  is used by
-    the `shared_tools/scripts/ena_record/updateEnaSubmission.py` script
+    the `shared_tools/scripts/ena_record/update_ena_submission.py` script
 
 Example update request:
 -----------------------
@@ -235,7 +235,7 @@ def process_update_request(entry):
             # Write the corresponding findOne query to the same file
             write_find_one_query(update)
 
-            # Generate ENA 'data.json' to compement the 'shared_tools/scripts/ena_record/updateEnaSubmission.py' script
+            # Generate ENA 'data.json' to compement the 'shared_tools/scripts/ena_record/update_ena_submission.py' script
             # to update the records in ENA
             generate_ena_update_data_json()
 

@@ -161,7 +161,7 @@ Directional rule: **concrete engines and apps depend on `common/submission` inte
 
 This is an analysis, so "verification" means sanity-checking the claims against the tree before acting on any item:
 - Centralised app / cycle: inspect `src/apps/copo_core/broker_da.py` imports vs. submission-app imports of `copo_core`.
-- Duplication: compare the queue processing in `copo_assembly_submission/utils/EnaAssembly.py`, `copo_barcoding_submission/utils/EnaTaggedSequence.py`, `copo_seq_annotation_submission/utils/EnaAnnotation.py` and `copo_read_submission/utils/ena_read_submission.py`.
+- Duplication: compare the queue processing in `copo_assembly_submission/utils/ena_assembly.py`, `copo_barcoding_submission/utils/ena_tagged_sequence.py`, `copo_seq_annotation_submission/utils/ena_annotation.py` and `copo_read_submission/utils/ena_read_submission.py`.
 - Config scatter: `grep -rlE "get_env\(['\"]WEBIN_USER" common src --include='*.py'`.
 - Coupling epicenter: `common/schema_versions/lookup/dtol_lookups.py` (coordinates at lines 1092–1248).
 - Tests: `pytest test/unit`; see `docs/testing/PLAYWRIGHT.md` for the end-to-end suite.

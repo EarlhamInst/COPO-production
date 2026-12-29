@@ -43,7 +43,13 @@ class Email:
                 kwargs["title"], kwargs["description"], data, data
             )
             sub = is_new + kwargs["project"] + " Manifest - " + kwargs["title"]
-            CopoEmail().send(to=list(email_addresses), sub=sub, content=msg, html=True)
+            CopoEmail().send(
+                to=list(email_addresses),
+                sub=sub,
+                content=msg,
+                html=True,
+                profile=profile,
+            )
         else:
             logger.log(
                 "No users found for associated_project_type_checker"

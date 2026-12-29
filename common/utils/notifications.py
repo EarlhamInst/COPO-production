@@ -143,7 +143,7 @@ def notify_ena_object_status(
     return True
 
 
-def notify_singlecell_status(
+def notify_schema_status(
     action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
 ):
     # type points to the object type which will be passed to the socket and is a method defined in consumer.py
@@ -155,7 +155,7 @@ def notify_singlecell_status(
         "html_id": html_id,
     }
     channel_layer = get_channel_layer()
-    group_name = 'singlecell_status_%s' % data["profile_id"]
+    group_name = 'schema_records_status_%s' % data["profile_id"]
     send_to_group(channel_layer, group_name, event)
     return True
 

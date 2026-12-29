@@ -3212,7 +3212,7 @@ function hideModalInstructionText(message, action) {
 function resetValues() {
   // Clear previous data in the modal
   $('#file, #fileid').val('');
-  $('#singlecell_info').empty().hide();
+  $('#schema_info').empty().hide();
   $('.warning-content').show();
   $(
     '.modal .alert.alert-info',

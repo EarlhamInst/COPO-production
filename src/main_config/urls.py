@@ -2,7 +2,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 import src.apps.copo_core.views as views
 from src.apps.copo_landing_page import views as landing_views
@@ -34,18 +34,14 @@ urlpatterns = [
             namespace='copo_schema_submission',
         ),
     ),
-    path(
-        settings.SCHEMA_SUBMISSION_URL_PREFIX,
-        include(
-            'src.apps.copo_schema_submission.urls',
-            namespace='copo_single_cell_submission',
-        ),
-    ),
-    path(
-        settings.SCHEMA_SUBMISSION_LEGACY_URL_PREFIX,
-        include(
-            'src.apps.copo_schema_submission.urls',
-            namespace='copo_schema_submission_legacy',
+    # JSON-LD term URIs published before the schema pages moved
+    # to `SCHEMA_SUBMISSION_URL_PREFIX` permanently redirect to the
+    # same term of any schema at the new prefix
+    re_path(
+        r'^copo/copo_single_cell/term/(?P<schema_name>\w+)/(?P<term>\w+)',
+        RedirectView.as_view(
+            pattern_name='copo_schema_submission:display_term',
+            permanent=True,
         ),
     ),
     path(
