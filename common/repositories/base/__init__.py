@@ -20,6 +20,8 @@ from common.repositories.base.credentials import (
 )
 
 # Importing the concrete providers registers them via @register.
+from common.repositories.ena import credentials as _ena_credentials  # noqa: E402,F401
+
 __all__ = [
     "CredentialField",
     "RepositoryCredentialProvider",

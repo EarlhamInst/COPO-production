@@ -361,10 +361,11 @@ def build_analysis_dom(seq_annotation, sub):
         ET.SubElement(analysis, "DESCRIPTION").text = seq_annotation["description"]
         ET.SubElement(analysis, "STUDY_REF").set("accession", seq_annotation["study"])
         ET.SubElement(analysis, "SAMPLE_REF").set("accession", seq_annotation["sample"])
-        for run in seq_annotation.get("runs", []):
-            ET.SubElement(analysis, "RUN_REF").set("accession", run)
-        for experiment in seq_annotation.get("experiments", []):
+        # ENA's schema (SRA.analysis.xsd) requires experiments to precede runs
+        for experiment in seq_annotation.get("experiment") or []:
             ET.SubElement(analysis, "EXPERIMENT_REF").set("accession", experiment)
+        for run in seq_annotation.get("run") or []:
+            ET.SubElement(analysis, "RUN_REF").set("accession", run)
         analysis_type = ET.SubElement(analysis, "ANALYSIS_TYPE")
         ET.SubElement(analysis_type, "SEQUENCE_ANNOTATION")
         files = ET.SubElement(analysis, "FILES")

@@ -3,13 +3,13 @@ from bson.errors import InvalidId
 from bson.json_util import dumps
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
-from jsonpickle import encode
 from rest_framework import status as rest_status
 from rest_framework.decorators import api_view
 
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
+from common.utils.json_encoder import JsonEncoder
 from src.apps.copo_core.broker_da import BrokerDA
 from src.apps.copo_core.views import web_page_access_checker
 
@@ -38,7 +38,6 @@ def api_profiles(request):
         )
 
         context = broker_da.do_save_edit()
-        out = encode(context, unpicklable=False)
         status = context.get("action_feedback", dict()).get("status", "success")
         if status == "success" or status == "warning":
             profiles = Profile().get_all_records_columns(
@@ -93,7 +92,6 @@ def api_profile(request, profile_id):
         )
 
         context = broker_da.do_save_edit()
-        out = encode(context, unpicklable=False)
         status = context.get("action_feedback", dict()).get("status", "success")
         if status == "success" or status == "warning":
             profiles = Profile().get_all_records_columns(
@@ -105,7 +103,7 @@ def api_profile(request, profile_id):
                 profile["id"] = profile_id
                 return JsonResponse(status=200, data=profiles[0], safe=False)
 
-        return JsonResponse(status=400, content=out, safe=False)
+        return JsonResponse(context, encoder=JsonEncoder, status=400)
 
     elif request.method == 'GET':
         """

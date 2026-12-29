@@ -259,6 +259,8 @@ $(document).ready(function () {
     dialog.getModal().addClass('form-modal');
     dialog.getButton('submit_assembly_button').disable();
 
+    const $modal = dialog.getModal();
+
     dialog.setMessage(
       $('<div>Please wait...</div>').load(
         url,
@@ -272,21 +274,21 @@ $(document).ready(function () {
             dialog.getButton('submit_assembly_button').enable();
 
             // Add event listener to 'SAMPLE' dropdown menu
-            $('.modal-dialog')
+            $modal
               .find('#id_sample')
               .off('change')
               .on('change', function (event) {
                 console.log('changed');
                 event.preventDefault();
 
-                value = $('.modal-dialog')
+                value = $modal
                   .find('#id_sample')
                   .find(':selected')
                   .val();
 
                 if (value == undefined || value === '') {
                   // Find the 'RUN_REF' dropdown menu and empty it
-                  var $el = $('.modal-dialog').find('#id_run_ref');
+                  var $el = $modal.find('#id_run_ref');
                   $el.empty(); // Remove old options
                   return;
                 }
@@ -308,7 +310,7 @@ $(document).ready(function () {
                   })
                   .done(function (data) {
                     // Find the 'RUN_REF' dropdown menu
-                    var $el = $('.modal-dialog').find('#id_run_ref');
+                    var $el = $modal.find('#id_run_ref');
 
                     // Create an array of the selected run accessions
                     let run_ref = [];
@@ -339,18 +341,18 @@ $(document).ready(function () {
               });
 
             // Get the selected sample from the 'SAMPLE' dropdown menu
-            selected_sample = $('.modal-dialog')
+            selected_sample = $modal
               .find('#id_sample')
               .find(':selected')
               .val();
             if (selected_sample == '') {
               // Find the 'RUN_REF' dropdown menu
-              var $el = $('.modal-dialog').find('#id_run_ref');
+              var $el = $modal.find('#id_run_ref');
               $el.empty(); // remove old options
             } else {
               var event = jQuery.Event('change');
               // Trigger the 'SAMPLE' dropdown menu
-              $('.modal-dialog')
+              $modal
                 .find('#id_sample')
                 .val(selected_sample)
                 .trigger(event);

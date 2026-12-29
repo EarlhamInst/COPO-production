@@ -1,4 +1,6 @@
+import fcntl
 import os
+from urllib.parse import urlparse
 
 import pytest
 import requests
@@ -8,11 +10,30 @@ from test.playwright.config.settings import (
     TEST_USER_PASSWORD,
     TEST_USER_USERNAME,
 )
+from test.playwright.e2e.utils.helpers import (
+    dismiss_onboarding_modals,
+    dismiss_tour_if_present,
+    fill_and_submit_login_form,
+)
 
 # pytest-playwright provides `browser` and `context` fixtures out of the box.
 # We override `context` here so every test's browser context starts already
 # logged in, instead of each test re-driving the login form itself.
 STORAGE_STATE_PATH = "test/playwright/.auth_state.json"
+RUN_LOCK_PATH = 'test/playwright/.run.lock'
+
+
+@pytest.fixture(scope='session', autouse=True)
+def _one_run_at_a_time():
+    '''
+    Make a second run or another pytest-xdist worker (-n), wait for this one.
+
+    The Celery worker can fail when it validates several manifests at once and
+    each run uses the same test user and profile titles.
+    '''
+    with open(RUN_LOCK_PATH, 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 @pytest.fixture(scope="session")
@@ -37,22 +58,12 @@ def storage_state(browser):
     context = browser.new_context(base_url=BASE_URL)
     page = context.new_page()
 
-    page.goto("/accounts/login/")
-    page.fill("#id_login", TEST_USER_USERNAME)
-    page.fill("#id_password", TEST_USER_PASSWORD)
-    page.click("button[type=submit]")
+    fill_and_submit_login_form(page, TEST_USER_USERNAME, TEST_USER_PASSWORD)
     page.wait_for_load_state("networkidle")
 
-    accept_cookies = page.locator("#acceptCookies")
-    if accept_cookies.is_visible():
-        accept_cookies.click()
-
-    gdpr_submit = page.locator("#submit")
-    if gdpr_submit.is_visible():
-        page.fill("#emaddres", TEST_USER_USERNAME)
-        page.check("#gdpr_check")
-        gdpr_submit.click()
-        page.wait_for_load_state("networkidle")
+    page.goto('/copo')
+    dismiss_tour_if_present(page)
+    dismiss_onboarding_modals(page)
 
     context.storage_state(path=STORAGE_STATE_PATH)
     context.close()
@@ -86,3 +97,17 @@ def ena_dev_sandbox():
     if status != 200:
         pytest.skip(f"ENA taxonomy lookup is down ({url} returned HTTP {status})")
     return host
+
+
+@pytest.fixture(scope='session')
+def tolid_test_service():
+    # Saving a new manifest and approving samples both register the specimens
+    # with the ToLID service, and COPO is set up with Sanger's live one even
+    # locally. Never send it made-up specimens.
+    url = os.environ.get('PUBLIC_NAME_SERVICE', '')
+    if not url or urlparse(url).hostname == 'id.tol.sanger.ac.uk':
+        pytest.skip(
+            "`PUBLIC_NAME_SERVICE` is unset or is Sanger's live ToLID service. Point "
+            'it at a test service so that the tests can run safely'
+        )
+    return url

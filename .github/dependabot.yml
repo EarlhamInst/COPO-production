@@ -42,15 +42,6 @@ updates:
           - "patch"
 
     ignore:
-      # astroid must stay within pylint's supported range: pylint 4.0.7 (the
-      # latest release as of writing) caps astroid at <=4.1.dev0, but astroid
-      # itself has moved past that (4.3.0+). Dependabot keeps proposing astroid
-      # bumps that can't actually be installed, breaking CI on every PR that
-      # includes them. Hold at patch-level until pylint raises its astroid
-      # ceiling.
-      - dependency-name: "astroid"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-
       # `python-dateutil` is pinned to `2.9.0.post0` in `base.txt` because 
       # anything higher like `4.0.0` is not compatible with its dependencies -
       # `boto3` and `botocore` which require `python-dateutil>=2.1,<3.0.0`

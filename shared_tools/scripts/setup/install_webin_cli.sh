@@ -12,7 +12,6 @@
 # following places as well:
 # `WEBIN_CLI_VERSION` (in this `install_webin_cli.sh` script)
 # deployment/web/Dockerfile
-# deployment/web/Dockerfile_circleci
 # deployment/web/Dockerfile_local_linux
 # deployment/web/Dockerfile_local_mac
 #

@@ -25,7 +25,7 @@ def news_image_upload_path(instance, filename):
 
 
 def delete_news_images_directory_content():
-    media_directory = os.path.join('media', 'news_images')
+    media_directory = os.path.join(settings.MEDIA_ROOT, 'news_images')
 
     try:
         if os.path.exists(media_directory):
@@ -122,7 +122,7 @@ class News(models.Model):
         try:
             for news in news_objects:
                 news_images_directory = os.path.join(
-                    'media', 'news_images', str(news.pk)
+                    settings.MEDIA_ROOT, 'news_images', str(news.pk)
                 )
                 if os.path.exists(news_images_directory):
                     if os.listdir(os.path.join(news_images_directory)):
@@ -169,7 +169,7 @@ def move_image(sender, instance, **kwargs):
 
 @receiver(post_delete, sender=News)
 def delete_associated_news_images_media_directory(sender, instance, **kwargs):
-    news_images_directory = os.path.join('media', 'news_images', str(instance.pk))
+    news_images_directory = os.path.join(settings.MEDIA_ROOT, 'news_images', str(instance.pk))
 
     try:
         if os.path.exists(news_images_directory):

@@ -3,13 +3,13 @@ import pickle
 from datetime import datetime
 from io import BytesIO
 
-import jsonpickle
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from rest_framework import status
 
 from common.dal.sample_da import Sample
 from common.utils import html_tags_utils as htags
+from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 
 from .utils.da import ValidationQueue
@@ -100,8 +100,7 @@ def create_spreadsheet_samples(request):
         da_object=Sample(profile_id=request.session["profile_id"]),
     )
     context["component"] = "sample"
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(status=200, content=out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -118,5 +117,4 @@ def update_spreadsheet_samples(request):
         profile_id=profile_id, da_object=Sample(profile_id=profile_id)
     )
     context["component"] = "sample"
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(status=200, content=out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)

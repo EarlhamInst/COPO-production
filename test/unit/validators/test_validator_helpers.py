@@ -1,4 +1,4 @@
-"""Unit tests for common.validators.helpers.
+"""Unit tests for common.utils.helpers.
 
 These cover the two pure functions in that module. Everything else in it calls
 out to ENA, OLS or NCBI and belongs in a later batch with patched HTTP clients.
@@ -21,7 +21,7 @@ from common.services.ols import (
     check_ncbi_taxon_term,
     check_ontology_term,
 )
-from common.validators.helpers import (
+from common.utils.helpers import (
     clean_str,
     validate_date,
 )

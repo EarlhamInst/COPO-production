@@ -183,6 +183,7 @@ test/playwright/test_results/
 
 # Saved login session (cookies) for the storage_state fixture in conftest.py
 test/playwright/.auth_state.json
+test/playwright/.run.lock
 
 # Do not track open files
 ~$*

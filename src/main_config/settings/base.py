@@ -109,7 +109,6 @@ PROJECT_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'tinymce',
-    'compressor',
     'django_extensions',
     'django_user_agents',
     'django_json_widget',
@@ -124,15 +123,11 @@ ASGI_APPLICATION = 'src.main_config.asgi.application'
 # CRISPY_TEMPLATE_PACK = 'uni-form'
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
-# sass, social accounts...
-sass_exe = '/usr/local/bin/sass'
-COMPRESS_PRECOMPILERS = (('text/scss', sass_exe + ' --scss  {infile} {outfile}'),)
 
 STATICFILES_FINDERS = (
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
-    # other finders..
-    'compressor.finders.CompressorFinder',
+    'src.main_config.static_finders.StaticRootFinder',
 )
 
 SOCIALACCOUNT_PROVIDERS = {
@@ -260,12 +255,6 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024 * 24
 
 
 VIEWLOCK_TIMEOUT = timedelta(seconds=1800)
-
-# Enables django-html-validator that automatically checks if the served HTML pages are
-# valid for the W3C checkers.
-HTMLVALIDATOR_ENABLED = True
-HTMLVALIDATOR_VNU_JAR = './tests/utilities/vnu.jar'
-HTMLVALIDATOR_DUMPDIR = os.path.join(BASE_DIR, 'html_validators')
 
 # Warning: Auto-created primary key used when not defining a primary key type, by default 'django.db.models.AutoField'.
 # Solution: Set 'django.db.models.AutoField'

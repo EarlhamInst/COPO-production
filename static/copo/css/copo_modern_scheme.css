@@ -104,7 +104,7 @@ body {
 #authNavbar.navbar.navbar-default .navbar-text,
 #authNavbar.navbar.navbar-default .navbar-brand {
   color: #ffffff !important;
-  font-size: 0.82rem !important;
+  font-size: 1rem !important;
   font-weight: 500 !important;
   padding: 16px 11px !important;
   transition:

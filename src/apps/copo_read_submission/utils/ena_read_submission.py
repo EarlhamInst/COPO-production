@@ -9,7 +9,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-import pexpect
 from bson import ObjectId
 from django.conf import settings
 from lxml import etree

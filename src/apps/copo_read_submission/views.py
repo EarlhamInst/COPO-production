@@ -3,7 +3,6 @@ import json
 from io import BytesIO
 from os.path import join
 
-import jsonpickle
 from bson import ObjectId, json_util
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -31,6 +30,7 @@ from common.utils.helpers import (
     map_to_dict,
     update_submission_status,
 )
+from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 from common.utils.notifications import notify_read_status
 from common.validators.validator import Validator
@@ -771,7 +771,7 @@ def get_submission_status(request):
             "error" if new_data['transcript_status'] == 'error' else "pending"
         )
 
-    return HttpResponse(jsonpickle.encode(context), content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required

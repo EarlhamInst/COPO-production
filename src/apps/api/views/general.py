@@ -1,9 +1,8 @@
 import json
 
-import jsonpickle
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.authtoken.models import Token
@@ -11,6 +10,7 @@ from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.response import Response
 
 from common.schemas.utils.data_formats import DataFormats
+from common.utils.json_encoder import JsonEncoder
 
 
 def forward_to_swagger(request):
@@ -25,13 +25,13 @@ def check_orcid_credentials(request):
         'exists': False,
         'authorise_url': settings['REPOSITORIES']['ORCID']['urls']['authorise_url'],
     }
-    return HttpResponse(jsonpickle.encode(out))
+    return JsonResponse(out, encoder=JsonEncoder)
 
 
 # call only if you want to generate a new template
 def generate_ena_template(request):
     temp_dict = DataFormats("ENA").generate_ui_template()
-    return HttpResponse(jsonpickle.encode(temp_dict))
+    return JsonResponse(temp_dict, encoder=JsonEncoder, safe=False)
 
 
 def numbers(request):

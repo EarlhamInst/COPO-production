@@ -58,4 +58,20 @@ MESSAGES = {
         'Assembly file type <strong>{file_type}</strong> of file <strong>{file_name}</strong> is not accepted by ENA.<br>'
         '<details><summary>Accepted file types</summary>{valid_types}</details>'
     ),
+    # Shown when a taxon has a scientific name that is not a valid binomial (genus + species).
+    'validation_msg_invalid_binomial_name': (
+        'For the TAXON_ID,  <strong>{taxon_id}</strong>, the scientific name, <strong>{scientific_name}</strong>, is not a valid binomial name. '
+        "Please contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
+        "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
+        "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request assistance for this taxonomy."
+    ),
+    # Shown when ENA marks the taxon as not submittable (e.g. environmental samples, metagenomes).
+    'validation_msg_not_submittable_taxon': (
+        "TAXON_ID <strong>{taxon_id}</strong> is not 'submittable' to ENA. Please see "
+        "<a href='https://ena-docs.readthedocs.io/en/latest/faq/taxonomy_requests.html#creating-taxon-requests'>here</a> "
+        "and contact <a href='mailto:ena-asg@ebi.ac.uk'>ena-asg@ebi.ac.uk</a> or "
+        "<a href='mailto:ena-dtol@ebi.ac.uk'>ena-dtol@ebi.ac.uk</a> or "
+        "<a href='mailto:ena-bge@ebi.ac.uk'>ena-bge@ebi.ac.uk</a> to request an "
+        'informal placeholder species name. Please also refer to the ASG/DTOL/ERGA SOP.'
+    ),
 }

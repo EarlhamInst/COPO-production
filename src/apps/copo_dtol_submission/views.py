@@ -4,9 +4,8 @@ from bson import json_util
 from bson.objectid import ObjectId
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
-from jsonpickle import encode
 from rest_framework import status
 
 from common.dal.profile_da import Profile
@@ -17,6 +16,7 @@ from common.utils.helpers import (
     get_datetime,
     get_group_membership_as_string,
 )
+from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 from common.utils.notifications import notify_frontend
 from src.apps.copo_core.models import AssociatedProfileType, ProfileType, ViewLock
@@ -157,8 +157,7 @@ def get_dtol_samples_for_profile(request):
                             is_sequencing_centre_checker,
                         )
 
-        out = encode(samples, unpicklable=False)
-        return HttpResponse(out, content_type='application/json')
+        return JsonResponse(samples, encoder=JsonEncoder)
 
         # return HttpResponse(json_util.dumps(samples))
     else:

@@ -1016,18 +1016,15 @@ class SchemaSpreadsheet:
             )
 
             try:
-                # read excel and convert all to string
+                # Read excel. Values keep their types until the zeros in the
+                # first two columns are blanked then, all are converted to string
                 if m_format == "xls":
                     self.data = pd.read_excel(
                         self.file,
                         keep_default_na=False,
                         na_values=lookup.NA_VALS,
                         sheet_name=None,
-                        dtype=str,
-                        converters={
-                            0: lambda x: "" if x == 0 else x,
-                            1: lambda x: "" if x == 0 else x,
-                        },
+                        dtype=object,
                     )
 
                     if not isinstance(self.data, dict):
@@ -1035,6 +1032,13 @@ class SchemaSpreadsheet:
 
                     if not self.data:
                         raise Exception("It is an empty file")
+
+                    # Every worksheet of a manifest has at least two columns
+                    if any(
+                        len(df.columns) == 1 and not df.empty
+                        for df in self.data.values()
+                    ):
+                        raise Exception(self.messages["incorrect_manifest"])
 
                     # A manifest must belong to the selected checklist.
                     # Manifests without a checklist sheet which is the secret sheet
@@ -1061,6 +1065,19 @@ class SchemaSpreadsheet:
                 # schema_name = profile.get("schema_name", "COPO_SINGLE_CELL")
 
                 for key, df in self.data.items():
+                    # Zeros in the first two columns are read as blank.
+                    # `infer_objects` keeps the format of columns that only have
+                    # dates or decimals e.g. '2026-01-02' and '2.0' but it would
+                    # change numbers in columns with missing values e.g. '3' to '3.0'
+                    for column in df.columns[:2]:
+                        values = df[column].mask(df[column] == 0, '')
+                        inferred = values.infer_objects()
+                        if not (
+                            values.hasnans and pd.api.types.is_numeric_dtype(inferred)
+                        ):
+                            values = inferred
+                        df[column] = values
+
                     df = df.loc[:, ~df.columns.str.contains('^Unnamed')]
                     df = df.apply(lambda x: x.astype("string"))
                     df = df.apply(lambda x: x.str.strip())

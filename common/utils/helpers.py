@@ -2,8 +2,8 @@ import datetime
 import json
 import os
 import re
+import unicodedata
 import zlib
-from functools import wraps
 from typing import List
 
 import jsonref
@@ -40,6 +40,13 @@ FILE_COMPRESSION_SIGNATURES = {
 FILE_SIGNATURE_LENGTH = max(len(s) for s in FILE_COMPRESSION_SIGNATURES.values())
 
 
+def clean_str(s):
+    # Normalise Unicode spaces (e.g. NBSP → normal space)
+    normalised = unicodedata.normalize('NFKC', str(s))
+    # Remove all leading/trailing whitespace (including NBSP, zero-width)
+    return normalised.strip()
+
+
 def get_class(kls):
     parts = kls.split('.')
     # module = ".".join(parts[:-1])
@@ -47,31 +54,6 @@ def get_class(kls):
     for comp in parts[1:]:
         m = getattr(m, comp)
     return m
-
-
-def post_interceptor(func=None, provider=None, call_back_function=None, parameter=None):
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        result = func(*args, **kwargs)
-        if provider:
-            obj = get_class(provider)
-            getattr(obj, call_back_function)(**parameter)
-        return result
-
-    return wrapper
-
-
-def pre_interceptor(func=None, provider=None, call_back_function=None, parameter=None):
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        if provider:
-            obj = get_class(provider)
-            if getattr(obj, call_back_function)(**parameter):
-                return func(*args, **kwargs)
-        else:
-            return func(*args, **kwargs)
-
-    return wrapper
 
 
 def get_group_membership_as_string():
@@ -133,6 +115,25 @@ def get_datetime():
     :return:
     """
     return datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
+
+
+def validate_date(date_text):
+    """
+    Validate that date_text is a well-formed YYYY-MM-DD date in the past.
+
+    Raises ValueError if the format is wrong, AssertionError if the date is
+    today or in the future.
+    """
+    try:
+        datetime.datetime.strptime(date_text, '%Y-%m-%d')
+    except ValueError:
+        raise ValueError("Incorrect data format, should be YYYY-MM-DD")
+    todayis = datetime.date.today()
+    enteredtime = datetime.datetime.strptime(date_text, '%Y-%m-%d').date()
+    try:
+        assert todayis > enteredtime
+    except AssertionError:
+        raise AssertionError("Incorrect date entered: date is in the future")
 
 
 def get_not_deleted_flag():
@@ -197,24 +198,6 @@ def get_copo_id():
     #     return "0" * 13
 
 
-def get_ena_remote_path(submission_token):
-    """
-    defines the path for datafiles uploaded to ENA Dropbox
-    :param submission_token: the submission id
-    :return:
-    """
-    remote_path = os.path.join(submission_token, str(get_current_user()))
-
-    return remote_path
-
-
-def trim_parameter_value_label(label):
-    if "Parameter Value" in label:
-        return str.capitalize(label[label.index('[') + 1 : label.index(']')])
-    else:
-        return label
-
-
 def map_to_dict(x, y):
     # method to make output dict using keys from array x and values from array y
     # `y` may be a pandas Series labelled by column name. In pandas 3,
@@ -254,14 +237,6 @@ def get_tol_profile_types(is_uppercase=False, include_dtolenv=True):
         profile_types = [t for t in profile_types if t.lower() != 'dtolenv']
 
     return [t.upper() if is_uppercase else t for t in profile_types]
-
-
-def get_users_seq_centres():
-    from src.apps.copo_core.models import SequencingCentre
-
-    user = ThreadLocal.get_current_user()
-    seq_centres = SequencingCentre.objects.filter(users=user)
-    return seq_centres
 
 
 def get_users_associated_profile_checkers():
@@ -323,82 +298,6 @@ def get_thumbnail_folder(profile_id):
     if not os.path.exists(thumbnail_folder):
         os.makedirs(thumbnail_folder)
     return thumbnail_folder
-
-
-"""
-def describe_regex(pattern):
-    cleaned = re.sub(r'\|\(\^[^$]+\$\)', '', pattern)
-    cleaned = re.sub(r'\(\^[^$]+\$\)\|', '', cleaned)
-    cleaned = cleaned.strip('|')
-    
-    # Check for common patterns
-    description_parts = []
-    
-    # Date/time patterns
-    if re.search(r'\[12\]\[0-9\]\{3\}', cleaned):
-        description_parts.append("year (1000-2999)")
-    
-    if re.search(r'0\[1-9\]\|1\[0-2\]', cleaned):
-        description_parts.append("month (01-12)")
-    
-    if re.search(r'0\[1-9\]\|\[12\]\[0-9\]\|3\[01\]', cleaned):
-        description_parts.append("day (01-31)")
-    
-    if re.search(r'T\[0-9\]\{2\}:\[0-9\]\{2\}', cleaned):
-        description_parts.append("time (HH:MM)")
-    
-    if re.search(r':\[0-9\]\{2\}\)', cleaned) and 'time' in ' '.join(description_parts):
-        # Seconds are optional
-        idx = description_parts.index("time (HH:MM)")
-        description_parts[idx] = "time (HH:MM or HH:MM:SS)"
-    
-    if 'Z?' in cleaned:
-        description_parts.append("optional UTC indicator (Z)")
-    
-    if re.search(r'\[\+-\]\[0-9\]', cleaned):
-        description_parts.append("optional timezone offset (±N)")
-    
-    if re.search(r'/', cleaned) and description_parts:
-        description_parts.append("optional date range (using /)")
-    
-    # Numeric patterns
-    if re.search(r'\\d\+', cleaned) and not description_parts:
-        description_parts.append("one or more digits")
-    
-    if re.search(r'\[0-9\]\+', cleaned) and not description_parts:
-        description_parts.append("numeric values")
-    
-    # Decimal patterns
-    if re.search(r'\\\.\)', cleaned) or re.search(r'\[0-9\]\*\\\.\?', cleaned):
-        description_parts.append("decimal numbers")
-    
-    # Scientific notation
-    if re.search(r'\[Ee\]\[\+-\]', cleaned):
-        description_parts.append("scientific notation (E±N)")
-    
-    # Word patterns
-    if re.search(r'\\w\+', cleaned) and not description_parts:
-        description_parts.append("word characters")
-    
-    # Alphanumeric patterns
-    if re.search(r'\[A-Za-z0-9\]\+', cleaned) and not description_parts:
-        description_parts.append("alphanumeric characters")
-
-    # Email patterns
-    if '@' in cleaned and '\\.' in cleaned:
-        description_parts.append("email format")
-    
-    # Build sentence
-    if not description_parts:
-        return ""
-    
-    if len(description_parts) == 1:
-        return description_parts[0]
-    else:
-        main_parts = description_parts[:-1]
-        last_part = description_parts[-1]
-        return f"{', '.join(main_parts)}, and {last_part}."
-"""
 
 
 def extract_exact_phrases_from_regex(pattern: str) -> List[str]:
@@ -700,10 +599,6 @@ def delete_submission_bundle(submission_id):
     get_submission_handle().update_one(
         {"_id": ObjectId(submission_id)}, {"$set": {"bundle": []}}
     )
-
-
-def get_description_handle():
-    return get_collection_ref('DescriptionCollection')
 
 
 def get_person_handle():

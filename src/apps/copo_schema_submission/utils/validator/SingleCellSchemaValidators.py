@@ -24,12 +24,12 @@ from common.services.ols import (
     check_ontology_term,
 )
 from common.utils.helpers import (
+    clean_str,
     get_file_header,
     get_gff3_errors,
     matches_expected_file_signature,
 )
 from common.utils.logger import logger
-from common.validators.helpers import clean_str
 from common.validators.validator import Validator
 from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 

@@ -8,7 +8,6 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.template.loader import render_to_string
-from jsonpickle import encode
 from lxml import etree
 from rest_framework import status
 
@@ -19,6 +18,7 @@ from common.repositories.ena import webin_requests as ena_requests
 from common.repositories.ena.reports import get_study_status
 from common.repositories.ena.submission import build_release_xml
 from common.utils.helpers import get_datetime, get_env, get_group_membership_as_string
+from common.utils.json_encoder import JsonEncoder
 from common.utils.logger import logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
@@ -235,8 +235,7 @@ def copo_profile_forms(request):
     if task in task_dict:
         context = task_dict[task]()
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 
 
 @login_required
@@ -264,8 +263,7 @@ def copo_profile_visualise(request):
     if task in task_dict:
         context = task_dict[task]()
 
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)
 """
 
 
@@ -296,7 +294,7 @@ def delete_profile(request):
 def get_profile_counts(request):
     profile_id = request.session["profile_id"]
     counts = ProfileInfo(profile_id).get_counts()
-    return HttpResponse(encode(counts))
+    return JsonResponse(counts, encoder=JsonEncoder)
 
 
 @login_required
@@ -435,5 +433,5 @@ def release_study(request, profile_id):
 
 @login_required
 def get_sequencing_centres(request):
-    centres = SequencingCentre.objects.all()
-    return HttpResponse(encode(centres), content_type='application/json')
+    centres = list(SequencingCentre.objects.values())
+    return JsonResponse(centres, encoder=JsonEncoder, safe=False)

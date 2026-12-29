@@ -1,20 +1,5 @@
 # from dal.ena_da import EnaCollection
 
-
-def iterate_over_attributes(od, data_type):
-    # extract key values starting with @ symbols
-    # print(data_type)
-    out = dict()
-
-    for el in od['ROOT'][data_type]:
-        if el.startswith('@'):
-            # get key and remove '@'
-            value = od['ROOT'][data_type][el]
-            key = el[1:]
-            out[key] = value
-    return out
-
-
 # -- Deprecated: kept for reference, not used --
 """   deprecated
 def get_sample_html_from_details_id(details_id):

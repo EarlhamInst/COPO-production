@@ -1,11 +1,10 @@
 import json
 import threading
 
-import jsonpickle
 from boto3.s3.transfer import TransferConfig
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 
 from common.dal.copo_da import DataFile, DataFileChecksum
@@ -14,6 +13,7 @@ from common.s3.checksum import md5_of_uploaded_file, normalise_checksum
 from common.s3.s3Connection import S3Connection
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import helpers
+from common.utils.json_encoder import JsonEncoder
 from common.utils.notifications import notify_frontend
 
 from .utils.CopoFiles import create_image_thumbnail, generate_files_record
@@ -223,5 +223,4 @@ def upload_ecs_files(request, profile_id):
     context = dict()
     context["table_data"] = generate_files_record(profile_id=profile_id)
     context["component"] = "files"
-    out = jsonpickle.encode(context, unpicklable=False)
-    return HttpResponse(status=200, content=out, content_type='application/json')
+    return JsonResponse(context, encoder=JsonEncoder)

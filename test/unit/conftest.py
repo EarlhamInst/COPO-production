@@ -12,10 +12,6 @@ import django
 # read settings at import time (common.lookup.resolver needs BASE_DIR), so this
 # has to run first, at conftest import, not inside a fixture.
 #
-# Done here rather than left to pytest.ini's DJANGO_SETTINGS_MODULE because
-# that key is only read by the pytest-django plugin, which lives in dev.txt and
-# so is absent from the deployed image. Doing it ourselves keeps the unit suite
-# runnable anywhere, with no dependency beyond pytest itself.
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'src.main_config.settings.test')
 django.setup()
 
@@ -23,7 +19,7 @@ from unittest import mock  # noqa: E402
 
 import pytest  # noqa: E402
 
-from common.validators import helpers as validator_helpers  # noqa: E402
+from common.repositories.ena import taxonomy as ena_taxonomy  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -51,10 +47,10 @@ def no_network():
 def silent_validator_logger():
     """Stop validator logging from writing logs/<date>.log into the repo.
 
-    common.validators.helpers instantiates a Logger at module level and calls
+    common.repositories.ena.taxonomy instantiates a Logger at module level and calls
     it on its error paths, which creates and appends to a dated log file in
     BASE_DIR. Harmless in the app, but a test suite should not litter the
     working tree.
     """
-    with mock.patch.object(validator_helpers, 'logger', mock.MagicMock()):
+    with mock.patch.object(ena_taxonomy, 'logger', mock.MagicMock()):
         yield

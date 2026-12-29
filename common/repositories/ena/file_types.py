@@ -1,8 +1,6 @@
 import os
 import re
 
-import pypdf
-
 ENA_READ_FILE_TYPES = (
     'fastq',
     'bam',
@@ -29,16 +27,6 @@ READ_FILE_TYPE_EXTS = {
     'cram': ['.cram'],
     'OxfordNanopore_native': ['.tar.gz'],
 }
-
-
-# function does a pdf file test
-def is_pdf_file(file_name):
-    with open(file_name, 'rb') as file_obj:
-        try:
-            pypdf.PdfReader(file_obj)
-        except Exception:
-            return False
-    return True
 
 
 def is_fastq_file(file_name):

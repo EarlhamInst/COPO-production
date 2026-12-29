@@ -530,3 +530,42 @@ def test_decoupled_annotations_are_submitted_with_webin_cli_not_xml():
     submit_decoupled.assert_called_once_with(record, sub)
     build_analysis_dom.assert_not_called()
     submit_xml.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'saved, expected_refs',
+    [
+        (
+            {'run': ['ERR1', 'ERR2'], 'experiment': ['ERX1']},
+            [
+                ('EXPERIMENT_REF', 'ERX1'),
+                ('RUN_REF', 'ERR1'),
+                ('RUN_REF', 'ERR2'),
+            ],
+        ),
+        ({'run': [], 'experiment': []}, []),
+        # Records from before these fields existed
+        ({}, []),
+    ],
+    ids=['chosen', 'none_chosen', 'no_fields'],
+)
+def test_analysis_xml_refers_to_the_runs_and_experiments(saved, expected_refs):
+    # ENA rejects the XML if the experiments don't come before the runs
+    annotation = {
+        **make_form_data('sequence_annotation'),
+        '_id': ANNOTATION_ID,
+        'files': [],
+        **saved,
+    }
+    analysis = EnaAnnotation.build_analysis_dom(annotation, {'_id': 'submission1'})
+
+    children = [(child.tag, child.get('accession')) for child in analysis]
+    assert children == [
+        ('TITLE', None),
+        ('DESCRIPTION', None),
+        ('STUDY_REF', 'PRJEB101635'),
+        ('SAMPLE_REF', 'SAMEA120419578'),
+        *expected_refs,
+        ('ANALYSIS_TYPE', None),
+        ('FILES', None),
+    ]

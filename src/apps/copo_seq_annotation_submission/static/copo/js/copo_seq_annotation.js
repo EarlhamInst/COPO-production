@@ -271,7 +271,7 @@ $(document).ready(function () {
               $('<div>' + msg + xhr.status + ' ' + xhr.statusText + '</div>')
             );
           } else {
-            const $modal = $('.modal-dialog');
+            const $modal = dialog.getModal();
 
             dialog.getButton('submit_annotation_button').enable();
 

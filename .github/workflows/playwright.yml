@@ -1,21 +1,130 @@
+# Runs the default browser tests in test/playwright/ against a COPO instance that
+# is started inside the job. Tests marked `external` are left out because they
+# make real submissions to ENA's and Zenodo's test services.
+#
+# Some tests still look up taxa on ENA's test server (wwwdev.ebi.ac.uk) so, they
+# are skipped or fail when it is down.
+#
+# It is started by hand (`workflow_dispatch`) from the "Actions" tab. Once it has
+# been seen to pass on GitHub, add `pull_request` below to run it on every PR.
+#
+# SECURITY: every value below is a disposable, CI-only throwaway. None of them
+# match a real or production credential, database or host. The databases are
+# destroyed when the job ends.
 name: Playwright Tests
 
-# Disabled: this workflow doesn't actually run the suite. "Run Playwright
-# tests" invokes `test playwright run`, which isn't a real command (bash
-# parses it as the `test` builtin), and the commented-out block below it
-# wouldn't work either — it starts `manage.py runserver` with no
-# Postgres/Redis/Mongo/MinIO behind it, which the app needs to boot at all.
-# Making this real means standing up those services (Mongo needs a replica
-# set + keyfile, per project_setup/compose.yaml) as GitHub Actions services.
-# Until that's done, leave this manual-only so it stops firing a misleading
-# red X on every PR. See docs/testing/PLAYWRIGHT.md for how to run the suite
-# locally in the meantime.
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ci_throwaway_db
+          POSTGRES_USER: ci_throwaway_user
+          POSTGRES_PASSWORD: ci_throwaway_pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_throwaway_user -d ci_throwaway_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      mongo:
+        image: mongo:6
+        env:
+          MONGO_INITDB_ROOT_USERNAME: ci_throwaway_user
+          MONGO_INITDB_ROOT_PASSWORD: ci_throwaway_pw
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      # Stands in for MinIO: a service container can't be given the
+      # `server /data` command that MinIO's image needs
+      s3:
+        image: motoserver/moto:5.2.7
+        ports:
+          - 5000:5000
+
+    env:
+      ENVIRONMENT_TYPE: test
+      # Postgres
+      POSTGRES_DB: ci_throwaway_db
+      POSTGRES_USER: ci_throwaway_user
+      POSTGRES_PASSWORD: ci_throwaway_pw
+      POSTGRES_SERVICE: localhost
+      POSTGRES_PORT: "5432"
+      # MongoDB
+      MONGO_DB: ci_throwaway_mongo
+      MONGO_HOST: localhost
+      MONGO_USER: ci_throwaway_user
+      MONGO_USER_PASSWORD: ci_throwaway_pw
+      MONGO_PORT: "27017"
+      MONGO_MAX_POOL_SIZE: "100"
+      # Redis
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      # Object store
+      ECS_ACCESS_KEY_ID: ci_throwaway
+      ECS_SECRET_KEY: ci_throwaway
+      ECS_ENDPOINT: http://localhost:5000
+      ECS_ENDPOINT_EXTERNAL: http://localhost:5000
+      # Django
+      SECRET_KEY: ci-throwaway-secret-not-a-real-key
+      DEBUG: "true"
+      http_protocol: http
+      MEDIA_PATH: media/
+      # Mail (left empty so that no email is sent)
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
+      MAIL_SERVER: ""
+      MAIL_PORT: "25"
+      MAIL_ADDRESS: ""
+      # ENA's test services. The credentials are made up so, nothing can be submitted
+      # Must be email-shaped: app code does WEBIN_USER.split("@")[0]/[1] at import time
+      WEBIN_USER: ci_throwaway@example.invalid
+      WEBIN_USER_PASSWORD: ci_throwaway
+      ENA_URL_HOSTNAME: wwwdev.ebi.ac.uk
+      ENA_SERVICE: https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
+      ENA_ENDPOINT_REPORT: https://wwwdev.ebi.ac.uk/ena/submit/report/
+      ENA_V1_SAMPLE_SERVICE: https://wwwdev.ebi.ac.uk/ena/submit/drop-box/samples
+      ENA_V2_SERVICE_ASYNC: https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
+      ENA_V2_SERVICE_SYNC: https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
+      ENA_BROWSER_SERVICE: https://www.ebi.ac.uk/ena/browser/api
+      ENA_PORTAL_SEARCH_URL: https://wwwdev.ebi.ac.uk/ena/portal/api/search
+      ASPERA_PLUGIN_DIRECTORY: aspera_linux_plugin
+      ZENODOURL: https://sandbox.zenodo.org/api
+      ZENODOTOKEN: ci_throwaway
+      # Never point this at Sanger's live ToLID service
+      PUBLIC_NAME_SERVICE: http://localhost:9
+      ORCID_REDIRECT: http://localhost
+      # Browser tests
+      BASE_URL: http://localhost:8000
+      TEST_USER_PASSWORD: ci-throwaway-pw
+      DJANGO_SETTINGS_MODULE: src.main_config.settings.all
 
     steps:
       - name: Checkout repository
@@ -26,29 +135,59 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install project
+      - name: Install dependencies
         run: |
-          pip install -e .
+          pip install -r requirements/dev.txt
+          playwright install --with-deps chromium
+
+      # The tests run `manage.py` from /copo, which is where the code is in the
+      # Playwright container
+      - name: Make the project available at /copo
+        run: sudo ln -s "$GITHUB_WORKSPACE" /copo
+
+      - name: Set up COPO
+        run: |
+          mkdir -p logs media/assets/manifests
+          python manage.py migrate --noinput
+          python manage.py setup_groups
+          python manage.py setup_form_schemas
+          python manage.py createcachetable
+          python manage.py social_accounts
+          python manage.py setup_sequencing_centres
+          python manage.py setup_associated_profile_types
+          python manage.py setup_profile_types
+          python manage.py setup_news
+          python manage.py create_test_user --password "$TEST_USER_PASSWORD"
+
+      - name: Load ENA checklists and COPO schemas
+        run: |
+          python manage.py shell -c "
+          from src.apps.copo_core import tasks
+          tasks.update_ena_checklist()
+          tasks.update_ena_read_checklist()
+          tasks.update_ena_read_platform()
+          tasks.update_manifest_schemas()
+          "
+
+      - name: Start COPO
+        run: |
+          nohup python manage.py runserver localhost:8000 --noreload > logs/ci_web.log 2>&1 &
+          GEVENT_SUPPORT=True nohup celery -A src worker -l info -P gevent --concurrency 10 -Q celery,file_transfers > logs/ci_worker.log 2>&1 &
+          nohup celery -A src beat -l info -s /tmp/celerybeat-schedule > logs/ci_beat.log 2>&1 &
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$BASE_URL/"
 
       - name: Run Playwright tests
         run: |
-          test playwright run
+          pytest test/playwright -m "not external" -v \
+            --output=test/playwright/test_results \
+            --screenshot=only-on-failure --tracing=retain-on-failure
 
-      # - name: Install dependencies
-      #   run: |
-      #     pip install -r requirements/base.txt
-      #     pip install pytest pytest-playwright playwright pytest-django
-
-      # - name: Install Playwright browsers
-      #   run: playwright install --with-deps
-
-      # - name: Run migrations
-      #   run: python manage.py migrate
-
-      # - name: Start Django server
-      #   run: |
-      #     python manage.py runserver 0.0.0.0:8000 &
-      #     sleep 10
-
-      # - name: Run Playwright tests
-      #   run: pytest test/playwright/
+      - name: Upload logs, screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-results
+          path: |
+            logs/ci_*.log
+            test/playwright/test_results
+          retention-days: 7

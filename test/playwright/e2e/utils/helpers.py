@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -19,6 +20,38 @@ def run_django_shell(code, env=None):
         env={**os.environ, **(env or {})},
     )
     return result.stdout
+
+
+def query_django_shell(code, env=None):
+    # Run code that assigns a JSON-serialisable value to `result` and return
+    # that value. `manage.py shell -c` prints an import banner (and the app
+    # can log to stdout) so, the value is printed on a marked line.
+    out = run_django_shell(
+        f"import json\n{code}\nprint('SHELL_RESULT:' + json.dumps(result))\n", env=env
+    )
+    marker = 'SHELL_RESULT:'
+    line = next(line for line in out.splitlines() if line.startswith(marker))
+    return json.loads(line[len(marker) :])
+
+
+def insert_profile(title, description, profile_type, username, associated_types=()):
+    # Create a profile directly in the database for tests that are about what
+    # is done with a profile rather than about the profile form.
+    return query_django_shell(
+        'from django.contrib.auth.models import User\n'
+        'from common.dal.collections import handle_dict\n'
+        'from common.utils import helpers\n'
+        'now = helpers.get_datetime()\n'
+        "result = str(handle_dict['profile'].insert_one({\n"
+        f"    'title': {title!r}, 'description': {description!r},\n"
+        f"    'type': {profile_type!r}, 'associated_type': {list(associated_types)!r},\n"
+        "    'sequencing_centre': [],\n"
+        f"    'user_id': User.objects.get(username={username!r}).pk,\n"
+        "    'copo_id': helpers.get_copo_id(),\n"
+        "    'date_created': now, 'date_modified': now,\n"
+        "    'deleted': helpers.get_not_deleted_flag(),\n"
+        '}).inserted_id)'
+    )
 
 
 def delete_profile_by_title(title):
@@ -47,6 +80,33 @@ def delete_profile_by_title(title):
         '    for collection in Profile().get_collections_blocking_profile_deletion(pid):\n'
         "        handle_dict[collection].delete_many({'profile_id': pid})\n"
         '    Profile().validate_and_delete(pid)\n'
+    )
+
+
+def upload_data_files(profile_id, files):
+    # Put {file name: content in bytes} straight into the profile's S3 bucket,
+    # for tests that need data files but are not concerned about uploading them.
+    run_django_shell(
+        'from common.s3.s3Connection import S3Connection\n'
+        's3 = S3Connection()\n'
+        f'if not s3.check_for_s3_bucket({profile_id!r}):\n'
+        f'    s3.make_s3_bucket(bucket_name={profile_id!r})\n'
+        f'for name, content in {files!r}.items():\n'
+        f'    s3.s3_client.put_object(Bucket={profile_id!r}, Key=name, Body=content)\n'
+    )
+
+
+def delete_data_files(profile_id):
+    # Data files are stored in an S3 bucket named after the profile
+    # and leaves the bucket behind when the profile is deleted so 
+    # they must be cleaned up manually.
+    run_django_shell(
+        'from common.s3.s3Connection import S3Connection\n'
+        'client = S3Connection().s3_client\n'
+        f"if any(b['Name'] == {profile_id!r} for b in client.list_buckets()['Buckets']):\n"
+        f"    for item in client.list_objects_v2(Bucket={profile_id!r}).get('Contents', []):\n"
+        f"        client.delete_object(Bucket={profile_id!r}, Key=item['Key'])\n"
+        f"    client.delete_bucket(Bucket={profile_id!r})\n"
     )
 
 
@@ -150,14 +210,19 @@ def close_profile_form_if_open(page):
     dismiss_tour_if_present(page)
 
 
-def create_biodata_profile(page, title, description):
+def create_profile(page, profile_type, title, description, select2_options=None):
     # Both title and description must be at least 20 characters — the app
     # rejects a short title client-side with 'Profile title must be at
     # least 20 characters.' (found the hard way; same rule for description).
-    open_new_profile_form(page, 'biodata')
+    #
+    # `select2_options` is {field name: [option values]} for the fields that
+    # only some profile types have e.g. an ERGA profile's sequencing centre.
+    open_new_profile_form(page, profile_type)
 
     page.fill('#copo\\.profile\\.title', title)
     page.fill('#copo\\.profile\\.description', description)
+    for field, values in (select2_options or {}).items():
+        select_select2_options(page, f'copo.profile.{field}', values)
     page.click('#btnFormSave')
 
     profile_card = page.locator('.panel-heading', has_text=title)
@@ -170,6 +235,36 @@ def create_biodata_profile(page, title, description):
 
     close_profile_form_if_open(page)
     return profile_card
+
+
+def create_biodata_profile(page, title, description):
+    return create_profile(page, 'biodata', title, description)
+
+
+def select_select2_options(page, field_id, values):
+    # select2 hides the real <select> and draws its own widget. Choose each
+    # option in that widget, as a user does, by the option's label.
+    field = page.locator(f'select[id="{field_id}"]')
+    for value in values:
+        option = field.locator(f'option[value="{value}"]')
+        label = option.first.text_content().strip()
+        field.locator('xpath=following-sibling::span[1]').click()
+        page.locator('.select2-results__option').get_by_text(label, exact=True).click()
+    expect(field).to_have_values(values)
+
+
+def edit_profile_description(page, title, description):
+    panel = page.locator('.copo-records-panel', has_text=title)
+    panel.locator('.profile-ellipsis').click()
+    page.click('#editProfileBtn')
+    # Wait for the form to be filled in with the current record first
+    expect(page.locator('#copo\\.profile\\.title')).to_have_value(title)
+    page.fill('#copo\\.profile\\.description', description)
+    page.click('#btnFormSave')
+    expect(panel.locator('.profile-description')).to_have_text(
+        description, timeout=15000
+    )
+    close_profile_form_if_open(page)
 
 
 def delete_profile(page, title):
