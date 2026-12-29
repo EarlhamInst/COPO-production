@@ -2032,16 +2032,11 @@ def resolve_upper_text_data(data, elem):
 
 # @register.filter("generate_copo_profiles_counts")
 def generate_copo_profiles_counts(profiles=list()):
-    data_set = list()
-
-    for pr in profiles:
-        data_set.append(
-            dict(
-                profile_id=str(pr["_id"]),
-                counts=ProfileInfo(str(pr["_id"])).get_counts(),
-            )
-        )
-    return data_set
+    counts = ProfileInfo.get_profiles_counts(profiles)
+    return [
+        dict(profile_id=str(p['_id']), counts=counts.get(str(p['_id']), {}))
+        for p in profiles
+    ]
 
 
 # @register.filter("lookup_info")

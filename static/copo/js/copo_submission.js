@@ -43,6 +43,15 @@ $(document).ready(function () {
       '/'
   );
 
+  // Populate the log with existing data  file transfer milestones
+  $.getJSON(`/copo/transfer_milestones/${profileId}/`, ({ milestones }) => {
+    milestones.forEach((m) => {
+      const ts = new Date(m.created).toLocaleString();
+      const action = m.label === 'Failed' ? 'error' : 'info';
+      _logSubmissionEvent(`${ts} ${m.label}: ${m.message}`, { action });
+    });
+  });
+
   // Unified log pane for all submission/transfer notifications.
   // All notification sources (WebSocket events, AJAX transcript messages)
   // render into this one pane instead of per-event Bootstrap/Semantic boxes.

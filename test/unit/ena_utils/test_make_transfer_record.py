@@ -5,7 +5,7 @@ matched by its local path. Setting the record to 'pending' with
 transfer_status 1 makes the transfer task download the file from S3 again.
 
 - Files only needed in COPO (no_remote_location, e.g. assemblies, which
-  Webin-CLI reads from MEDIA_ROOT) are deleted by housekeeping_local_uploads
+  Webin-CLI reads from MEDIA_ROOT) are deleted by housekeep_local_uploads
   a few days after they are downloaded and flagged as archived. A
   resubmission must download them again, otherwise Webin-CLI fails with
   "Could not read data file".

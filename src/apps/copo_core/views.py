@@ -36,6 +36,7 @@ from common.utils.helpers import (
     get_current_user,
     get_group_membership_as_string,
 )
+from common.utils.logger import logger
 from src.apps.api.views.general import *
 from src.apps.copo_barcoding_submission.utils.da import TaggedSequence
 from src.apps.copo_core.models import ProfileType, UserRepositoryCredential
@@ -44,9 +45,7 @@ from src.apps.copo_core.record_actions import get_record_action
 from src.apps.copo_seq_annotation_submission.utils.da import SequenceAnnotation
 
 from .broker_da import BrokerDA, BrokerVisuals
-from .models import Banner, Component, TourProgress
-
-LOGGER = settings.LOGGER
+from .models import Component, StatusMessage, TourProgress
 
 da_dict = dict(
     profile=Profile,
@@ -479,7 +478,7 @@ def copo_get_submission_table_data(request):
 @login_required
 def goto_error(request, message="Something went wrong, but we're not sure what!"):
     try:
-        LOGGER.log(message)
+        logger.log(message)
     finally:
         context = {'message': message}
         return render(request, 'copo/error_page.html', context)
@@ -745,7 +744,7 @@ def handler403(request, message="You lack permission to view this resource."):
         )
 
     try:
-        LOGGER.log(message)
+        logger.log(message)
     finally:
         context = {'message': message}
         return render(request, 'copo/unauthorised_page.html', context)
@@ -1060,4 +1059,26 @@ def reset_tour_progress(request):
         request.session.modified = True
     return JsonResponse(
         {'status': 'success', 'message': f'Cleared {deleted_count} tour records.'}
+    )
+
+
+@login_required
+@web_page_access_checker
+def get_transfer_milestones(request, profile_id):
+    # The latest data file transfer milestones of a 
+    # profile are displayed with the oldest shown first
+    milestones = StatusMessage.objects.filter(
+        profile_id=profile_id, event__isnull=False
+    ).order_by('-created')[:50]
+    return JsonResponse(
+        {
+            'milestones': [
+                {
+                    'label': m.get_event_display(),
+                    'message': m.message,
+                    'created': m.created.isoformat(),
+                }
+                for m in reversed(milestones)
+            ]
+        }
     )

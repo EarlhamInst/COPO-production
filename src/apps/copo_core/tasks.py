@@ -11,10 +11,13 @@ from common.repositories.ena.checklists import (
 )
 from common.repositories.ena.read_platforms import EnaReadPlatformHandler
 from common.repositories.ena.synchroniser import EnaRecordSynchroniser
-from common.repositories.ena.upload.file_transfer import housekeeping_local_uploads
+from common.repositories.ena.upload.file_transfer import (
+    housekeep_local_uploads,
+    prune_transfer_milestones,
+)
 from common.schemas.schema_handlers.update import update_all_schemas
 from common.utils.helpers import safe_execute
-from common.utils.housekeeping_test_submissions import housekeep_test_submissions
+from common.utils.housekeep_test_submissions import housekeep_test_submissions
 from common.utils.logger import logger
 from src.celery import app
 
@@ -80,19 +83,19 @@ def poll_expired_viewlocks(self):
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_housekeeping(self):
     """
-    housekeep log file
+    housekeep log files
     """
-    logger.debug("Running process_housekeeping")
-    safe_execute(logger.housekeeping_logfile)
+    logger.debug("Running housekeep_log_files")
+    safe_execute(logger.housekeep_log_files)
 
     """
-    housekeep local_uploads
+    housekeep local uploads
     """
-    logger.debug("Running housekeeping local_uploads")
-    safe_execute(housekeeping_local_uploads)
+    logger.debug("Running housekeep_local_uploads")
+    safe_execute(housekeep_local_uploads)
 
     """
-    housekeep sync reports
+    housekeep synchronisation reports
     """
     logger.debug("Running housekeeping remove_old_synced_reports")
     safe_execute(EnaRecordSynchroniser().remove_old_synced_reports)
@@ -103,8 +106,14 @@ def process_housekeeping(self):
     Remove submissions made on the local, demo and development 
     instances of COPO after a certain period
     """
-    logger.debug("Running process_test_submission_housekeeping")
+    logger.debug("Running housekeep_test_submissions")
     safe_execute(housekeep_test_submissions)
+
+    """
+    housekeep data file transfer milestones/notifications
+    """
+    logger.debug("Running housekeeping prune_transfer_milestones")
+    safe_execute(prune_transfer_milestones)
 
     return True
 

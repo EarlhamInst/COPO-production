@@ -141,7 +141,7 @@ services:
       - PROJECT_TEAM_EMAIL=ei.copo-dev@earlham.ac.uk
       - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
       - PUBLIC_NAME_SERVICE_API_KEY=${vault_copo_public_name_service_api_key}
-      - RECORD_RETENTION_HOURS=720 # 30 days
+      - RECORD_RETENTION_DAYS=30
       - REDIS_HOST=copo_redis
       - REDIS_PORT=6379
       - SECRET_KEY=${vault_copo_web_secret_key}

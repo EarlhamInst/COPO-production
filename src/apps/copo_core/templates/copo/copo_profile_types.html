@@ -73,6 +73,7 @@ const component_def = {
       tourMessageOverrides: {{ component.tour_config.message_overrides|default:'{}'|safe }},
       tourOrder: {{ component.tour_config.order|default:'[]'|safe }},
       tourStages: {{ component.tour_config.stages|default:'{}'|safe }},
+      showCount: {{ component.show_count|yesno:"true,false" }},
     },
   {% endfor %}
 }
@@ -106,5 +107,7 @@ function get_profile_components(profile_type) {
   // Check if 'components' array exists for the profile type
   if (!profile.components || !Array.isArray(profile.components)) return [];
 
-  return profile.components.map(component => component_def[component]).filter(c => c !== undefined);
+  return profile.components
+    .filter((name) => name in component_def)
+    .map((name) => ({ ...component_def[name], name }));
 }

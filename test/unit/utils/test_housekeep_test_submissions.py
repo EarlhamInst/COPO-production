@@ -1,6 +1,6 @@
 '''Unit tests for deleting test submissions made by local, demo and dev instances of COPO.
 
-To execute these tests, run: $ pytest test/unit/utils/test_housekeeping_test_submissions.py
+To execute these tests, run: $ pytest test/unit/utils/test_housekeep_test_submissions.py
 '''
 
 from datetime import datetime, timedelta, timezone
@@ -10,7 +10,7 @@ from unittest import mock
 import pytest
 from django.test import override_settings
 
-from common.utils import housekeeping_test_submissions as housekeeping
+from common.utils import housekeep_test_submissions as housekeeping
 from src.apps.copo_core import custom_context_template
 from test.unit.ena_utils.test_webin_upload_area import FakeUploadArea
 
@@ -45,7 +45,7 @@ def test_nothing_is_deleted_on_production():
 @override_settings(
     IS_TEST_ENVIRONMENT=True,
     REPOSITORY_UPLOAD_RETENTION_HOURS=24,
-    RECORD_RETENTION_HOURS=24 * 30,
+    RECORD_RETENTION_DAYS=30,
     REPOSITORY_LABELS={'ena': 'ENA', 'zenodo': 'Zenodo', 'other': 'Other'},
 )
 def test_every_repository_is_cleaned_even_if_one_fails():
@@ -57,12 +57,16 @@ def test_every_repository_is_cleaned_even_if_one_fails():
         housekeeping, 'delete_copo_test_records', return_value={'total': 0}
     ) as delete_copo_test_records, mock.patch.object(
         housekeeping, '_expiring_submission_ids', return_value={OWN_SUB}
-    ) as expiring:
+    ) as expiring, mock.patch.object(
+        housekeeping, 'delete_test_status_messages', return_value={'deleted': 2}
+    ) as delete_test_status_messages:
         results = housekeeping.housekeep_test_submissions(NOW)
 
     record_cutoff = NOW - timedelta(days=30)
     expiring.assert_called_once_with(record_cutoff)
     delete_copo_test_records.assert_called_once_with(record_cutoff)
+    delete_test_status_messages.assert_called_once_with(record_cutoff)
+    assert results['status_messages'] == {'deleted': 2}
     # Uploads use their shorter retention
     ena.assert_called_once_with(CUTOFF, {OWN_SUB})
     zenodo.assert_called_once_with(CUTOFF, {OWN_SUB})
@@ -73,12 +77,12 @@ def test_every_repository_is_cleaned_even_if_one_fails():
 
 
 @pytest.mark.parametrize('hours', [None, 0, -5])
-def test_records_are_kept_if_retention_is_never_or_below_one_hour(hours):
+def test_records_are_kept_if_retention_is_never_or_below_one_day(hours):
     ena = mock.Mock(return_value={})
     with override_settings(
         IS_TEST_ENVIRONMENT=True,
         REPOSITORY_UPLOAD_RETENTION_HOURS=24,
-        RECORD_RETENTION_HOURS=hours,
+        RECORD_RETENTION_DAYS=hours,
         REPOSITORY_LABELS={'ena': 'ENA'},
     ), mock.patch.dict(
         housekeeping.REPOSITORY_CLEAN_UPS, {'ena': ena}, clear=True
@@ -88,10 +92,13 @@ def test_records_are_kept_if_retention_is_never_or_below_one_hour(hours):
         housekeeping, 'delete_copo_test_records'
     ) as delete_copo_test_records, mock.patch.object(
         housekeeping, '_expiring_submission_ids'
-    ) as expiring:
+    ) as expiring, mock.patch.object(
+        housekeeping, 'delete_test_status_messages'
+    ) as delete_test_status_messages:
         results = housekeeping.housekeep_test_submissions(NOW)
 
     delete_copo_test_records.assert_not_called()
+    delete_test_status_messages.assert_not_called()
     expiring.assert_not_called()
     ena.assert_called_once_with(CUTOFF, set())  # Uploads are deleted
     assert 'skipped' in results['copo']
@@ -279,12 +286,12 @@ def no_admin_banner():
 
 
 @pytest.mark.parametrize(
-    'hours, duration', [(24, '24 hours'), (720, '30 days'), (36, '36 hours')]
+    'days, duration', [(1, '1 day'), (7, '7 days'), (30, '30 days')]
 )
 def test_test_instances_remind_users_that_submissions_are_deleted(
-    no_admin_banner, hours, duration
+    no_admin_banner, days, duration
 ):
-    with override_settings(IS_TEST_ENVIRONMENT=True, RECORD_RETENTION_HOURS=hours):
+    with override_settings(IS_TEST_ENVIRONMENT=True, RECORD_RETENTION_DAYS=days):
         banner = custom_context_template.copo_context(mock.Mock())['banner']
 
     assert (
@@ -293,13 +300,14 @@ def test_test_instances_remind_users_that_submissions_are_deleted(
     )
     assert banner.dismissible
     assert len(banner.header) <= 78  # Banner.header's maximum length
-    assert 'ENA and Zenodo' in banner.body
-    assert f'deleted after {duration}.' in banner.body
+    assert 'ENA' in banner.body
+    assert 'Zenodo' in banner.body
+    assert f'Test submissions are deleted after {duration} and' in banner.body
 
 
 @override_settings(
     IS_TEST_ENVIRONMENT=True,
-    RECORD_RETENTION_HOURS=None,
+    RECORD_RETENTION_DAYS=None,
     REPOSITORY_UPLOAD_RETENTION_HOURS=24,
 )
 def test_banner_when_records_are_kept(no_admin_banner):
@@ -310,7 +318,7 @@ def test_banner_when_records_are_kept(no_admin_banner):
         == 'This is a COPO test instance: submissions go to test services only'
     )
     assert len(banner.header) <= 78
-    assert 'Data files uploaded to them are deleted after 24 hours.' in banner.body
+    assert 'Data files uploaded to them are deleted after 1 day.' in banner.body
 
 
 @override_settings(IS_TEST_ENVIRONMENT=True)
@@ -437,6 +445,48 @@ def test_local_copies_are_deleted_with_their_transfer_records(tmp_path):
     assert outside_file.exists()  # outside LOCAL_UPLOAD_PATH: never deleted
 
 
+# -- Data file transfer milestones --
+# They are stored in PostgreSQL so, they are deleted separately
+
+
+@pytest.fixture
+def status_messages():
+    # `old | orphaned` is the queryset of the milestones that are deleted
+    with mock.patch('src.apps.copo_core.models.StatusMessage') as model:
+        old, with_profile = mock.MagicMock(), mock.MagicMock()
+        model.objects.filter.side_effect = lambda **query: (
+            old if 'created__lt' in query else with_profile
+        )
+        deleted = old.__or__.return_value
+        deleted.delete.return_value = (3, {'copo_core.StatusMessage': 3})
+        yield SimpleNamespace(
+            model=model, old=old, with_profile=with_profile, deleted=deleted
+        )
+
+
+def test_old_milestones_and_those_of_deleted_profiles_are_deleted(status_messages):
+    profiles = FakeCollection([{'_id': 'kept1'}, {'_id': 'kept2'}])
+
+    with mock.patch.object(
+        housekeeping, 'get_collection_ref', {'Profiles': profiles}.get
+    ):
+        result = housekeeping.delete_test_status_messages(CUTOFF)
+
+    assert result == {'deleted': 3}
+    assert status_messages.model.objects.filter.call_args_list == [
+        mock.call(created__lt=CUTOFF),
+        mock.call(profile_id__isnull=False),
+    ]
+    # Milestones of profiles that no longer exist
+    status_messages.with_profile.exclude.assert_called_once_with(
+        profile_id__in=['kept1', 'kept2']
+    )
+    status_messages.old.__or__.assert_called_once_with(
+        status_messages.with_profile.exclude.return_value
+    )
+    status_messages.deleted.delete.assert_called_once_with()
+
+
 # -- Banner template --
 
 
@@ -447,10 +497,10 @@ def render_banner(banner):
 
 
 def test_the_test_instance_reminder_can_be_hidden():
-    with override_settings(IS_TEST_INSTANCE=True, RECORD_RETENTION_HOURS=24):
+    with override_settings(IS_TEST_INSTANCE=True, RECORD_RETENTION_DAYS=1):
         html = render_banner(custom_context_template.show_test_environment_banner())
 
-    assert 'submissions are deleted after 24 hours' in html
+    assert 'submissions are deleted after 1 day' in html
     assert 'global-warning-banner-dismiss' in html
     assert 'sessionStorage' in html
 
