@@ -1,7 +1,7 @@
 '''Unit tests for the layout of manifests written from ENA/COPO checklists.
 
 Sample, read and barcoding (ERT) manifests are written by `write_manifest()` in
-EnaChecklistHandler and read back by `load_manifest()` in `EnaCheckListSpreadsheet` class
+EnaChecklistHandler and read back by `load_manifest()` in `EnaChecklistSpreadsheet` class
 They use the same layout as the single-cell manifests:
 
 - row 1: field labels are in bold for mandatory field
@@ -27,7 +27,7 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
-from common.ena_utils import EnaChecklistHandler as handler
+from common.repositories.ena import checklists as handler
 from common.utils.manifest_layout import (
     DATA_START_ROW,
     GUIDE_ROWS,
@@ -126,7 +126,7 @@ SAMPLES = [
 @pytest.fixture
 def parse_checklist():
     with mock.patch.object(handler, 'get_env', return_value='user@example.com'):
-        checklist_handler = handler.ChecklistHandler()
+        checklist_handler = handler.EnaChecklistHandler()
     return lambda xml=CHECKLIST_XML: checklist_handler._parse_checklist(xml)[0]
 
 
@@ -146,7 +146,7 @@ def row_values(sheet, row):
     return [cell.value for cell in sheet[row]][: len(LABELS)]
 
 
-# ChecklistHandler._parse_checklist
+# EnaChecklistHandler._parse_checklist
 
 
 def test_description_and_example_are_read_from_the_checklist_xml(parse_checklist):
@@ -244,7 +244,7 @@ def test_checklist_saved_before_examples_were_parsed_can_still_be_written():
     assert row_values(sheet, 3) == [None, None, None]
 
 
-# remove_guide_rows / EnaCheckListSpreadsheet.load_manifest
+# remove_guide_rows / EnaChecklistSpreadsheet.load_manifest
 
 
 def read_back(file):
@@ -276,8 +276,8 @@ def test_manifest_in_the_old_layout_is_read_from_row_2():
 @pytest.fixture
 def load_manifest():
     def load(file):
-        spreadsheet = handler.EnaCheckListSpreadsheet.__new__(
-            handler.EnaCheckListSpreadsheet
+        spreadsheet = handler.EnaChecklistSpreadsheet.__new__(
+            handler.EnaChecklistSpreadsheet
         )
         spreadsheet.profile_id = 'profile_1'
         spreadsheet.checklist_id = CHECKLIST['primary_id']

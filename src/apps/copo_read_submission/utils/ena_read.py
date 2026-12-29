@@ -1,6 +1,5 @@
 import threading
 
-import requests
 from bson import ObjectId
 from django_tools.middlewares import threadlocal as ThreadLocal
 
@@ -9,58 +8,16 @@ from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
+from common.repositories.ena.reports import get_run_files_status
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import (
-    get_datetime,
-    get_env,
-    get_not_deleted_flag,
-    notify_read_status,
-)
-from common.utils.logger import Logger
+from common.utils.helpers import get_datetime, get_not_deleted_flag
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
 from src.apps.copo_core.models import ProfileType
 
 from .da import SubmissionQueue
-
-l = Logger()
-pass_word = get_env('WEBIN_USER_PASSWORD')
-user_token = get_env('WEBIN_USER').split("@")[0]
-session = requests.Session()
-session.auth = (user_token, pass_word)
-
-
-def _query_ena_file_processing_status(accession_no):
-    result = ""
-    url = f"{get_env('ENA_ENDPOINT_REPORT')}run-files/{accession_no}?format=json"
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        headers = {'Accept': '/'}
-
-        try:
-            response = session.get(url, headers=headers)
-            if response.status_code == requests.codes.ok:
-                response_body = response.json()
-                for r in response_body:
-                    report = r.get("report", {})
-                    if report:
-                        result += (
-                            "|"
-                            + report.get("fileName")
-                            + " : "
-                            + report.get("archiveStatus")
-                            + " : "
-                            + report.get("releaseStatus")
-                        )
-                if result:
-                    result = result[1:].replace("|", "<br/>")
-
-            else:
-                result = "Cannot get file processing result from ENA"
-                l.error(str(response.status_code) + ":" + response.text)
-        except Exception as e:
-            l.exception(e)
-        return result
 
 
 def submit_read(profile_id, target_ids=list(), target_id=None, checklist_id=None):
@@ -609,7 +566,7 @@ class _GET_ENA_FILE_PROCESSING_STATUS(threading.Thread):
 
         for run_accession in self.run_accession_number_map.keys():
             i += 1
-            file_processing_status = _query_ena_file_processing_status(run_accession)
+            file_processing_status = get_run_files_status(run_accession)
             if file_processing_status:
                 # data.append({"run_accession":run_accession, "msg":file_processing_status})
 

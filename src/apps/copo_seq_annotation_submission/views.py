@@ -8,14 +8,14 @@ from rest_framework import status
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
-from common.s3.s3Connection import S3Connection
-from common.utils.helpers import notify_annotation_status
-from common.validators.ena_validators.validation_messages import MESSAGES
-from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
+from common.repositories.ena.annotation_files import (
     SEQUENCE_ANNOTATION_TYPES,
     SEQUENCE_ANNOTATION_TYPES_MAP,
 )
+from common.repositories.ena.validation_messages import MESSAGES
+from common.s3.s3Connection import S3Connection
+from common.utils.notifications import notify_annotation_status
+from src.apps.copo_core.views import web_page_access_checker
 
 from .forms import AnnotationFilesForm, AnnotationForm
 from .utils import EnaAnnotation

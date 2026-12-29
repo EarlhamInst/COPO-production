@@ -14,6 +14,7 @@ from common.dal.mongo_util import cursor_to_list, cursor_to_list_str
 from common.lookup.lookup import DB_TEMPLATES
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
+from common.utils.logger import logger
 
 from .collections import handle_dict
 from .copo_base_da import DAComponent
@@ -96,7 +97,7 @@ class Audit(DAComponent):
                         if profile:
                             profile_title_map[manifest_id] = profile.get('title', '')
                         else:
-                            lg.error(
+                            logger.error(
                                 f'No profile found for ID {profile_id}. Manifest ID is {manifest_id}.'
                             )
 
@@ -543,7 +544,7 @@ class Person(DAComponent):
                     'copo.person.email': user.email,
                 }
             except Exception as e:
-                lg.exception(e)
+                logger.exception(e)
                 pass
             else:
                 kwargs = dict()
@@ -1234,13 +1235,13 @@ class DataFile(DAComponent):
             for x in image_filenames:
                 filename = os.path.basename(x)
                 # Check if image has been uploaded to BIA
-                lg.log(f'Checking for BIA image URL for: {filename}')
+                logger.log(f'Checking for BIA image URL for: {filename}')
 
                 bia_image_url = helpers.check_and_save_bia_image_url(
                     f'{bia_image_file_prefix}{filename}'
                 )
                 if bia_image_url and not os.path.exists(x) and bia_image_url != x:
-                    lg.log('BIA image URL found...updating image URL')
+                    logger.log('BIA image URL found...updating image URL')
 
                     image_filenames[image_filenames.index(x)] = bia_image_url
                     _, _, file_suffix = filename.rpartition('_')
@@ -1258,7 +1259,7 @@ class DataFile(DAComponent):
                     image_filenames[image_filenames.index(x)] = local_image_file_path
 
                     if not os.path.exists(local_image_file_path):
-                        lg.error(
+                        logger.error(
                             f'Image file path does not exist: {local_image_file_path}'
                         )
 

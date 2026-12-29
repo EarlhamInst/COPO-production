@@ -1,11 +1,12 @@
 import os
-from common.utils.logger import Logger
+
+from common.utils.logger import logger
 
 # print('COPO CWD is: ' + BASE_DIR + '\n')
 # set the log level to the lowest level of logging you want to see
 # i.e. for only errors, set to Loglvl.ERROR, for errors and warnings, Loglvl.WARNING, and for all, Loglvl.INFO
 # logs sent through with Loglvl.ERROR will cause the execution of the current request to halt
-LOGGER = Logger()
+LOGGER = logger
 
 
 def skip_static_requests(record):

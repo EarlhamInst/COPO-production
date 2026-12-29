@@ -7,16 +7,14 @@ from rest_framework.views import APIView
 import src.apps.copo_schema_submission.utils.copo_single_cell as copo_single_cell_utils
 import src.apps.copo_schema_submission.views as views
 from common.dal.copo_da import DataFile
+from common.dal.schema_da import SchemaRecords, Schemas
 from common.utils.helpers import get_not_deleted_flag
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.views import web_page_access_checker
-from src.apps.copo_schema_submission.utils.da import SchemaRecords, Schemas
 from src.apps.copo_schema_submission.utils.SingleCellSchemasHandler import (
     SingleCellSchemasHandler,
     SinglecellschemasSpreadsheet,
 )
-
-l = Logger()
 
 
 def get_current_supported_checklists(request, schema_name):

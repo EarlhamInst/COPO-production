@@ -3,7 +3,6 @@ import re
 from datetime import datetime
 
 import pymongo
-import requests
 from bson import ObjectId
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
@@ -16,10 +15,11 @@ from rest_framework import status
 from common.dal.mongo_util import cursor_to_list_str2
 from common.dal.profile_da import Profile, ProfileInfo
 from common.dal.submission_da import Submission
-from common.ena_utils.generic_helper import get_study_status
-from common.lookup.lookup import SRA_SUBMISSION_MODIFY_TEMPLATE, SRA_SUBMISSION_TEMPLATE
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.reports import get_study_status
+from common.repositories.ena.submission import build_release_xml
 from common.utils.helpers import get_datetime, get_env, get_group_membership_as_string
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 # from dal.broker_da import BrokerDA, BrokerVisuals
 from src.apps.copo_core.models import Banner, ProfileType, SequencingCentre
@@ -29,8 +29,6 @@ from src.apps.copo_core.profile_type_hooks import (
     get_profile_type_hooks,
 )
 from src.apps.copo_core.utils import get_all_profile_types_for_options_for_user
-
-l = Logger()
 
 
 @login_required
@@ -335,7 +333,7 @@ def release_study(request, profile_id):
     prj = submission.get('accessions', dict()).get('project', [{}])
     if not prj:
         message = f'Project accession not found for project: {profile_id}'
-        l.log(message)
+        logger.log(message)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     project_accession = prj[0].get('accession', str())
@@ -347,7 +345,7 @@ def release_study(request, profile_id):
 
     if not project_status:
         message = f'Cannot determine project release status for project: {profile_id}!'
-        l.error(message)
+        logger.error(message)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     release_status = project_status[0].get('report', dict()).get('releaseStatus', str())
@@ -373,42 +371,33 @@ def release_study(request, profile_id):
         return JsonResponse({"study_release_date": first_public_str})
 
     # release study
-    parser = etree.XMLParser(remove_blank_text=True)
-    root = etree.parse(SRA_SUBMISSION_MODIFY_TEMPLATE, parser).getroot()
-    actions = root.find('ACTIONS')
-    action = etree.SubElement(actions, 'ACTION')
-    l.log('Releasing project with accession: ' + project_accession)
-
-    action_type = etree.SubElement(action, 'RELEASE')
-    action_type.set("target", project_accession)
-
+    logger.log('Releasing project with accession: ' + project_accession)
+    root = build_release_xml(project_accession)
     xml_str = etree.tostring(root, encoding='utf8', method='xml')
-
-    files = {'SUBMISSION': xml_str}
     receipt = None
 
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        try:
-            response = session.post(ena_service, data={}, files=files)
-            receipt = response.text
-            l.log("ENA RECEIPT " + receipt)
-        except etree.ParseError as e:
-            l.log("Unrecognised response from ENA " + str(e))
-            message = (
-                " Unrecognised response from ENA - "
-                + str(receipt)
-                + " Please try again later, if it persists contact admins"
-            )
-            return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
-        except Exception as e:
-            l.exception(e)
-            message = (
-                'API call error '
-                + "Submitting project xml to ENA via CURL. href is: "
-                + ena_service
-            )
-            return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
+    try:
+        response = ena_requests.post_submission_xml(
+            ena_service, user_token, pass_word, xml_str
+        )
+        receipt = response.text
+        logger.log("ENA RECEIPT " + receipt)
+    except etree.ParseError as e:
+        logger.log("Unrecognised response from ENA " + str(e))
+        message = (
+            " Unrecognised response from ENA - "
+            + str(receipt)
+            + " Please try again later, if it persists contact admins"
+        )
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
+    except Exception as e:
+        logger.exception(e)
+        message = (
+            'API call error '
+            + "Submitting project xml to ENA via CURL. href is: "
+            + ena_service
+        )
+        return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
     if receipt:
         root = etree.fromstring(bytes(receipt, 'utf-8'))
@@ -423,11 +412,11 @@ def release_study(request, profile_id):
                 message = message + error_text
 
             # log error
-            l.error(message)
+            logger.error(message)
             return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=message)
 
         # update submission record with study status
-        l.log(
+        logger.log(
             "Project successfully released. Updating status in the database :"
             + profile_id
         )

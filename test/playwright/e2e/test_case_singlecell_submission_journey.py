@@ -112,7 +112,7 @@ def _poll_singlecell_study_accession(
     # 'pending' with error_<repository> set, so a failure fails this poll
     # straight away rather than waiting for the timeout.
     code = (
-        "from src.apps.copo_schema_submission.utils.da import SchemaRecords\n"
+        "from common.dal.schema_da import SchemaRecords\n"
         f"records = SchemaRecords(profile_id={profile_id!r}, schema_name='COPO_SINGLE_CELL').execute_query({{'profile_id': {profile_id!r}}})\n"
         "study = {}\n"
         "for r in records:\n"
@@ -152,7 +152,7 @@ def _zenodo_sandbox_shell(code):
     # ZENODOURL says (see ZENODO_SANDBOX_URL). ZENODOTOKEN is inherited, so
     # it must be a sandbox token -- the same one the app under test uses.
     return _run_django_shell(
-        "from src.apps.copo_schema_submission.utils.zenodo.deposition import Zenodo_deposition\n"
+        "from src.apps.copo_schema_submission.utils.zenodo.deposition import ZenodoDeposition\n"
         + code,
         env={"ZENODOURL": ZENODO_SANDBOX_URL},
     )
@@ -162,7 +162,7 @@ def _read_zenodo_deposition(deposition_id):
     # ZenodoClient.do_get() prints the URL it calls, so pick out the marker line.
     out = _zenodo_sandbox_shell(
         "import json\n"
-        f"d = Zenodo_deposition().read(_id={deposition_id!r})\n"
+        f"d = ZenodoDeposition.read(_id={deposition_id!r})\n"
         "print('POLL_RESULT:' + json.dumps({'state': d.get('state'), "
         "'files': [f['filename'] for f in d.get('files', [])]}))\n"
     )
@@ -175,7 +175,7 @@ def _read_zenodo_deposition(deposition_id):
 def _delete_zenodo_draft(deposition_id):
     # Only unpublished drafts can be deleted; the test never publishes, so
     # this keeps repeated runs from piling up drafts in the sandbox account.
-    _zenodo_sandbox_shell(f"Zenodo_deposition().delete(_id={deposition_id!r})\n")
+    _zenodo_sandbox_shell(f"ZenodoDeposition.delete(_id={deposition_id!r})\n")
 
 
 def _click_singlecell_study_action(page, action):

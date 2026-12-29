@@ -7,10 +7,10 @@ from django.core.management import BaseCommand
 
 from common.dal.mongo_util import cursor_to_list
 from common.dal.sample_da import Sample, Source
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS, DTOL_UNITS
 from common.utils.helpers import get_env
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 # The class must be named Command, and subclass BaseCommand
 
@@ -267,7 +267,7 @@ class Command(BaseCommand):
                 + "Submitting project xml to ENA: "
                 + str(e).replace(self.pass_word, "xxxxxx")
             )
-            Logger().exception(e)
+            logger.exception(e)
             return False
 
         os.remove(accession + ".xml")

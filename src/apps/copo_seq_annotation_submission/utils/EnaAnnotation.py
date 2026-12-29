@@ -1,4 +1,3 @@
-import json
 import re
 import shutil
 import xml.etree.ElementTree as ET
@@ -13,14 +12,18 @@ from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
 from pymongo import ReturnDocument
 
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile, EnaFileTransfer
 from common.dal.submission_da import Submission
-from common.ena_utils.ena_helper import (
-    EnaSubmissionHelper,
-    submit_decoupled_annotation_with_webin_cli,
+from common.repositories.ena import receipts as ena_receipts
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.annotation_files import (
+    SEQUENCE_ANNOTATION_TYPES_MAP,
 )
-from common.ena_utils.EnaUtils import query_ena_file_processing_status_by_project
+from common.repositories.ena.reports import get_analysis_files_status_by_project
+from common.repositories.ena.submission import EnaSubmissionHelper
+from common.repositories.ena.validation_messages import MESSAGES
+from common.repositories.ena.webin_cli import submit_decoupled_annotation_with_webin_cli
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
 from common.utils import html_tags_utils as htags
@@ -32,17 +35,12 @@ from common.utils.helpers import (
     get_gff3_errors,
     get_not_deleted_flag,
     matches_expected_file_signature,
-    notify_annotation_status,
 )
-from common.utils.logger import Logger
-from common.validators.ena_validators.validation_messages import MESSAGES
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
-    SEQUENCE_ANNOTATION_TYPES_MAP,
-)
+from common.utils.logger import logger
+from common.utils.notifications import notify_annotation_status
 
 from .da import SequenceAnnotation
 
-l = Logger()
 pass_word = get_env('WEBIN_USER_PASSWORD')
 user_token = get_env('WEBIN_USER').split("@")[0]
 ena_v2_service_async = get_env("ENA_V2_SERVICE_ASYNC")
@@ -399,53 +397,23 @@ def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
     webin.append(submission_dom)
     webin.append(analysis_dom)
     xml_str = ET.tostring(webin, encoding='utf8', method='xml')
-    l.debug(xml_str)
-    files = {'file': xml_str}
+    logger.debug(xml_str)
 
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        try:
-            response = session.post(ena_v2_service_async, data={}, files=files)
-            receipt = response.text
-            l.log("ENA RECEIPT " + receipt)
-            print(receipt)
-            if response.status_code == requests.codes.ok:
-                # receipt = subprocess.check_output(curl_cmd, shell=True)
-                return handle_async_receipt(receipt, sub, seq_annotation_ids)
-            else:
-                l.log("General Error " + response.status_codes, response.text)
-                message = (
-                    'API call error '
-                    + "Submitting project xml to ENA via CURL. CURL command is: "
-                    + ena_v2_service_async
-                )
-                notify_annotation_status(
-                    data={"profile_id": sub["profile_id"]},
-                    msg=message,
-                    action="error",
-                    html_id="annotation_info",
-                )
-                reset_seq_annotation_submission_status(sub["_id"])
-        except ET.ParseError as e:
-            l.exception(e)
-            message = (
-                " Unrecognised response from ENA - "
-                + str(receipt)
-                + " Please try again later, if it persists contact admins"
-            )
-            notify_annotation_status(
-                data={"profile_id": sub["profile_id"]},
-                msg=message,
-                action="error",
-                html_id="annotation_info",
-            )
-            reset_seq_annotation_submission_status(sub["_id"])
-            return False
-        except Exception as e:
-            l.exception(e)
+    try:
+        response = ena_requests.post_webin_xml(
+            ena_v2_service_async, user_token, pass_word, xml_str
+        )
+        receipt = response.text
+        logger.log("ENA RECEIPT " + receipt)
+        print(receipt)
+        if response.status_code == requests.codes.ok:
+            # receipt = subprocess.check_output(curl_cmd, shell=True)
+            return handle_async_receipt(receipt, sub, seq_annotation_ids)
+        else:
+            logger.error(f"General Error {response.status_code} {response.text}")
             message = (
                 'API call error '
-                + "Submitting project xml to ENA via CURL. href is: "
+                + "Submitting project xml to ENA via CURL. CURL command is: "
                 + ena_v2_service_async
             )
             notify_annotation_status(
@@ -455,7 +423,36 @@ def submit_ena_dtol_v2(submission_dom, analysis_dom, sub, seq_annotation_ids):
                 html_id="annotation_info",
             )
             reset_seq_annotation_submission_status(sub["_id"])
-            return False
+    except ET.ParseError as e:
+        logger.exception(e)
+        message = (
+            " Unrecognised response from ENA - "
+            + str(receipt)
+            + " Please try again later, if it persists contact admins"
+        )
+        notify_annotation_status(
+            data={"profile_id": sub["profile_id"]},
+            msg=message,
+            action="error",
+            html_id="annotation_info",
+        )
+        reset_seq_annotation_submission_status(sub["_id"])
+        return False
+    except Exception as e:
+        logger.exception(e)
+        message = (
+            'API call error '
+            + "Submitting project xml to ENA via CURL. href is: "
+            + ena_v2_service_async
+        )
+        notify_annotation_status(
+            data={"profile_id": sub["profile_id"]},
+            msg=message,
+            action="error",
+            html_id="annotation_info",
+        )
+        reset_seq_annotation_submission_status(sub["_id"])
+        return False
 
 
 def submit_decoupled_annotation(seq_annotation, sub):
@@ -515,11 +512,12 @@ def submit_decoupled_annotation(seq_annotation, sub):
 
 
 def handle_async_receipt(receipt, sub, seq_annotation_ids):
-    result = json.loads(receipt)
-    submission_id = result["submissionId"]
-    href = result["_links"]["poll"]["href"]
+    async_receipt = ena_receipts.parse_async_receipt(receipt)
     return Submission().update_seq_annotation_submission_async(
-        sub["_id"], href, seq_annotation_ids, submission_id
+        sub["_id"],
+        async_receipt.poll_href,
+        seq_annotation_ids,
+        async_receipt.submission_id,
     )
 
 
@@ -546,7 +544,7 @@ def process_seq_annotation_pending_submission():
         for seq_annotation_id in sub["seq_annotations"]:
             seq_annotation = SequenceAnnotation().get_record(seq_annotation_id)
             if not seq_annotation:
-                l.log("Seq annotation not found " + seq_annotation_id)
+                logger.log("Seq annotation not found " + seq_annotation_id)
                 message = " Seq annotation not found " + seq_annotation_id
                 notify_annotation_status(
                     data={"profile_id": sub["profile_id"]},
@@ -591,106 +589,81 @@ def process_seq_annotation_pending_submission():
 def poll_asyn_seq_annotation_submission_receipt():
     submissions = Submission().get_async_seq_annotation_submission()
 
-    with requests.Session() as session:
-        session.auth = (user_token, pass_word)
-        for submission in submissions:
-            for seq_annotation_sub in submission["seq_annotation_submission"]:
-                accessions = ""
-                response = session.get(seq_annotation_sub["href"])
-                if response.status_code == requests.codes.accepted:
+    for submission in submissions:
+
+        def notify_error(message, profile_id=submission["profile_id"]):
+            notify_annotation_status(
+                data={"profile_id": profile_id},
+                msg=message,
+                action="error",
+                html_id="annotation_info",
+            )
+
+        for seq_annotation_sub in submission["seq_annotation_submission"]:
+            finished, accessions = ena_receipts.poll_receipt(
+                seq_annotation_sub["href"],
+                user_token,
+                pass_word,
+                on_receipt=lambda tree: handle_submit_receipt(
+                    submission, tree, seq_annotation_sub["id"]
+                ),
+                on_error=notify_error,
+            )
+            if finished:
+                if not accessions:
+                    notify_annotation_status(
+                        data={"profile_id": submission["profile_id"]},
+                        msg="Error submitting annotation - no accessions found",
+                        action="info",
+                        html_id="annotation_info",
+                    )
                     continue
-                elif response.status_code == requests.codes.ok:
-                    l.log("ENA RECEIPT " + response.text)
-                    try:
-                        tree = ET.fromstring(response.text)
-                        accessions = handle_submit_receipt(
-                            submission, tree, seq_annotation_sub["id"]
-                        )
-                    except ET.ParseError as e:
-                        l.log("Unrecognised response from ENA " + str(e))
-                        message = (
-                            " Unrecognised response from ENA - "
-                            + str(response.content)
-                            + " Please try again later, if it persists contact admins"
-                        )
-                        notify_annotation_status(
-                            data={"profile_id": submission["profile_id"]},
-                            msg=message,
-                            action="error",
-                            html_id="annotation_info",
-                        )
-                        continue
-                    except Exception as e:
-                        l.exception(e)
-                        message = (
-                            'API call error '
-                            + "Submitting project xml to ENA via CURL. href is: "
-                            + seq_annotation_sub["href"]
-                        )
-                        notify_annotation_status(
-                            data={"profile_id": submission["profile_id"]},
-                            msg=message,
-                            action="error",
-                            html_id="annotation_info",
-                        )
-                        continue
+                elif accessions["status"] == "ok":
+                    msg = (
+                        "Last Sequence Annotation Submitted:  - Seq Annotation Access: "
+                        + ','.join(str(x["accession"]) for x in accessions["accession"])
+                    )  # + " - Biosample ID: " + accessions["biosample_accession"]
 
-                    if not accessions:
-                        notify_annotation_status(
-                            data={"profile_id": submission["profile_id"]},
-                            msg="Error submitting annotation - no accessions found",
-                            action="info",
-                            html_id="annotation_info",
-                        )
-                        continue
-                    elif accessions["status"] == "ok":
-                        msg = (
-                            "Last Sequence Annotation Submitted:  - Seq Annotation Access: "
-                            + ','.join(
-                                str(x["accession"]) for x in accessions["accession"]
-                            )
-                        )  # + " - Biosample ID: " + accessions["biosample_accession"]
+                    table_data = htags.generate_table_records(
+                        profile_id=submission["profile_id"],
+                        da_object=SequenceAnnotation(
+                            profile_id=submission["profile_id"]
+                        ),
+                        additional_columns=generate_additional_columns(
+                            submission["profile_id"]
+                        ),
+                    )
+                    # notify_annotation_status(data={"profile_id": submission["profile_id"], "table_data": table_data, "component": "seqannotation"}, msg=msg, action="refresh_table", )
+                    notify_annotation_status(
+                        data={
+                            "profile_id": submission["profile_id"],
+                            "table_data": table_data,
+                            "component": "seqannotation",
+                        },
+                        msg=msg,
+                        action="info",
+                        html_id="annotation_info",
+                    )
 
-                        table_data = htags.generate_table_records(
-                            profile_id=submission["profile_id"],
-                            da_object=SequenceAnnotation(
-                                profile_id=submission["profile_id"]
-                            ),
-                            additional_columns=generate_additional_columns(
-                                submission["profile_id"]
-                            ),
-                        )
-                        # ghlper.notify_annotation_status(data={"profile_id": submission["profile_id"], "table_data": table_data, "component": "seqannotation"}, msg=msg, action="refresh_table", )
-                        notify_annotation_status(
-                            data={
-                                "profile_id": submission["profile_id"],
-                                "table_data": table_data,
-                                "component": "seqannotation",
-                            },
-                            msg=msg,
-                            action="info",
-                            html_id="annotation_info",
-                        )
+                else:
+                    msg = (
+                        "Sequence Annotation Submission Rejected: <p>"
+                        + accessions["msg"]
+                        + "</p>"
+                    )
+                    notify_annotation_status(
+                        data={"profile_id": submission["profile_id"]},
+                        msg=msg,
+                        action="error",
+                        html_id="annotation_info",
+                    )
+                    Submission().update_seq_annotation_submission(
+                        sub_id=str(submission["_id"]),
+                        submission_id=seq_annotation_sub["id"],
+                    )
 
-                    else:
-                        msg = (
-                            "Sequence Annotation Submission Rejected: <p>"
-                            + accessions["msg"]
-                            + "</p>"
-                        )
-                        notify_annotation_status(
-                            data={"profile_id": submission["profile_id"]},
-                            msg=msg,
-                            action="error",
-                            html_id="annotation_info",
-                        )
-                        Submission().update_seq_annotation_submission(
-                            sub_id=str(submission["_id"]),
-                            submission_id=seq_annotation_sub["id"],
-                        )
-
-                    # ghlper.notify_annotation_status(data={"profile_id": submission["profile_id"]}, msg="", action="hide_sub_spinner",
-                    #            html_id="annotation_info")
+                # notify_annotation_status(data={"profile_id": submission["profile_id"]}, msg="", action="hide_sub_spinner",
+                #            html_id="annotation_info")
 
 
 def handle_submit_receipt(sub, tree, seq_annotation_sub_id):
@@ -719,7 +692,7 @@ def handle_submit_receipt(sub, tree, seq_annotation_sub_id):
         SequenceAnnotation().update_seq_annotation_error(
             seq_annotation_ids, seq_annotation_sub_id, msg
         )
-        l.error(msg)
+        logger.error(msg)
         return status
     else:
         # retrieve id and update record
@@ -786,7 +759,7 @@ def update_seq_annotation_submission_pending():
                 )
                 if not ena_file:
                     # It should not happen
-                    l.error("file not found " + f)
+                    logger.error("file not found " + f)
                     continue
 
                 if annotation_type == 'decoupled_annotation':
@@ -890,7 +863,7 @@ def generate_additional_columns(profile_id):
                 submissions[0].get("accessions", []).get("seq_annotation", [])
             )
             if seq_annotation_accessions:
-                assession_map = query_ena_file_processing_status_by_project(
+                assession_map = get_analysis_files_status_by_project(
                     project_accessions[0].get("accession"), "SEQUENCE_ANNOTATION"
                 )
                 result = [

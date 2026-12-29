@@ -1,9 +1,7 @@
 from common.dal.profile_da import Profile
 from common.utils.copo_email import CopoEmail
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import AssociatedProfileType, User
-
-logger = Logger()
 
 
 class Email:

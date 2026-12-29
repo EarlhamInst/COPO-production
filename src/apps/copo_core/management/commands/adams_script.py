@@ -6,7 +6,7 @@ from django.core.management import BaseCommand
 
 from common.dal.profile_da import Profile
 from common.dal.submission_da import Submission
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 from common.utils.helpers import get_env
 
 

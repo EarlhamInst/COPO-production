@@ -30,11 +30,14 @@ from unittest import mock
 
 import pytest
 
-from common.ena_utils import ena_helper
 from common.lookup.lookup import ENA_CLI
+from common.repositories.ena import submission
+from common.repositories.ena.upload.webin_upload_area import (
+    webin_cli_test_upload_folder,
+)
+from common.repositories.ena.validation_messages import MESSAGES
 from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
     delete_uploads_afterwards,
-    webin_cli_test_upload_folder,
 )
 
 # -- Fill these in --
@@ -65,9 +68,9 @@ def only_when_asked_for(request):
         pytest.skip('ascp is not on PATH')
     if not Path(ENA_CLI).is_file():
         pytest.skip(f'Webin-CLI jar not found at {ENA_CLI}')
-    if not (ena_helper.user_token and ena_helper.pass_word):
+    if not (submission.user_token and submission.pass_word):
         pytest.skip('WEBIN_USER and WEBIN_USER_PASSWORD are not set')
-    if 'dev' not in (ena_helper.ena_service or ''):
+    if 'dev' not in (submission.ena_service or ''):
         pytest.fail(
             'This test submits to ENA: set ENA_SERVICE to the dev server '
             '(wwwdev.ebi.ac.uk) so that Webin-CLI runs with -test'
@@ -79,9 +82,9 @@ def only_when_asked_for(request):
 @pytest.fixture
 def helper():
     '''An EnaSubmissionHelper using COPO's Webin account, without the database.'''
-    helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
-    helper.user_token = ena_helper.user_token
-    helper.pass_word = ena_helper.pass_word
+    helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
+    helper.user_token = submission.user_token
+    helper.pass_word = submission.pass_word
     helper.logging_debug = mock.Mock()
     return helper
 
@@ -137,7 +140,7 @@ def test_webin_cli_submits_with_aspera_upload(
     print(f'\n-submit -ascp output:\n{output}')  # visible with -s
 
     assert (
-        ena_helper.WEBIN_CLI_ASPERA_UPLOAD_FAILED not in output
+        MESSAGES['aspera_upload_failed'] not in output
     ), f'Webin-CLI could not upload with Aspera:\n{output}'
     assert return_code == 0, f'-submit -ascp failed:\n{output}'
     assert 'ERZ' in output, f'No analysis accession in the output:\n{output}'

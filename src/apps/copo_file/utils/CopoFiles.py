@@ -6,9 +6,7 @@ from django.contrib.auth.models import User
 from PIL import Image
 
 from common.utils.helpers import get_thumbnail_folder
-from common.utils.logger import Logger
-
-l = Logger()
+from common.utils.logger import logger
 
 
 def generate_files_record(profile_id=str()):
@@ -119,7 +117,7 @@ def delete_image_thumbnail(file_name, profile_id):
             if os.path.exists(thumbnail_path):
                 os.remove(thumbnail_path)
     except Exception as e:
-        l.error(f'Failed to delete thumbnail for {file_name}: {e}')
+        logger.error(f'Failed to delete thumbnail for {file_name}: {e}')
 
 
 def create_image_thumbnail(
@@ -149,5 +147,5 @@ def create_image_thumbnail(
             f.write(thumb_io.getvalue())
         thumb_io.seek(0)
     except Exception as e:
-        l.error(f'Failed to create thumbnail for {local_path}: {e}')
+        logger.error(f'Failed to create thumbnail for {local_path}: {e}')
         delete_image_thumbnail(file_name, profile_id)

@@ -5,14 +5,17 @@ from django.conf import settings
 
 import celery
 from common.dal.copo_da import Stats
-from common.ena_utils.ena_record_synchroniser import EnaRecordSynchroniser
-from common.ena_utils.EnaChecklistHandler import ChecklistHandler, ReadChecklistHandler
-from common.ena_utils.EnaReadPlatformHandler import EnaReadPlatformHandler
-from common.ena_utils.FileTransferUtils import housekeeping_local_uploads
+from common.repositories.ena.checklists import (
+    EnaChecklistHandler,
+    EnaReadChecklistHandler,
+)
+from common.repositories.ena.read_platforms import EnaReadPlatformHandler
+from common.repositories.ena.synchroniser import EnaRecordSynchroniser
+from common.repositories.ena.upload.file_transfer import housekeeping_local_uploads
 from common.schemas.schema_handlers.update import update_all_schemas
 from common.utils.helpers import safe_execute
 from common.utils.housekeeping_test_submissions import housekeep_test_submissions
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.celery import app
 
 from .models import ViewLock
@@ -37,7 +40,7 @@ def only_one(fun=None, key="", timeout=1800):
                 if have_lock:
                     return fun(self, *args, **kwargs)
                 else:
-                    Logger().log(
+                    logger.log(
                         "quit the task "
                         + fun.__name__
                         + " as the previous one is still running"
@@ -47,7 +50,7 @@ def only_one(fun=None, key="", timeout=1800):
                     try:
                         lock.release()
                     except Exception as e:
-                        Logger().log(f"{fun.__name__} : {e}")
+                        logger.log(f"{fun.__name__} : {e}")
 
         return inner_func
 
@@ -56,20 +59,20 @@ def only_one(fun=None, key="", timeout=1800):
 
 class CopoBaseClassForTask(celery.Task):
     def on_failure(self, exc, task_id, args, kwargs, einfo):
-        Logger().error('{0!r} failed: {1!r}'.format(task_id, exc))
-        Logger().error(einfo)
+        logger.error('{0!r} failed: {1!r}'.format(task_id, exc))
+        logger.error(einfo)
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def update_stats(self):
-    Logger().debug("Running update_stats")
+    logger.debug("Running update_stats")
     Stats().update_stats()
     return True
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def poll_expired_viewlocks(self):
-    Logger().debug("Running poll_expired_viewlocks")
+    logger.debug("Running poll_expired_viewlocks")
     ViewLock().remove_expired_locks()
     return True
 
@@ -79,19 +82,19 @@ def process_housekeeping(self):
     """
     housekeep log file
     """
-    Logger().debug("Running process_housekeeping")
-    safe_execute(Logger().housekeeping_logfile)
+    logger.debug("Running process_housekeeping")
+    safe_execute(logger.housekeeping_logfile)
 
     """
     housekeep local_uploads
     """
-    Logger().debug("Running housekeeping local_uploads")
+    logger.debug("Running housekeeping local_uploads")
     safe_execute(housekeeping_local_uploads)
 
     """
     housekeep sync reports
     """
-    Logger().debug("Running housekeeping remove_old_synced_reports")
+    logger.debug("Running housekeeping remove_old_synced_reports")
     safe_execute(EnaRecordSynchroniser().remove_old_synced_reports)
 
     """
@@ -100,7 +103,7 @@ def process_housekeeping(self):
     Remove submissions made on the local, demo and development 
     instances of COPO after a certain period
     """
-    Logger().debug("Running process_test_submission_housekeeping")
+    logger.debug("Running process_test_submission_housekeeping")
     safe_execute(housekeep_test_submissions)
 
     return True
@@ -108,34 +111,34 @@ def process_housekeeping(self):
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def update_ena_checklist(self):
-    Logger().debug("Running update_ena_checklist")
-    ChecklistHandler().update_checklist()
+    logger.debug("Running update_ena_checklist")
+    EnaChecklistHandler().update_checklist()
     return True
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def update_ena_read_checklist(self):
-    Logger().debug("Running update_ena_read_checklist")
-    ReadChecklistHandler().update_checklist()
+    logger.debug("Running update_ena_read_checklist")
+    EnaReadChecklistHandler().update_checklist()
     return True
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def update_ena_read_platform(self):
-    Logger().debug("Running update_ena_read_platform")
+    logger.debug("Running update_ena_read_platform")
     EnaReadPlatformHandler().update_platform()
     return True
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def update_manifest_schemas(self):
-    Logger().debug("Running update_manifest_schemas")
+    logger.debug("Running update_manifest_schemas")
     update_all_schemas()
     return True
 
 
 @app.task(bind=True, base=CopoBaseClassForTask)
 def process_expired_banners(self):
-    Logger().debug("Running process_expired_banners")
+    logger.debug("Running process_expired_banners")
     deactivate_expired_banners()
     return True

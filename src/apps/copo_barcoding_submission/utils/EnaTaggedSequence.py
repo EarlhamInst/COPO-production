@@ -3,7 +3,6 @@ import gzip
 import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -19,24 +18,22 @@ from rest_framework import status
 
 from common.dal.copo_da import EnaChecklist
 from common.dal.submission_da import Submission
-from common.ena_utils import ena_requests
-from common.ena_utils.ena_helper import EnaSubmissionHelper
-from common.ena_utils.ena_requests import WEBIN_CLI_PASSWORD_OPTION, webin_cli_env
-from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet
-from common.lookup.lookup import ENA_CLI, SRA_PROJECT_TEMPLATE, SRA_SETTINGS
+from common.lookup.lookup import SRA_PROJECT_TEMPLATE, SRA_SETTINGS
+from common.repositories.ena import webin_requests as ena_requests
+from common.repositories.ena.checklists import EnaChecklistSpreadsheet
+from common.repositories.ena.submission import EnaSubmissionHelper
+from common.repositories.ena.webin_cli import run_webin_cli_command
 from common.utils.helpers import (
     get_datetime,
     get_env,
     get_not_deleted_flag,
     json_to_pytype,
     map_to_dict,
-    notify_tagged_seq_status,
 )
-from common.utils.logger import Logger
+from common.utils.logger import logger
+from common.utils.notifications import notify_tagged_seq_status
 
 from .da import TaggedSequence
-
-l = Logger()
 
 
 class EnaTaggedSequence:
@@ -182,7 +179,7 @@ class EnaTaggedSequence:
         file = request.FILES["file"]
         checklist_id = request.POST["checklist_id"]
         name = file.name
-        ena = EnaCheckListSpreadsheet(
+        ena = EnaChecklistSpreadsheet(
             file=file,
             checklist_id=checklist_id,
             with_read=False,
@@ -196,7 +193,7 @@ class EnaTaggedSequence:
             )
 
         if ena.load_manifest(fmt):
-            l.log("Dtol manifest loaded")
+            logger.log("Dtol manifest loaded")
             if ena.validate():
                 ena.collect()
                 return HttpResponse()
@@ -317,7 +314,7 @@ class EnaTaggedSequence:
         '''
 
         # create submission xml
-        l.log("Creating submission xml...")
+        logger.log("Creating submission xml...")
 
         parser = ET.XMLParser(remove_blank_text=True)
         root = ET.parse(SRA_SUBMISSION_TEMPLATE, parser).getroot()
@@ -382,7 +379,7 @@ class EnaTaggedSequence:
         :return:
         '''
         # create submission xml
-        l.log("Creating submission xml for edit....")
+        logger.log("Creating submission xml for edit....")
 
         parser = ET.XMLParser(remove_blank_text=True)
         root = ET.parse(submission_xml_path, parser).getroot()
@@ -420,11 +417,11 @@ class EnaTaggedSequence:
             )
         except Exception as e:
             message = 'Error writing xml file ' + file_name + ": " + str(e)
-            l.error(message)
+            logger.error(message)
             raise
 
         message = file_name + ' successfully written to  ' + xml_file_path
-        l.log(message)
+        logger.log(message)
 
         result['value'] = xml_file_path
 
@@ -549,7 +546,7 @@ class EnaTaggedSequence:
                         )
 
             except Exception as e:
-                l.exception(e)
+                logger.exception(e)
                 message = (
                     "Submission processing failed due to exception! Retry again : "
                     + str(e)
@@ -661,7 +658,7 @@ class EnaTaggedSequence:
 
         # create project xml
         log_message = "Registering project..."
-        l.log(log_message)
+        logger.log(log_message)
         notify_tagged_seq_status(
             data={"profile_id": profile_id},
             msg=log_message,
@@ -709,7 +706,7 @@ class EnaTaggedSequence:
             'PROJECT': project_xml_path,
         }
 
-        l.log("Submitting project xml to ENA via requests: " + str(xml_files))
+        logger.log("Submitting project xml to ENA via requests: " + str(xml_files))
 
         try:
             receipt = ena_requests.post_xml_files(
@@ -717,7 +714,7 @@ class EnaTaggedSequence:
             ).content
         except Exception as e:
             if settings.DEBUG:
-                l.exception(e)
+                logger.exception(e)
             message = (
                 'API call error '
                 + "Submitting project xml to ENA: "
@@ -739,13 +736,13 @@ class EnaTaggedSequence:
                 result['message'] = result['message'] + error_text
 
             # log error
-            l.error(result['message'])
+            logger.error(result['message'])
 
             return result
 
         # save project accession
         self._write_xml_file(xml_object=root, file_name="project_receipt.xml")
-        l.log("Saving project accessions to the database")
+        logger.log("Saving project accessions to the database")
         project_accessions = list()
         accession = root.find('PROJECT')
         if accession is None:
@@ -776,7 +773,7 @@ class EnaTaggedSequence:
 
             # update submission status
             status_message = "Project successfully registered, and accessions saved."
-            l.log(status_message)
+            logger.log(status_message)
         return dict(status=True, value=project_accessions[0])
 
     def _validate_tagged_seq(
@@ -843,42 +840,14 @@ class EnaTaggedSequence:
         with open(manifest_path, "w") as destination:
             destination.write(manifest_content)
 
-        test = ""
-        if "dev" in self.ena_service:
-            test = " -test "
-        # cli_path = "tools/reposit/ena_cli/webin-cli.jar"
-        webin_cmd = (
-            f"java -Xmx2048m -jar {ENA_CLI} -username "
-            + self.user_token
-            + " "
-            + WEBIN_CLI_PASSWORD_OPTION
-            + test
-            + " -context sequence -manifest "
-            + str(manifest_path)
-            + " -validate -ascp"
+        logger.log(msg='validating tagged sequence submission')
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg="Validating barcoding sequence submission",
+            action="info",
+            html_id="tagged_seq_info",
         )
-        l.debug(msg=webin_cmd)
-        # print(webin_cmd)
-        try:
-            l.log(msg='validating tagged sequence submission')
-            notify_tagged_seq_status(
-                data={"profile_id": profile_id},
-                msg="Validating barcoding sequence submission",
-                action="info",
-                html_id="tagged_seq_info",
-            )
-            output = subprocess.check_output(
-                webin_cmd,
-                stderr=subprocess.STDOUT,
-                shell=True,
-                env=webin_cli_env(self.pass_word),
-            )
-            output = output.decode("ascii")
-        except subprocess.CalledProcessError as cpe:
-            return_code = cpe.returncode
-            output = cpe.stdout
-            output = output.decode("ascii") + " ERROR return code " + str(return_code)
-        l.debug(msg=output)
+        return_code, output = self._run_webin_cli(manifest_path, 'validate')
         # print(output)
         # todo decide if keeping or deleting these files
         # report is being stored in webin-cli.report and manifest.txt.report so we can get errors there
@@ -934,46 +903,28 @@ class EnaTaggedSequence:
             else:
                 return {"error": output}
 
+    def _run_webin_cli(self, manifest_path, action):
+        return run_webin_cli_command(
+            self.user_token,
+            self.pass_word,
+            manifest_path,
+            'sequence',
+            action,
+            test='dev' in self.ena_service,
+            max_memory='2048m',
+        )
+
     def _submit_tagged_seq(self, profile_id):
         manifest_path = os.path.join(self.the_submission, "manifest.txt")
 
-        test = ""
-        if "dev" in self.ena_service:
-            test = " -test "
-        webin_cmd = (
-            f"java -Xmx2048m -jar {ENA_CLI} -username "
-            + self.user_token
-            + " "
-            + WEBIN_CLI_PASSWORD_OPTION
-            + test
-            + " -context sequence -manifest "
-            + manifest_path
-            + " -submit -ascp"
+        logger.log(msg="submitting assembly")
+        notify_tagged_seq_status(
+            data={"profile_id": profile_id},
+            msg="Submitting barcoding sequence",
+            action="info",
+            html_id="tagged_seq_info",
         )
-        l.debug(msg=webin_cmd)
-        # print(webin_cmd)
-        # try/except as it turns out this can fail even if validate is successful
-        try:
-            l.log(msg="submitting assembly")
-            notify_tagged_seq_status(
-                data={"profile_id": profile_id},
-                msg="Submitting barcoding sequence",
-                action="info",
-                html_id="tagged_seq_info",
-            )
-            output = subprocess.check_output(
-                webin_cmd,
-                stderr=subprocess.STDOUT,
-                shell=True,
-                env=webin_cli_env(self.pass_word),
-            )
-            output = output.decode("ascii")
-        except subprocess.CalledProcessError as cpe:
-            output = cpe.stdout
-            output = (
-                output.decode("ascii") + " ERROR return code " + str(cpe.returncode)
-            )
-        l.debug(msg=output)
+        _, output = self._run_webin_cli(manifest_path, 'submit')
 
         # todo delete files after successful submission
         # todo decide if keeping manifest.txt and store accession in assembly object too

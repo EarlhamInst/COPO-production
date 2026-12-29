@@ -17,12 +17,8 @@ from pyld import jsonld
 from common.lookup.copo_enums import Loglvl
 from common.schema_versions.lookup import dtol_lookups as lookup
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import (
-    build_unified_context,
-    get_datetime,
-    notify_singlecell_status,
-)
-from common.utils.logger import Logger
+from common.utils.helpers import build_unified_context, get_datetime
+from common.utils.logger import logger
 from common.utils.manifest_layout import (
     DATA_RANGE,
     DATA_START_ROW,
@@ -34,9 +30,8 @@ from common.utils.manifest_layout import (
     set_column_width,
     transpose_df,
 )
+from common.utils.notifications import notify_singlecell_status
 from common.validators.validator import Validator
-
-l = Logger()
 
 # Hidden sheet in generated manifests that records which
 # checklist the manifest was made for
@@ -130,10 +125,10 @@ class SchemaHandler:
             warnings.extend(self.check_schema_sheets(sheets))
 
         for warning in warnings:
-            l.log(f'Schema {schema_name}: {warning}', level=Loglvl.WARNING)
+            logger.log(f'Schema {schema_name}: {warning}', level=Loglvl.WARNING)
 
         if warnings:
-            l.log(
+            logger.log(
                 f'Schema {schema_name}: {len(warnings)} quality warnings.',
                 level=Loglvl.WARNING,
             )
@@ -157,7 +152,7 @@ class SchemaHandler:
                     f'Schema {schema_name}: required worksheet '
                     f"'{sheet_name or key}' is missing"
                 )
-                l.error(message)
+                logger.error(message)
                 raise Exception(message)
 
             if sheet_name is not None and key not in self.OPTIONAL_SCHEMA_SHEETS:
@@ -198,7 +193,9 @@ class SchemaHandler:
         )
         if not schemas_df["regex_valid"].all():
             for c, row in schemas_df[schemas_df["regex_valid"] == False].iterrows():
-                l.error(f"Invalid regex: {row['term_regex']} for {row['term_name']}")
+                logger.error(
+                    f"Invalid regex: {row['term_regex']} for {row['term_name']}"
+                )
             raise Exception("Invalid regex")
 
         schemas_df = schemas_df.drop(columns=["regex_valid"])
@@ -253,7 +250,7 @@ class SchemaHandler:
             for c, component_schema_df in checklist_schema_df.groupby(
                 ["component_name"]
             ):
-                l.debug(
+                logger.debug(
                     f"Processing identifier for component: {c} checklist: {checklist_id}"
                 )
                 identifier_df = component_schema_df.loc[
@@ -262,7 +259,7 @@ class SchemaHandler:
                 if not identifier_df.empty:
                     identifier_map[c[0]] = identifier_df.iloc[0]
                 else:
-                    l.log(f"Identifier not found for {c[0]}")
+                    logger.log(f"Identifier not found for {c[0]}")
 
             for c, row in referenced_df.iterrows():
                 if (
@@ -677,10 +674,10 @@ class SchemaHandler:
                         singlecell_dict, f'{url_prefix}/{unified_context_path}'
                     )
                 except Exception as e:
-                    l.error(
+                    logger.error(
                         f"Failed to generate JSON-LD for {schema_name} {checklist}: {str(e)}"
                     )
-                    l.exception(e)
+                    logger.exception(e)
                     continue
 
                 if isinstance(file_path, BytesIO):
@@ -771,7 +768,7 @@ class SchemaHandler:
                 try:
                     compacted = jsonld.compact({}, context_for_checklist_component)
                 except Exception as e:
-                    l.error(
+                    logger.error(
                         f"Failed to generate JSON-LD context for {schema_name} {id} {component_name}: {str(e)}"
                     )
                     continue
@@ -1169,7 +1166,7 @@ class SchemaSpreadsheet:
 
             except Exception as e:
                 # if error notify via web socket
-                l.exception(e)
+                logger.exception(e)
                 notify_singlecell_status(
                     data={"profile_id": self.profile_id},
                     msg="Unable to load file. " + str(e),
@@ -1219,7 +1216,7 @@ class SchemaSpreadsheet:
                             skip_validation = True
                             break
                     except Exception as e:
-                        l.exception(e)
+                        logger.exception(e)
                         error_message = str(e).replace("<", "").replace(">", "")
                         flag = False
                         errors.append(error_message)
@@ -1236,14 +1233,14 @@ class SchemaSpreadsheet:
                         flag=flag,
                     ).validate()
                 except Exception as e:
-                    l.exception(e)
+                    logger.exception(e)
                     error_message = str(e).replace("<", "").replace(">", "")
                     flag = False
                     errors.append(error_message)
 
         # send warnings
         if warnings:
-            l.log(",".join(warnings))
+            logger.log(",".join(warnings))
             notify_singlecell_status(
                 data={"profile_id": self.profile_id},
                 msg="<br>".join(warnings),
@@ -1255,7 +1252,7 @@ class SchemaSpreadsheet:
         if not flag:
             errors = list(map(lambda x: "<li>" + x + "</li>", errors))
             errors = "".join(errors)
-            l.log(errors)
+            logger.log(errors)
             notify_singlecell_status(
                 data={"profile_id": self.profile_id},
                 msg="<h4>"

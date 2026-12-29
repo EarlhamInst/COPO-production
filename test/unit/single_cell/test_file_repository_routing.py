@@ -19,9 +19,9 @@ import pandas as pd
 import pytest
 from lxml import etree
 
-from common.ena_utils import ena_helper
+from common.dal.schema_da import Schemas
+from common.repositories.ena import submission
 from src.apps.copo_schema_submission.utils import ena_submission
-from src.apps.copo_schema_submission.utils.da import Schemas
 
 # File fields of the `file` component, by repository
 ENA_FILES = ['read_1_file', 'read_2_file']
@@ -170,9 +170,7 @@ def test_file_labels_are_grouped_by_the_repository_each_file_is_submitted_to():
 
 def test_file_name_is_used_when_a_file_field_has_no_label():
     assert (
-        Schemas.get_file_labels_by_repository({'file': FILE_SCHEMA})['ena'][
-            'files'
-        ]
+        Schemas.get_file_labels_by_repository({'file': FILE_SCHEMA})['ena']['files']
         == ENA_FILES
     )
 
@@ -207,32 +205,22 @@ def test_ena_file_terms_are_the_fields_marked_ena_in_schema_order():
 
 
 def test_zenodo_file_terms_are_the_fields_marked_zenodo():
-    assert (
-        Schemas.get_file_terms(FILE_SCHEMA, repository='zenodo')
-        == ZENODO_FILES
-    )
+    assert Schemas.get_file_terms(FILE_SCHEMA, repository='zenodo') == ZENODO_FILES
 
 
 def test_analysis_derived_data_file_goes_to_zenodo_not_ena():
     assert (
-        Schemas.get_file_terms(
-            ANALYSIS_DERIVED_DATA_SCHEMA, repository='zenodo'
-        )
+        Schemas.get_file_terms(ANALYSIS_DERIVED_DATA_SCHEMA, repository='zenodo')
         == ANALYSIS_ZENODO_FILES
     )
-    assert (
-        Schemas.get_file_terms(ANALYSIS_DERIVED_DATA_SCHEMA, repository='ena')
-        == []
-    )
+    assert Schemas.get_file_terms(ANALYSIS_DERIVED_DATA_SCHEMA, repository='ena') == []
 
 
 @pytest.mark.parametrize('blank', [None, '', float('nan')])
 def test_file_field_without_a_repository_goes_to_zenodo_not_ena(blank):
     schema = [term('analysis_file', 'file', blank)]
 
-    assert Schemas.get_file_terms(schema, repository='zenodo') == [
-        'analysis_file'
-    ]
+    assert Schemas.get_file_terms(schema, repository='zenodo') == ['analysis_file']
     assert Schemas.get_file_terms(schema, repository='ena') == []
 
 
@@ -240,9 +228,7 @@ def test_file_field_can_go_to_both_repositories():
     schema = [term('shared_file', 'file', 'ena, zenodo')]
 
     assert Schemas.get_file_terms(schema, repository='ena') == ['shared_file']
-    assert Schemas.get_file_terms(schema, repository='zenodo') == [
-        'shared_file'
-    ]
+    assert Schemas.get_file_terms(schema, repository='zenodo') == ['shared_file']
 
 
 def test_repository_match_ignores_case_and_surrounding_spaces():
@@ -273,8 +259,7 @@ def test_schema_without_a_term_repository_column_sends_every_file_to_zenodo():
 
     assert Schemas.get_file_terms(schema, repository='ena') == []
     assert (
-        Schemas.get_file_terms(schema, repository='zenodo')
-        == ENA_FILES + ZENODO_FILES
+        Schemas.get_file_terms(schema, repository='zenodo') == ENA_FILES + ZENODO_FILES
     )
 
 
@@ -351,9 +336,7 @@ def mock_schema_loading():
     identifier_map = {'study': 'study_id', 'sample': 'sample_id', 'file': 'file_id'}
     parent_map = {'file': {'study': 'study_id'}}
 
-    with mock.patch.object(
-        Schemas, '__init__', return_value=None
-    ), mock.patch.object(
+    with mock.patch.object(Schemas, '__init__', return_value=None), mock.patch.object(
         Schemas, 'get_schema', return_value=SCHEMAS
     ) as get_schema, mock.patch.object(
         Schemas, 'get_term_mapping', return_value={}
@@ -406,7 +389,7 @@ def test_prepare_file_submission_falls_back_to_read_files_without_ena_fields(
     ]
     mock_schema_loading.return_value = {**SCHEMAS, 'file': schema}
 
-    with mock.patch.object(ena_submission, 'Logger'):
+    with mock.patch.object(ena_submission, 'logger'):
         component_df, _, ena_file_columns = ena_submission._prepare_file_submission(
             SINGLECELL, file_component_name='file'
         )
@@ -449,7 +432,7 @@ def submitted_xml(tmp_path):
         written[file_name] = etree.fromstring(etree.tostring(xml_object))
         return {'status': True, 'value': str(tmp_path / file_name)}
 
-    helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+    helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
     helper.submission_id = 'submission1'
     helper.profile_id = 'profile1'
     helper.sra_settings = {'sra_center': 'TEST'}
@@ -477,15 +460,15 @@ def submitted_xml(tmp_path):
 
     def run(component_df, file_columns):
         with mock.patch.object(
-            ena_helper.helpers,
+            submission.helpers,
             'get_db_data_sources',
             return_value=[{'value': 'Illumina NovaSeq 6000', 'platform': 'ILLUMINA'}],
         ), mock.patch.object(
-            ena_helper, 'EnaFileTransfer'
+            submission, 'EnaFileTransfer'
         ) as ena_file_transfer, mock.patch.object(
-            ena_helper, 'SchemaRecords'
+            submission, 'SchemaRecords'
         ), mock.patch.object(
-            ena_helper.tempfile, 'gettempdir', return_value=str(tmp_path)
+            submission.tempfile, 'gettempdir', return_value=str(tmp_path)
         ), mock.patch.object(
             helper, 'submit_xml_to_ena', return_value=(failed_receipt(), '200')
         ):

@@ -9,10 +9,8 @@ from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
 from common.utils.copo_email import CopoEmail
 from common.utils.helpers import get_base_url
-from common.utils.logger import Logger
+from common.utils.logger import logger
 from src.apps.copo_core.models import AssociatedProfileType, SequencingCentre, User
-
-logger = Logger()
 
 
 class Email:

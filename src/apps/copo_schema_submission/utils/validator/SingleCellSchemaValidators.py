@@ -1,43 +1,40 @@
 import re
-import xml.etree.ElementTree as ET
 
 import pandas as pd
-import requests
 from django.conf import settings
 
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
-from common.ena_utils.ena_helper import READ_FILE_TYPE_EXTS
-from common.s3.s3Connection import S3Connection
-from common.utils.helpers import (
-    get_env,
-    get_file_header,
-    get_gff3_errors,
-    matches_expected_file_signature,
+from common.repositories.ena.annotation_files import (
+    SEQUENCE_ANNOTATION_FILE_TYPE_EXTS,
+    get_sequence_annotation_file_error,
 )
-from common.validators.ena_validators.validation_messages import MESSAGES as ena_msg
-from common.validators.helpers import (
-    OntologyLookupUnavailable,
-    check_ncbi_taxon_term,
-    check_ontology_term,
-    clean_str,
-)
-from common.validators.validator import Validator
-from src.apps.copo_assembly_submission.utils.assembly_utils import (
+from common.repositories.ena.assembly_files import (
     get_assembly_file_error,
     has_valid_extension,
     to_html_list,
 )
-from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
-from src.apps.copo_seq_annotation_submission.utils.seq_annotation_utils import (
-    SEQUENCE_ANNOTATION_FILE_TYPE_EXTS,
-    get_sequence_annotation_file_error,
+from common.repositories.ena.file_types import READ_FILE_TYPE_EXTS
+from common.repositories.ena.samples import get_public_sample
+from common.repositories.ena.validation_messages import MESSAGES as ena_msg
+from common.s3.s3Connection import S3Connection
+from common.services.ols import (
+    OntologyLookupUnavailable,
+    check_ncbi_taxon_term,
+    check_ontology_term,
 )
+from common.utils.helpers import (
+    get_file_header,
+    get_gff3_errors,
+    matches_expected_file_signature,
+)
+from common.utils.logger import logger
+from common.validators.helpers import clean_str
+from common.validators.validator import Validator
+from src.apps.copo_core.profile_type_hooks import get_profile_type_hooks
 
 from .validation_messages import MESSAGES
 
-ena_browser_service = get_env("ENA_BROWSER_SERVICE")
-session = requests.Session()
 lg = settings.LOGGER
 
 # The file extensions accepted for each `expression_data_file_format` in the single cell
@@ -267,16 +264,10 @@ class IncorrectValueValidator(Validator):
                             if row not in biosampleAccessionsMap.keys():
                                 # check biosample from ena
                                 try:
-                                    response = session.get(
-                                        f"{ena_browser_service}/xml/{row}"
-                                    )
-                                    if response.status_code == requests.codes.ok:
-                                        root = ET.fromstring(response.text)
-                                        sample_name = root.find(".//SAMPLE_NAME")
-                                        taxon_id = sample_name.find('TAXON_ID').text
-                                        scientific_name = sample_name.find(
-                                            'SCIENTIFIC_NAME'
-                                        ).text
+                                    registered = get_public_sample(row)
+                                    if registered:
+                                        taxon_id = registered.taxon_id
+                                        scientific_name = registered.scientific_name
                                         if taxon_id:
                                             user_taxon_id = self.data.loc[i].get(
                                                 "taxon_id", ""
@@ -328,7 +319,7 @@ class IncorrectValueValidator(Validator):
                                         self.errors.append(error_msg)
                                         self.flag = False
                                 except Exception as e:
-                                    lg.exception(e)
+                                    logger.exception(e)
                                     error_msg = MESSAGES[
                                         "biosampleAccession_validation_exception"
                                     ].format(

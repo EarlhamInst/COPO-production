@@ -42,7 +42,7 @@ VALID_GFF3 = VERSION_LINE + SEQUENCE_REGION_LINE + SPECIES_LINE + FEATURE_LINE
 @pytest.fixture(autouse=True)
 def silent_helpers_logger():
     # Logger writes logs/<date>.log into the repo
-    with mock.patch.object(helpers, 'l', mock.MagicMock()):
+    with mock.patch.object(helpers, 'logger', mock.MagicMock()):
         yield
 
 

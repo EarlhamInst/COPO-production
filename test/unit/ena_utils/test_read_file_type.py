@@ -2,7 +2,7 @@
 
 import pytest
 
-from common.ena_utils.ena_helper import evaluate_read_file_type
+from common.repositories.ena.file_types import evaluate_read_file_type
 
 
 @pytest.mark.parametrize(

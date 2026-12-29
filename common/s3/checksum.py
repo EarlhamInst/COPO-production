@@ -16,7 +16,7 @@ import hashlib
 from botocore.exceptions import ClientError
 
 from common.dal.copo_da import DataFileChecksum
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 CHUNK_SIZE = 8 * 1024 * 1024
 
@@ -63,7 +63,7 @@ def compute_s3_object_md5(bucket, key, etag):
         if code in ('PreconditionFailed', 'NoSuchKey', 'NoSuchBucket'):
             # Replaced or deleted since the hash was requested
             DataFileChecksum().remove(bucket, [key], etag=etag)
-            Logger().log(f'Skipping md5 of {bucket}/{key}: {code}')
+            logger.log(f'Skipping md5 of {bucket}/{key}: {code}')
             return None
         DataFileChecksum().set_failed(bucket, key, etag)
         raise

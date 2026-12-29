@@ -11,13 +11,11 @@ from common.schema_versions.lookup.dtol_lookups import (
 )
 from common.schemas.utils.cg_core.cg_schema_generator import CgCoreSchemas
 from common.utils import helpers
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .copo_base_da import DAComponent
 from .copo_da import DataFile, EnaFileTransfer
 from .sample_da import Sample
-
-lg = Logger()
 
 
 class Submission(DAComponent):
@@ -159,7 +157,7 @@ class Submission(DAComponent):
                 # submission retry time has elapsed so re-add to list
                 out.append(s)
                 self.update_submission_modified_timestamp(s["_id"])
-                lg.error(
+                logger.error(
                     "ADDING STALLED BIOIMAGE SUBMISSION "
                     + str(s["_id"])
                     + "BACK INTO QUEUE - copo_da:1083"
@@ -214,7 +212,7 @@ class Submission(DAComponent):
                 # submission retry time has elapsed so re-add to list
                 out.append(s)
                 self.update_submission_modified_timestamp(s["_id"])
-                lg.error(
+                logger.error(
                     "ADDING STALLED SUBMISSION "
                     + str(s["_id"])
                     + "BACK INTO QUEUE - copo_da:1083"
@@ -375,7 +373,7 @@ class Submission(DAComponent):
             repository_type = self.get_repository_type(submission_id=submission_id)
         except Exception as e:
             repository_type = str()
-            lg.exception(e)
+            logger.exception(e)
 
         if not repository_type:
             return dict(
@@ -435,7 +433,7 @@ class Submission(DAComponent):
             repository_type = self.get_repository_type(submission_id=submission_id)
         except Exception as e:
             repository_type = str()
-            lg.exception(e)
+            logger.exception(e)
 
         if not repository_type:
             return dict(status='error', message="Submission repository unknown!")
@@ -500,7 +498,7 @@ class Submission(DAComponent):
             repository = records[0]['repository_docs'][0]['type']
         except (IndexError, AttributeError) as error:
             message = "Error retrieving submission repository " + str(error)
-            lg.error(message)
+            logger.error(message)
             raise
 
         return repository
@@ -559,7 +557,7 @@ class Submission(DAComponent):
             repository_details = records[0]['repository_docs'][0]
         except (IndexError, AttributeError) as error:
             message = "Error retrieving submission repository details " + str(error)
-            lg.log(message, level=Loglvl.ERROR, type=Logtype.FILE)
+            logger.log(message, level=Loglvl.ERROR, type=Logtype.FILE)
             raise
 
         return repository_details
@@ -969,7 +967,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED SEQ ANNOTATION SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -1144,7 +1142,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED TAGGED SEQ SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -1369,7 +1367,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED ASSEMBLY SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"
@@ -1567,7 +1565,7 @@ class Submission(DAComponent):
                     # submission retry time has elapsed so re-add to list
                     out.append(s)
                     self.update_submission_modified_timestamp(s["_id"])
-                    lg.error(
+                    logger.error(
                         "ADDING STALLED SUBMISSION "
                         + str(s["_id"])
                         + "BACK INTO QUEUE - copo_da"

@@ -8,7 +8,7 @@ two separate errors.
 
 import pandas as pd
 
-from common.validators.ena_validators.ena_checklist_validators import (
+from common.repositories.ena.validators import (
     MandatoryValuesValidator,
 )
 

@@ -87,7 +87,7 @@ def collaborators():
     '''Patch everything process_pending_submission_zendo() talks to.
 
     Each name is patched where zenodo_submission looks it up. The classes are
-    instantiated on every call (e.g. Zenodo_deposition().read(...)), so tests
+    instantiated on every call (e.g. ZenodoDeposition.read(...)), so tests
     configure and inspect `<mock>.return_value`, the shared instance.
     '''
     names = [
@@ -97,18 +97,16 @@ def collaborators():
         'SingleCellSchemasHandler',
         'EnaFileTransfer',
         'DataFile',
-        'Zenodo_deposition',
+        'ZenodoDeposition',
         'notify_singlecell_status',
-        'Logger',
+        'logger',
     ]
     with mock.patch.multiple(
         zenodo_submission, **{name: mock.DEFAULT for name in names}
     ) as mocks:
         # The study's schema isn't known so, it is found in any records collection
         mocks['SchemaRecords'].find_record.return_value = SINGLECELL
-        mocks['Schemas'].return_value.get_all_files.return_value = [
-            'matrix.h5ad'
-        ]
+        mocks['Schemas'].return_value.get_all_files.return_value = ['matrix.h5ad']
         mocks['EnaFileTransfer'].return_value.get_all_records_columns.return_value = [
             {'local_path': LOCAL_PATH}
         ]
@@ -121,7 +119,7 @@ def collaborators():
 def run(collaborators, sub):
     collaborators['Submission'].return_value.get_pending_submission.return_value = [sub]
     zenodo_submission.process_pending_submission_zendo()
-    return collaborators['Zenodo_deposition'].return_value
+    return collaborators['ZenodoDeposition'].return_value
 
 
 def uploaded(zenodo):
@@ -139,14 +137,14 @@ def test_nothing_happens_when_no_submission_is_pending(collaborators):
 
     zenodo_submission.process_pending_submission_zendo()
 
-    collaborators['Zenodo_deposition'].assert_not_called()
+    collaborators['ZenodoDeposition'].assert_not_called()
 
 
 class TestNewStudy:
     @pytest.fixture
     def zenodo(self, collaborators):
-        collaborators['Zenodo_deposition'].return_value.create.return_value = (
-            deposition(DRAFT_ID)
+        collaborators['ZenodoDeposition'].return_value.create.return_value = deposition(
+            DRAFT_ID
         )
         return run(collaborators, submission())
 
@@ -198,7 +196,7 @@ class TestPublishedStudy:
 
     @pytest.fixture
     def zenodo(self, collaborators):
-        zenodo = collaborators['Zenodo_deposition'].return_value
+        zenodo = collaborators['ZenodoDeposition'].return_value
         published = deposition(PUBLISHED_ID, state='done')
         draft = deposition(
             DRAFT_ID,
@@ -259,7 +257,7 @@ class TestPublishedStudy:
     def test_draft_id_is_read_with_or_without_a_trailing_slash(
         self, collaborators, latest_draft
     ):
-        zenodo = collaborators['Zenodo_deposition'].return_value
+        zenodo = collaborators['ZenodoDeposition'].return_value
         zenodo.read.side_effect = None
         zenodo.read.return_value = deposition(PUBLISHED_ID, state='done')
         zenodo.new_version.return_value = {
@@ -281,7 +279,7 @@ class TestDraftStudy:
     '''Resubmitting a study whose deposition is still an unpublished draft.'''
 
     def resubmit(self, collaborators, files_on_zenodo):
-        zenodo = collaborators['Zenodo_deposition'].return_value
+        zenodo = collaborators['ZenodoDeposition'].return_value
         zenodo.read.return_value = deposition(DRAFT_ID)
         zenodo.update.return_value = deposition(DRAFT_ID, files=files_on_zenodo)
         return run(
@@ -339,7 +337,7 @@ class TestZenodoError:
 
     @pytest.fixture
     def collaborators(self, collaborators):
-        collaborators['Zenodo_deposition'].return_value.create.side_effect = (
+        collaborators['ZenodoDeposition'].return_value.create.side_effect = (
             RuntimeError('403 Forbidden')
         )
         run(collaborators, submission())
@@ -380,9 +378,9 @@ class TestZenodoError:
     def test_a_failure_to_record_the_error_still_takes_the_study_off_the_queue(
         self, collaborators
     ):
-        collaborators['SchemaRecords'].return_value.update_component_status.side_effect = (
-            RuntimeError('mongo down')
-        )
+        collaborators[
+            'SchemaRecords'
+        ].return_value.update_component_status.side_effect = RuntimeError('mongo down')
         collaborators[
             'Submission'
         ].return_value.remove_component_from_submission.reset_mock()

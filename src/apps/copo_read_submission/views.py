@@ -1,6 +1,5 @@
 import inspect
 import json
-import subprocess
 from io import BytesIO
 from os.path import join
 
@@ -12,27 +11,34 @@ from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render
 from pymongo import ReturnDocument
 
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile, EnaChecklist
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample, Source
 from common.dal.submission_da import Submission
-from common.ena_utils import generic_helper as ghlper
-from common.ena_utils.EnaChecklistHandler import EnaCheckListSpreadsheet, write_manifest
+from common.repositories.ena import taxonomy as ena_taxonomy
+from common.repositories.ena.checklists import (
+    EnaChecklistSpreadsheet,
+    write_manifest,
+)
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.utils.data_utils import render_html_list
-from common.utils import helpers
-from common.utils.helpers import get_datetime, get_not_deleted_flag, map_to_dict
-from common.utils.logger import Logger
+from common.utils.helpers import (
+    get_datetime,
+    get_not_deleted_flag,
+    get_submission_queue_handle,
+    map_to_dict,
+    update_submission_status,
+)
+from common.utils.logger import logger
+from common.utils.notifications import notify_read_status
 from common.validators.validator import Validator
 from src.apps.copo_core.models import ProfileType
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils import ena_read
 from .utils.ena_validator import ena_seq_validators as required_validators
-
-l = Logger()
 
 
 @login_required
@@ -54,7 +60,7 @@ def ena_read_manifest_validate(request, profile_id):
 @web_page_access_checker
 def parse_ena_spreadsheet(request):
     profile_id = request.session["profile_id"]
-    ghlper.notify_read_status(
+    notify_read_status(
         data={"profile_id": profile_id}, msg='', action="info", html_id="sample_info"
     )
     # method called by rest
@@ -73,7 +79,7 @@ def parse_ena_spreadsheet(request):
         ):
             required_validators.append(element)
 
-    ena = EnaCheckListSpreadsheet(
+    ena = EnaChecklistSpreadsheet(
         file=file,
         with_sample=(False if checklist_id == 'read' else True),
         checklist_id=checklist_id,
@@ -89,11 +95,11 @@ def parse_ena_spreadsheet(request):
         )
 
     if ena.load_manifest(fmt):
-        l.log("Dtol manifest loaded")
+        logger.log("Dtol manifest loaded")
         if ena.validate():
             is_warning = False
 
-            l.log("About to collect Dtol manifest")
+            logger.log("About to collect Dtol manifest")
             # check s3 for bucket and files files
             bucket_name = profile_id
             # bucket_name = request.user.username
@@ -121,7 +127,7 @@ def parse_ena_spreadsheet(request):
                         f'Checksum mismatch for files: {render_html_list(mismatched_html)}'
                         'Please correct the data file checksum in the manifest then, re-upload it.'
                     )
-                    ghlper.notify_read_status(
+                    notify_read_status(
                         data={"profile_id": profile_id},
                         msg=msg,
                         action="error",
@@ -134,7 +140,7 @@ def parse_ena_spreadsheet(request):
                 if pending:
                     pending_html = [f'<strong>{x}</strong>' for x in pending]
                     is_warning = True
-                    ghlper.notify_read_status(
+                    notify_read_status(
                         data={"profile_id": profile_id},
                         msg=(
                             f'Data file checksums are still being calculated for: {render_html_list(pending_html)}'
@@ -146,7 +152,7 @@ def parse_ena_spreadsheet(request):
             else:
                 # bucket is missing, therefore create bucket and notify user to upload files
                 # msg = 's3 bucket not found, creating it'
-                ghlper.notify_read_status(
+                notify_read_status(
                     data={"profile_id": profile_id},
                     msg='No data file storage was found for this profile, creating it now...',
                     action="info",
@@ -161,7 +167,7 @@ def parse_ena_spreadsheet(request):
                     "file icon in the top navigation bar."
                 )
 
-                ghlper.notify_read_status(
+                notify_read_status(
                     data={"profile_id": profile_id},
                     msg=msg,
                     action="error",
@@ -170,7 +176,7 @@ def parse_ena_spreadsheet(request):
                 return HttpResponseBadRequest()
 
             if not is_warning:
-                ghlper.notify_read_status(
+                notify_read_status(
                     data={"profile_id": profile_id},
                     msg='Spreadsheet is valid. Please click <b>Finish</b> to complete the upload.',
                     action="success",
@@ -301,15 +307,8 @@ def save_ena_records(request):
                 tax_id = organism_map.get(s["Organism"], None)
                 source_id = source_map.get(s["Organism"], None)
                 if not tax_id:
-                    curl_cmd = (
-                        "curl "
-                        + f"https://{settings.ENA_URL_HOSTNAME}/ena/taxonomy/rest/scientific-name/"
-                        + s["Organism"].replace(" ", "%20")
-                    )
-                    receipt = subprocess.check_output(curl_cmd, shell=True)
+                    taxinfo = ena_taxonomy.get_taxa_by_scientific_name(s["Organism"])
                     # ToDo - exit if species not found
-                    print(receipt)
-                    taxinfo = json.loads(receipt.decode("utf-8"))
                     tax_id = taxinfo[0]["taxId"]
                     organism_map[s["Organism"]] = tax_id
 
@@ -669,13 +668,13 @@ def init_manifest_submission(request):
         context = dict(status=False, message='Submission identifier not found!')
         return context
 
-    collection_handle = ghlper.get_submission_queue_handle()
+    collection_handle = get_submission_queue_handle()
     doc = collection_handle.find_one({"submission_id": submission_id})
 
     if not doc:  # submission not in queue, add to queue
         fields = dict(
             submission_id=submission_id,
-            date_modified=helpers.get_datetime(),
+            date_modified=get_datetime(),
             repository=submission_repo,
             processing_status='pending',
         )
@@ -687,10 +686,10 @@ def init_manifest_submission(request):
     else:
         context['message'] = 'Submission is already in the processing queue.'
 
-    ghlper.update_submission_status(
+    update_submission_status(
         status='info', message=context['message'], submission_id=submission_id
     )
-    ghlper.logging_info(context['message'], submission_id)
+    logger.submission(context['message'], submission_id)
     return HttpResponse()
 
 
@@ -759,7 +758,7 @@ def get_submission_status(request):
             continue
 
         # processing or queued for processing
-        submission_queue_handle = ghlper.get_submission_queue_handle()
+        submission_queue_handle = get_submission_queue_handle()
 
         if submission_queue_handle.find_one({"submission_id": record_id}):
             new_data["complete"] = "processing"

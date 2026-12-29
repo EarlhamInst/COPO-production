@@ -8,39 +8,33 @@ from django.shortcuts import render
 from django.urls import reverse
 from pymongo import ReturnDocument
 
-import common.ena_utils.FileTransferUtils as tx
+import common.repositories.ena.upload.file_transfer as tx
 from common.dal.copo_da import DataFile
 from common.dal.mongo_util import cursor_to_list
 from common.dal.profile_da import Profile
 from common.dal.sample_da import Sample
+from common.dal.schema_da import (
+    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
+    SchemaRecords,
+    Schemas,
+)
 from common.dal.submission_da import Submission
 from common.s3.checksum import verify_s3_checksums
 from common.s3.s3Connection import S3Connection as s3
 from common.schemas.schema_handlers.registry import SchemaClassType, get_schema_class
 from common.schemas.utils.data_utils import render_html_list
-from common.utils.helpers import (
-    get_datetime,
-    get_deleted_flag,
-    get_not_deleted_flag,
-    notify_singlecell_status,
-)
-from common.utils.logger import Logger
+from common.utils.helpers import get_datetime, get_deleted_flag, get_not_deleted_flag
+from common.utils.logger import logger
+from common.utils.notifications import notify_singlecell_status
 from src.apps.copo_core.models import Component
 from src.apps.copo_core.views import web_page_access_checker
 
 from .utils.copo_single_cell import generate_singlecell_record
-from .utils.da import (
-    ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE,
-    SchemaRecords,
-    Schemas,
-)
 from .utils.upload_paths import (
     UploadFolderNotSetError,
     get_local_upload_path,
     get_upload_folder,
 )
-
-l = Logger()
 
 
 @login_required
@@ -95,11 +89,11 @@ def parse_singlecell_spreadsheet(request, profile_id, schema_name):
         return HttpResponse(status=415, content=msg)
 
     if singlecell.load_manifest(fmt):
-        l.log("Single cell manifest loaded")
+        logger.log("Single cell manifest loaded")
         validate_result, errors = singlecell.validate()
         if validate_result:
             is_warning = False
-            l.log("About to collect Single cell manifest")
+            logger.log("About to collect Single cell manifest")
 
             # check s3 for bucket and files files
             bucket_name = profile_id
@@ -295,9 +289,7 @@ def save_singlecell_records(request, profile_id, schema_name):
     )
     identifier_map, _ = Schemas().get_key_map(schemas)
     submission_repository = {}
-    submission_repository_df = Schemas().get_submission_repository(
-        schema_name
-    )
+    submission_repository_df = Schemas().get_submission_repository(schema_name)
     submission_repository_component_map = submission_repository_df.to_dict('index')
 
     additional_columns_prefix_default_value = ADDITIONAL_COLUMNS_PREFIX_DEFAULT_VALUE
@@ -661,7 +653,7 @@ def save_singlecell_records(request, profile_id, schema_name):
         # be saved to for a component
         upload_folder = get_upload_folder(schema_name)
     except UploadFolderNotSetError as e:
-        l.error(str(e))
+        logger.error(str(e))
         return HttpResponse(
             status=500,
             content=(
@@ -862,14 +854,14 @@ def render_schema_page(request, schema_name, profile_id, ui_component):
 @login_required
 @web_page_access_checker
 def download_manifest(request, schema_name, profile_id, study_id, format="xlsx"):
-    singlecell = SchemaRecords(schema_name=schema_name).get_collection_handle().find_one(
-        {"profile_id": profile_id, "study_id": study_id}
+    singlecell = (
+        SchemaRecords(schema_name=schema_name)
+        .get_collection_handle()
+        .find_one({"profile_id": profile_id, "study_id": study_id})
     )
     if not singlecell:
         return HttpResponse(status=404, content="No record found")
-    schemas = (
-        Schemas().get_collection_handle().find_one({"name": schema_name})
-    )
+    schemas = Schemas().get_collection_handle().find_one({"name": schema_name})
     bytesstring = BytesIO()
     get_schema_class(schema_name, SchemaClassType.HANDLER)().write_manifest(
         singlecell_schema=schemas,
@@ -895,9 +887,7 @@ def download_manifest(request, schema_name, profile_id, study_id, format="xlsx")
 @login_required
 @web_page_access_checker
 def download_init_blank_manifest(request, schema_name, profile_id, checklist_id):
-    schemas = (
-        Schemas().get_collection_handle().find_one({"name": schema_name})
-    )
+    schemas = Schemas().get_collection_handle().find_one({"name": schema_name})
     schema = Schemas().get_schema(
         schema_name=schema_name, schemas=schemas["schemas"], target_id=checklist_id
     )

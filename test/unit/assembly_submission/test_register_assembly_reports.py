@@ -19,7 +19,19 @@ from unittest import mock
 import pandas as pd
 import pytest
 
-from common.ena_utils import ena_helper
+from common.repositories.ena import submission
+
+# Helpers that submission.py imports from common.utils.helpers (DB handles and
+# submission status updates); patched together so tests never touch MongoDB.
+SUBMISSION_HELPERS = (
+    'get_datafiles_handle',
+    'get_person_handle',
+    'get_samples_handle',
+    'get_sources_handle',
+    'get_study_status',
+    'get_submission_handle',
+    'update_submission_status',
+)
 
 PROFILE_ID = 'profile1'
 ASSEMBLY_SCHEMA_FILE = (
@@ -43,23 +55,23 @@ def register_assembly(tmp_path):
     local_fasta.parent.mkdir()
     local_fasta.write_bytes(gzip.compress(b'>seq1\nACGT\n'))
 
-    with mock.patch.object(ena_helper, 'Assembly') as assembly, mock.patch.object(
-        ena_helper, 'EnaFileTransfer'
+    with mock.patch.object(submission, 'Assembly') as assembly, mock.patch.object(
+        submission, 'EnaFileTransfer'
     ) as ena_file_transfer, mock.patch.object(
-        ena_helper, 'SchemaRecords'
-    ) as singlecell, mock.patch.object(
-        ena_helper, 'ghlper'
+        submission, 'SchemaRecords'
+    ) as singlecell, mock.patch.multiple(
+        submission, **dict.fromkeys(SUBMISSION_HELPERS, mock.DEFAULT)
     ), mock.patch.object(
-        ena_helper, 'notify_submission_status'
+        submission, 'notify_submission_status'
     ), mock.patch.object(
-        ena_helper.tempfile, 'gettempdir', return_value=str(tmp_path)
+        submission.tempfile, 'gettempdir', return_value=str(tmp_path)
     ):
         assembly.return_value.get_schema.return_value = ASSEMBLY_SCHEMA
         ena_file_transfer.return_value.get_all_records_columns.return_value = [
             {'local_path': str(local_fasta)}
         ]
 
-        helper = ena_helper.EnaSubmissionHelper.__new__(ena_helper.EnaSubmissionHelper)
+        helper = submission.EnaSubmissionHelper.__new__(submission.EnaSubmissionHelper)
         helper.profile_id = PROFILE_ID
         helper.submission_id = 'sub1'
         helper.submit_assembly = mock.Mock()

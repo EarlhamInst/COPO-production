@@ -3,11 +3,9 @@
 
 from django.conf import settings
 
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .registry import SchemaClassType, get_schema_class
-
-l = Logger()
 
 
 def update_all_schemas():
@@ -17,5 +15,5 @@ def update_all_schemas():
             handler = get_schema_class(schema_name, SchemaClassType.HANDLER)()
             handler.update_schema(schema_name, schema['url'], schema.get('version', ''))
         except Exception as e:
-            l.error(f'{schema_name} Failed to update schema: {str(e)}')
-            l.exception(e)
+            logger.error(f'{schema_name} Failed to update schema: {str(e)}')
+            logger.exception(e)

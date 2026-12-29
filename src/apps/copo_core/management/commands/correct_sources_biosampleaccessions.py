@@ -7,7 +7,7 @@ from Bio import Entrez
 from django.core.management import BaseCommand
 
 from common.dal.sample_da import Sample, Source
-from common.ena_utils import ena_requests
+from common.repositories.ena import webin_requests as ena_requests
 from common.schema_versions.lookup.dtol_lookups import DTOL_ENA_MAPPINGS
 from common.utils import helpers as resolve_env
 from src.apps.copo_dtol_submission.utils.Dtol_Submission import (

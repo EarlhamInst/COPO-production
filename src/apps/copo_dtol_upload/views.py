@@ -10,12 +10,10 @@ from rest_framework import status
 
 from common.dal.sample_da import Sample
 from common.utils import html_tags_utils as htags
-from common.utils.logger import Logger
+from common.utils.logger import logger
 
 from .utils.da import ValidationQueue
 from .utils.Dtol_Spreadsheet import DtolSpreadsheet
-
-l = Logger()
 
 
 @login_required
@@ -37,7 +35,7 @@ def sample_spreadsheet(request, report_id=""):
             "Unrecognised file format for spreadsheet. "
             "File format should be either <strong>.xls</strong>, <strong>.xlsx</strong> or <strong>.csv</strong>."
         )
-        l.log(msg)
+        logger.log(msg)
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST, content=msg)
 
     if dtol.load_manifest(m_format=fmt):

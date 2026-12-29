@@ -9,6 +9,7 @@ from typing import List
 import jsonref
 import requests
 from botocore.exceptions import ClientError
+from bson import ObjectId
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django_tools.middlewares import threadlocal as ThreadLocal
@@ -19,10 +20,12 @@ from tenacity import (
     wait_exponential,
 )
 
+from common.dal.mongo_util import get_collection_ref
 from common.lookup.copo_enums import *
 
 from .channels import send_to_group
-from .logger import Logger
+from .logger import logger
+from .notifications import notify_status_change
 
 GFF3_CHECK_BYTES = 64 * 1024
 GFF3_NUM_COLUMNS = 9
@@ -36,7 +39,6 @@ FILE_COMPRESSION_SIGNATURES = {
 }
 FILE_SIGNATURE_LENGTH = max(len(s) for s in FILE_COMPRESSION_SIGNATURES.values())
 
-l = Logger()
 
 def get_class(kls):
     parts = kls.split('.')
@@ -95,155 +97,6 @@ def get_env(env_key):
             pass
 
     return env_value
-
-
-def notify_frontend(
-    action="message",
-    msg=str(),
-    data={},
-    html_id="",
-    max_ellipsis_length=3,
-    profile_id="",
-    group_name='dtol_status',
-):
-    """
-    function notifies client changes in Sample creation status
-    :param profile_id:
-    :param action:
-    :param msg:
-    :return:
-    """
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-        "max_ellipsis_length": max_ellipsis_length,
-    }
-    channel_layer = get_channel_layer()
-
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_assembly_status(
-    action="message", msg=str(), data={}, html_id="", profile_id=""
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'assembly_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_annotation_status(
-    action="message", msg=str(), data={}, html_id="", profile_id=""
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'annotation_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_read_status(action="message", msg=str(), data={}, html_id="", profile_id=""):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'read_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_tagged_seq_status(
-    action="message", msg=str(), data={}, html_id="", profile_id=""
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'tagged_seq_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_ena_object_status(
-    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    if checklist_id.startswith("ERT"):
-        group_name = 'tagged_seq_status_%s' % data["profile_id"]
-    else:
-        group_name = 'read_status_%s' % data["profile_id"]
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_singlecell_status(
-    action="message", msg=str(), data={}, html_id="", profile_id="", checklist_id=str()
-):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'singlecell_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
-
-
-def notify_submission_status(action="message", msg=str(), data={}, html_id=""):
-    # type points to the object type which will be passed to the socket and is a method defined in consumer.py
-    event = {
-        "type": "msg",
-        "action": action,
-        "message": msg,
-        "data": data,
-        "html_id": html_id,
-    }
-    channel_layer = get_channel_layer()
-    group_name = 'submission_status_%s' % data["profile_id"]
-    send_to_group(channel_layer, group_name, event)
-    return True
 
 
 def json_to_pytype(path_to_json, compatibility_mode=True):
@@ -390,7 +243,7 @@ def get_tol_profile_types(is_uppercase=False, include_dtolenv=True):
         ProfileType.objects.filter(is_dtol_profile=True).values_list('type', flat=True)
     )
     if not profile_types:
-        l.log(
+        logger.log(
             "No ASG/DTOL/DTOLENV/ERGA profile types found in the 'ProfileType table' "
             'using the default list. Run `python manage.py setup_profile_types`',
             level=Loglvl.WARNING,
@@ -455,7 +308,7 @@ def check_and_save_bia_image_url(url):
         ):
             return url  # URL is valid and leads to an image
     except requests.RequestException as e:
-        l.exception(f'Retrying due to error fetching image: {e}')
+        logger.exception(f'Retrying due to error fetching image: {e}')
         raise  # Raise exception to trigger retry
     return None  # URL does not exist or is not an image
 
@@ -575,7 +428,7 @@ def get_db_data_sources(source=None):
     }
 
     if source not in data_sources or source is None:
-        l.error(f'No data source found for: {source}')
+        logger.error(f'No data source found for: {source}')
         return []
     return data_sources[source]
 
@@ -586,14 +439,14 @@ def build_unified_context(context_urls, output_path):
     for url in context_urls:
         ctx = requests.get(url).json()
         if '@context' not in ctx:
-            l.error(f"Context URL {url} does not contain '@context' key.")
+            logger.error(f"Context URL {url} does not contain '@context' key.")
             continue
 
         # Merge term definitions
         local_context = ctx.get('@context', {})
         for k, v in local_context.items():
             if k in merged['@context'] and merged['@context'][k] != v:
-                l.error(f'Context conflict on term: {k}')
+                logger.error(f'Context conflict on term: {k}')
             merged['@context'][k] = v
 
     # Save the merged context to a file
@@ -608,7 +461,7 @@ def get_file_header(s3obj, bucket, key, n=3):
         )
         return response['Body'].read()
     except ClientError as e:
-        l.error(f'Failed to get file header for {key}: {str(e)}')
+        logger.error(f'Failed to get file header for {key}: {str(e)}')
         return b''
 
 
@@ -755,3 +608,115 @@ def matches_expected_file_signature(file_name, header):
     return expected_file_signature is None or (header or b'').startswith(
         expected_file_signature
     )
+
+
+def touch_files(file_paths=list()):
+    """
+    function creates empty files as specified in file_paths
+    :param file_paths:
+    :return:
+    """
+
+    for path in file_paths:
+        try:
+            if not os.path.exists(path):
+                with open(path, "w") as f:
+                    f.write("TGAC")
+        except Exception as e:
+            logger.error('Error touching file ' + path + ' ' + str(e))
+
+    return True
+
+
+# -- Submission status --
+
+
+def update_submission_status(
+    status=str(), message=str(), submission_id=str(), notify=True
+):
+    """
+    function updates status of submission
+    :param status:
+    :param message:
+    :param submission_id:
+    :param notify:
+    :return:
+    """
+
+    if not submission_id:
+        return False
+
+    collection_handle = get_submission_handle()
+    doc = collection_handle.find_one(
+        {"_id": ObjectId(submission_id)}, {"transcript": 1, "profile_id": 1}
+    )
+
+    if not doc:
+        return False
+
+    submission_record = doc
+    transcript = submission_record.get("transcript", dict())
+    status = dict(type=status, message=message)
+    transcript['status'] = status
+
+    if not message:
+        transcript.pop('status', '')
+
+    submission_record['transcript'] = transcript
+    submission_record['date_modified'] = get_datetime()
+
+    collection_handle.update_one(
+        {"_id": ObjectId(str(submission_record.pop('_id')))},
+        {'$set': submission_record},
+    )
+
+    # notify client agent on status change
+    if notify:
+        notify_status_change(
+            profile_id=submission_record.get("profile_id", str()),
+            submission_id=submission_id,
+        )
+
+    return True
+
+
+# --- Database collection handles ---
+
+
+def get_submission_handle():
+    return get_collection_ref('SubmissionCollection')
+
+
+def get_submission_queue_handle():
+    # Use the shared MONGO_CLIENT (already connected, topology known) rather
+    # than spawning a new MongoClient on every call. Creating a fresh client
+    # each time leaves topology in Unknown state, causing a 30s
+    # serverSelectionTimeout block on every Celery beat tick under gevent.
+    return get_collection_ref('SubmissionQueueCollection')
+
+
+def delete_submission_bundle(submission_id):
+    # submission = get_submission_handle().find_one({"_id": ObjectId(submission_id)})
+    get_submission_handle().update_one(
+        {"_id": ObjectId(submission_id)}, {"$set": {"bundle": []}}
+    )
+
+
+def get_description_handle():
+    return get_collection_ref('DescriptionCollection')
+
+
+def get_person_handle():
+    return get_collection_ref('PersonCollection')
+
+
+def get_datafiles_handle():
+    return get_collection_ref('DataFileCollection')
+
+
+def get_samples_handle():
+    return get_collection_ref('SampleCollection')
+
+
+def get_sources_handle():
+    return get_collection_ref('SourceCollection')

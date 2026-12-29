@@ -8,7 +8,7 @@ users see why ENA rejected a submission without Java stack traces.
 To execute these tests, run: $ pytest test/unit/ena_utils/test_webin_cli_report.py
 '''
 
-from common.ena_utils.ena_helper import get_webin_cli_report
+from common.repositories.ena.webin_cli import get_webin_cli_report
 
 
 def test_errors_and_warnings_are_collected_from_every_report(tmp_path):

@@ -29,9 +29,9 @@ from unittest import mock
 import pytest
 from django.test import override_settings
 
-from common.ena_utils.FileTransferUtils import TransferStatus
+from common.repositories.ena.upload.file_transfer import TransferStatus
+from common.repositories.ena.validation_messages import MESSAGES
 from common.utils import helpers
-from common.validators.ena_validators.validation_messages import MESSAGES
 from src.apps.copo_seq_annotation_submission.utils import EnaAnnotation
 
 PROFILE_ID = 'profile1'
@@ -49,9 +49,9 @@ VALID_GFF3 = (
 @pytest.fixture(autouse=True)
 def silent_loggers():
     # Logger writes logs/<date>.log into the repo
-    with mock.patch.object(EnaAnnotation, 'l', mock.MagicMock()), mock.patch.object(
-        helpers, 'l', mock.MagicMock()
-    ):
+    with mock.patch.object(
+        EnaAnnotation, 'logger', mock.MagicMock()
+    ), mock.patch.object(helpers, 'logger', mock.MagicMock()):
         yield
 
 
@@ -344,7 +344,7 @@ def test_sequence_annotation_waits_for_the_ftp_upload(pending_mocks, status, rea
 
 def test_missing_transfer_record_does_not_crash(pending_mocks):
     assert pending_mocks('decoupled_annotation', None) is True
-    EnaAnnotation.l.error.assert_called_once_with('file not found file1')
+    EnaAnnotation.logger.error.assert_called_once_with('file not found file1')
 
 
 # ── Submitting with Webin-CLI (submit_decoupled_annotation) ─────────────

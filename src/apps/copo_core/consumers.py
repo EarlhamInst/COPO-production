@@ -465,10 +465,9 @@ class submissionConsumer(AsyncWebsocketConsumer):
         )
 
     async def submission_status(self, event):
-        # Forward submission_status events (sent by notify_status_change in
-        # common/ena_utils/generic_helper.py) to the browser so the JS
-        # type == 'submission_status' branch in copo_submission.js can trigger
-        # get_submission_information() and update the table row status.
+        # Forward `submission_status` events to the browser so that the JS
+        # `type == 'submission_status'` branch in `copo_submission.js` can trigger
+        # `get_submission_information()` and update the table row status.
         await self.send(
             text_data=json.dumps(
                 {
@@ -479,9 +478,8 @@ class submissionConsumer(AsyncWebsocketConsumer):
         )
 
     async def file_transfer_status(self, event):
-        # Forward file_transfer_status events (sent by notify_file_transfer_status
-        # in common/ena_utils/generic_helper.py) to the browser so the JS
-        # type == 'file_transfer_status' branch can call get_file_transfer_status()
+        # Forward `file_transfer_status` events to the browser so that the JS
+        # `type == 'file_transfer_status'` branch can call `get_file_transfer_status()`
         # and log the transfer progress line.
         await self.send(
             text_data=json.dumps(
