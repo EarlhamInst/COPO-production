@@ -32,6 +32,10 @@ import pytest
 
 from common.ena_utils import ena_helper
 from common.lookup.lookup import ENA_CLI
+from test.unit.ena_utils.webin_upload_area import (  # noqa: F401 (fixture)
+    delete_uploads_afterwards,
+    webin_cli_test_upload_folder,
+)
 
 # -- Fill these in --
 
@@ -41,7 +45,7 @@ STUDY_ACCESSION = 'PRJEB101635'  # Study for Golden Jackal genome annotation
 PRIMARY_ID = 'GCA_977927465.2'
 GFF3_FILE = 'test/test_files/test_annotation_mcanaur2_v2.gff3.gz'
 
-# -- 
+# --
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -82,7 +86,7 @@ def helper():
     return helper
 
 
-def write_manifest(work_dir):
+def write_manifest(work_dir, name):
     '''Write an annotation manifest as submit_decoupled_annotation_with_webin_cli does.'''
     gff3 = work_dir / 'annotation.gff3.gz'
     # ENA needs a new NAME each time; also give the file new content so that
@@ -94,9 +98,7 @@ def write_manifest(work_dir):
     manifest.write_text(
         '\n'.join(
             [
-                # Same 'title_id' form as EnaAnnotation, so the upload folder is
-                # COPO_external_test_copo_test_aspera_<hex>, like the annotation test's
-                f'NAME\tCOPO external test_copo_test_aspera_{uuid.uuid4().hex[:12]}',
+                f'NAME\t{name}',
                 f'STUDY\t{STUDY_ACCESSION}',
                 'ANALYSIS_TYPE\tDECOUPLED_ANNOTATION',
                 f'PRIMARY_ID\t{PRIMARY_ID}',
@@ -109,13 +111,19 @@ def write_manifest(work_dir):
     return manifest
 
 
-def test_webin_cli_submits_with_aspera_upload(helper, tmp_path):
+def test_webin_cli_submits_with_aspera_upload(
+    helper, tmp_path, delete_uploads_afterwards
+):
     ascp_version = subprocess.run(
         ['ascp', '-A'], capture_output=True, text=True
     ).stdout.splitlines()
     print(f'\nascp on PATH: {shutil.which("ascp")}\n' + '\n'.join(ascp_version[:2]))
 
-    manifest = write_manifest(tmp_path)
+    # Same 'title_id' form as EnaAnnotation, so the upload folder is
+    # COPO_external_test_copo_test_aspera_<hex>, like the annotation test's
+    name = f'COPO external test_copo_test_aspera_{uuid.uuid4().hex[:12]}'
+    manifest = write_manifest(tmp_path, name)
+    delete_uploads_afterwards.append(webin_cli_test_upload_folder('annotation', name))
 
     return_code, output = helper._run_webin_cli_command(
         manifest, 'annotation', 'validate', tmp_path, use_aspera=True
@@ -128,9 +136,9 @@ def test_webin_cli_submits_with_aspera_upload(helper, tmp_path):
     )
     print(f'\n-submit -ascp output:\n{output}')  # visible with -s
 
-    assert ena_helper.WEBIN_CLI_ASPERA_UPLOAD_FAILED not in output, (
-        f'Webin-CLI could not upload with Aspera:\n{output}'
-    )
+    assert (
+        ena_helper.WEBIN_CLI_ASPERA_UPLOAD_FAILED not in output
+    ), f'Webin-CLI could not upload with Aspera:\n{output}'
     assert return_code == 0, f'-submit -ascp failed:\n{output}'
     assert 'ERZ' in output, f'No analysis accession in the output:\n{output}'
 

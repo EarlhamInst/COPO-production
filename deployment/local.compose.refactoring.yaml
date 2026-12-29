@@ -10,51 +10,51 @@ services:
     volumes:
       - /Users/zef22hak/development/COPO_refactoring/COPO-production:/copo
     environment:
-      - ENVIRONMENT_TYPE=local
-      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
-      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
-      - MEDIA_PATH=media/
-      - DEBUG=true
-      - REDIS_HOST=copo_redis
-      - REDIS_PORT=6379
-      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
-      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
-      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
-      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
-      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
-      - MONGO_USER=copo_user
-      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
-      - MONGO_DB=copo_mongo
-      - MONGO_HOST=copo_mongo
-      - MONGO_PORT=27017
-      - MONGO_MAX_POOL_SIZE=100
-      - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
-      - POSTGRES_PORT=5432
-      - POSTGRES_SERVICE=copo_postgres
-      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
-      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
-      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
-      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
-      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
-      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
-      - MAIL_PORT=587
-      - MAIL_ADDRESS=data@earlham.ac.uk
-      - MAIL_SERVER=outlook.office365.com
-      - MAIL_USERNAME=eidata@nbi.ac.uk
       - ALLOWED_HOSTS=
-      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
-      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/samples
-      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
       - ASPERA_PATH=/root/.aspera/cli
+      - ASPERA_PLUGIN_DIRECTORY=aspera_linux_plugin
+      - B2DROP_PERMITS=/copo/b2drop/permits
       - BIOIMAGE_PATH_FILE=/run/secrets/copo_bioimage_path
       - BIOIMAGE_SERVER=bs-upload@fasp.ebi.ac.uk
-      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
+      - DEBUG=true
       - ECS_ACCESS_KEY_ID=copo@nbi.ac.uk
       - ECS_ENDPOINT=http://ei-copo.obj-data.nbi.ac.uk
-      - SELENIUM_TEST_USERNAME=testeruser@example.com
+      - ECS_SECRET_KEY_FILE=/run/secrets/ecs_secret_key
+      - ENA_ENDPOINT_REPORT=https://wwwdev.ebi.ac.uk/ena/submit/report/samples
+      - ENA_PORTAL_SEARCH_URL=https://wwwdev.ebi.ac.uk/ena/portal/api/search
+      - ENA_SERVICE=https://wwwdev.ebi.ac.uk/ena/submit/drop-box/submit/
+      - ENA_V2_SERVICE_ASYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit/queue
+      - ENA_V2_SERVICE_SYNC=https://wwwdev.ebi.ac.uk/ena/submit/webin-v2/submit
+      - ENVIRONMENT_TYPE=local
+      - MAIL_ADDRESS=data@earlham.ac.uk
+      - MAIL_PASSWORD_FILE=/run/secrets/copo_mail_password
+      - MAIL_PORT=587
+      - MAIL_SERVER=outlook.office365.com
+      - MAIL_USERNAME=eidata@nbi.ac.uk
+      - MEDIA_PATH=media/
+      - MONGO_DB=copo_mongo
+      - MONGO_HOST=copo_mongo
+      - MONGO_MAX_POOL_SIZE=100
+      - MONGO_PORT=27017
+      - MONGO_USER=copo_user
+      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
+      - NIH_API_KEY_FILE=/run/secrets/copo_nih_api_key
+      - ORCID_CLIENT_FILE=/run/secrets/copo_orcid_client_id
+      - ORCID_SECRET_FILE=/run/secrets/copo_orcid_secret_key
+      - POSTGRES_DB=copo
+      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_PORT=5432
+      - POSTGRES_SERVICE=copo_postgres
+      - POSTGRES_USER=copo_user
+      - PUBLIC_NAME_SERVICE=https://id.tol.sanger.ac.uk/api/v3/
+      - PUBLIC_NAME_SERVICE_API_KEY_FILE=/run/secrets/copo_public_name_service_api_key
+      - REDIS_HOST=copo_redis
+      - REDIS_PORT=6379
+      - SECRET_KEY_FILE=/run/secrets/copo_web_secret_key
       - SELENIUM_TEST_PASSWORD=password
-      - B2DROP_PERMITS=/copo/b2drop/permits
+      - SELENIUM_TEST_USERNAME=testeruser@example.com
+      - WEBIN_USER_FILE=/run/secrets/copo_webin_user
+      - WEBIN_USER_PASSWORD_FILE=/run/secrets/copo_webin_user_password
     depends_on:
       - redis
       - postgres
@@ -128,10 +128,10 @@ services:
       - copo_postgres_user_password
     environment:
       - POSTGRES_DB=copo
-      - POSTGRES_USER=copo_user
-      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
       - POSTGRES_HOST_AUTH_METHOD=md5
       - POSTGRES_INITDB_ARGS="--data-checksums"
+      - POSTGRES_PASSWORD_FILE=/run/secrets/copo_postgres_user_password
+      - POSTGRES_USER=copo_user
     deploy:
       replicas: 1
       #endpoint_mode: dnsrr
@@ -173,11 +173,11 @@ services:
     ports:
       - "27017:27017"
     environment:
-     - MONGO_INITDB_ROOT_USERNAME=copo_admin
+     - MONGO_DB=copo_mongo 
      - MONGO_INITDB_ROOT_PASSWORD_FILE=/run/secrets/copo_mongo_initdb_root_password
+     - MONGO_INITDB_ROOT_USERNAME=copo_admin
      - MONGO_USER=copo_user
      - MONGO_USER_PASSWORD_FILE=/run/secrets/copo_mongo_user_password
-     - MONGO_DB=copo_mongo 
     deploy:
       replicas: 1
       #endpoint_mode: dnsrr
