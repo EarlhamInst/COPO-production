@@ -34,7 +34,7 @@ codespell==2.4.3
 #configparser==3.7.4
 constantly==23.10.4
 crispy-bootstrap5==2026.9
-cryptography==50.0.2
+cryptography==51.0.1
 daphne==4.2.3
 #-e git+https://github.com/IQSS/dataverse-client-python.git@5f95a11e2f32bcfabe28e6ad43b2f7edac60d983#egg=dataverse
 decorator==5.3.2
